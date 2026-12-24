@@ -5968,6 +5968,7 @@
           actRow.appendChild(saBtnC);
 
           var saPdfBtn = h('button', 'btn btn-primary btn-sm', '📄 매매전략 PDF 다운로드');
+          saPdfBtn.id = 'btnDownloadSaPdf';
           saPdfBtn.type = 'button';
           saPdfBtn.addEventListener('click', function () { downloadSingleStockPdf(data, activeMatch); });
           actRow.appendChild(saPdfBtn);
@@ -6135,108 +6136,200 @@
         exportCleanKoreanPdf(docWrap, fileName, 'saStatus');
       }
 
-      /** v19.5 백지 PDF 원천 차단 공통 한글 A4 PDF 생성 엔진
-       *  - 실제 DOM 최상단(0,0)에 부착 + document.fonts.ready 대기 + scrollX/Y=0 강제로
-       *    html2canvas 스크롤 오프셋 백지 버그를 100% 해결합니다.
+      /** v19.7 완전 독립 iframe + html2canvas + jsPDF 직접 렌더링 한글 A4 PDF 엔진
+       *  - html2pdf.js 내부 overlay/clone 충돌(백지·좌측 잘림)을 원천 제거합니다.
+       *  - 794px(A4 표준폭) 독립 iframe에서 렌더링 후 픽셀 자가검증(백지 차단) 및 A4 정밀 분할 저장을 수행합니다.
        */
-      function exportCleanKoreanPdf(docWrap, fileName, statusId) {
-        function runRender() {
-          if (!(window.html2pdf && typeof window.html2pdf === 'function')) {
-            setNotice(statusId, 'warn', 'PDF 라이브러리 로드 실패 — 브라우저 인쇄(PDF 저장) 창을 엽니다.');
-            window.print();
+      function loadExternalScriptOnce(src, isReady) {
+        return new Promise(function (resolve, reject) {
+          try { if (isReady()) { resolve(); return; } } catch (e) {}
+          var existing = document.querySelector('script[data-pdf-lib="' + src + '"]');
+          if (existing) {
+            existing.addEventListener('load', function () { resolve(); });
+            existing.addEventListener('error', function () { reject(new Error('스크립트 로드 실패: ' + src)); });
             return;
           }
-          setNotice(statusId, 'wait', '📄 한글 A4 PDF 문서를 선명하게 생성 중입니다…');
+          var sc = document.createElement('script');
+          sc.src = src;
+          sc.setAttribute('data-pdf-lib', src);
+          sc.onload = function () { resolve(); };
+          sc.onerror = function () { reject(new Error('스크립트 로드 실패: ' + src)); };
+          document.head.appendChild(sc);
+        });
+      }
 
-          var prevScrollX = window.scrollX || window.pageXOffset || 0;
-          var prevScrollY = window.scrollY || window.pageYOffset || 0;
+      function openCleanPrintFallback(docWrap, fileName) {
+        try {
+          var w = window.open('', '_blank', 'width=860,height=1000');
+          if (!w) { window.print(); return; }
+          w.document.open();
+          w.document.write(
+            '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8"><title>' + String(fileName || '매매전략 리포트').replace(/[<>&"]/g, '') + '</title>' +
+            '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />' +
+            '<style>@page{size:A4;margin:10mm;}*{box-sizing:border-box;}html,body{margin:0;padding:0;background:#fff;color:#0f172a;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;}</style>' +
+            '</head><body></body></html>'
+          );
+          w.document.close();
+          var imported = w.document.importNode(docWrap, true);
+          imported.style.width = '100%';
+          imported.style.maxWidth = '740px';
+          imported.style.margin = '0 auto';
+          imported.style.padding = '16px';
+          w.document.body.appendChild(imported);
+          setTimeout(function () { try { w.focus(); w.print(); } catch (e) {} }, 400);
+        } catch (e) {
+          window.print();
+        }
+      }
 
-          var stage = document.createElement('div');
-          stage.id = '__pdfRenderStage';
-          stage.style.cssText = 'position:absolute;top:0;left:0;width:710px;margin:0;padding:0;background:#ffffff;z-index:10045;box-sizing:border-box;color:#0f172a;';
-          docWrap.style.width = '710px';
-          docWrap.style.maxWidth = '710px';
-          docWrap.style.margin = '0';
-          docWrap.style.padding = '20px';
-          docWrap.style.boxSizing = 'border-box';
-          docWrap.style.background = '#ffffff';
-          docWrap.style.color = '#0f172a';
-          stage.appendChild(docWrap);
-          document.body.appendChild(stage);
+      function exportCleanKoreanPdf(docWrap, fileName, statusId) {
+        setNotice(statusId, 'wait', '📄 한글 A4 PDF 문서를 선명하게 생성 중입니다…');
 
-          try { window.scrollTo(0, 0); } catch (e) {}
-
-          function cleanup() {
-            try { if (stage && stage.parentNode) stage.parentNode.removeChild(stage); } catch (e) {}
-            try { window.scrollTo(prevScrollX, prevScrollY); } catch (e) {}
+        Promise.all([
+          loadExternalScriptOnce(
+            'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+            function () { return typeof window.html2canvas === 'function'; }
+          ),
+          loadExternalScriptOnce(
+            'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+            function () { return Boolean(window.jspdf && window.jspdf.jsPDF); }
+          )
+        ]).then(function () {
+          if (typeof window.html2canvas !== 'function' || !(window.jspdf && window.jspdf.jsPDF)) {
+            throw new Error('PDF 엔진 초기화 실패');
           }
 
-          var fontReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
-          fontReady.then(function () {
-            return new Promise(function (res) { setTimeout(res, 150); });
-          }).then(function () {
-            var h = Math.max(stage.scrollHeight || 900, 400);
-            return window.html2pdf()
-              .set({
-                margin: [8, 8, 8, 8],
-                filename: fileName,
-                image: { type: 'jpeg', quality: 0.96 },
-                html2canvas: {
-                  scale: 2,
-                  useCORS: true,
-                  backgroundColor: '#ffffff',
-                  x: 0,
-                  y: 0,
-                  scrollX: 0,
-                  scrollY: 0,
-                  width: 710,
-                  windowWidth: 710,
-                  windowHeight: h + 60,
-                  onclone: function (clonedDoc) {
-                    clonedDoc.documentElement.style.margin = '0';
-                    clonedDoc.documentElement.style.padding = '0';
-                    clonedDoc.body.style.margin = '0';
-                    clonedDoc.body.style.padding = '0';
-                    clonedDoc.body.style.background = '#ffffff';
-                    var kids = Array.prototype.slice.call(clonedDoc.body.children || []);
-                    kids.forEach(function (el) {
-                      if (el.id !== '__pdfRenderStage') el.style.display = 'none';
-                    });
-                    var stEl = clonedDoc.getElementById('__pdfRenderStage');
-                    if (stEl) {
-                      stEl.style.position = 'static';
-                      stEl.style.left = '0';
-                      stEl.style.top = '0';
-                      stEl.style.margin = '0';
-                      stEl.style.width = '710px';
-                    }
-                  }
-                },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-                pagebreak: { mode: ['css', 'legacy'] }
-              })
-              .from(stage)
-              .save();
-          }).then(function () {
-            cleanup();
-            setNotice(statusId, 'ok', '📄 매매전략 PDF 다운로드 완료: ' + fileName);
-          }).catch(function () {
-            cleanup();
-            setNotice(statusId, 'warn', 'PDF 자동 저장 중 오류가 발생해 브라우저 인쇄(PDF 저장) 창을 엽니다.');
-            window.print();
-          });
-        }
+          var A4_PX_W = 794;
+          var iframe = document.createElement('iframe');
+          iframe.id = '__cleanPdfIframe';
+          iframe.setAttribute('aria-hidden', 'true');
+          iframe.style.cssText = 'position:fixed;left:0;top:0;width:' + A4_PX_W + 'px;height:1200px;border:0;margin:0;padding:0;opacity:0.005;pointer-events:none;z-index:-1;background:#ffffff;';
+          document.body.appendChild(iframe);
 
-        if (window.html2pdf) {
-          runRender();
-        } else {
-          setNotice(statusId, 'wait', 'PDF 생성 라이브러리(html2pdf.js) 불러오는 중…');
-          var sc = document.createElement('script');
-          sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js';
-          sc.onload = runRender;
-          sc.onerror = function () { window.print(); };
-          document.head.appendChild(sc);
-        }
+          function cleanup() {
+            try { if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe); } catch (e) {}
+          }
+
+          var iDoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+          if (!iDoc) {
+            cleanup();
+            throw new Error('독립 PDF 프레임 생성 실패');
+          }
+
+          iDoc.open();
+          iDoc.write(
+            '<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">' +
+            '<link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />' +
+            '<style>' +
+            '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+            'html,body{margin:0;padding:0;width:' + A4_PX_W + 'px;background:#ffffff;color:#0f172a;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;font-size:12px;line-height:1.55;}' +
+            '</style></head><body></body></html>'
+          );
+          iDoc.close();
+
+          var clonedWrap = iDoc.importNode(docWrap, true);
+          clonedWrap.style.width = A4_PX_W + 'px';
+          clonedWrap.style.maxWidth = A4_PX_W + 'px';
+          clonedWrap.style.margin = '0';
+          clonedWrap.style.padding = '30px 34px';
+          clonedWrap.style.boxSizing = 'border-box';
+          clonedWrap.style.background = '#ffffff';
+          clonedWrap.style.color = '#0f172a';
+          iDoc.body.appendChild(clonedWrap);
+
+          var waitFonts = (iDoc.fonts && iDoc.fonts.ready)
+            ? Promise.race([iDoc.fonts.ready, new Promise(function (res) { setTimeout(res, 1500); })])
+            : Promise.resolve();
+
+          return waitFonts.then(function () {
+            return new Promise(function (res) { setTimeout(res, 220); });
+          }).then(function () {
+            var contentH = Math.max(iDoc.body.scrollHeight || 0, clonedWrap.scrollHeight || 0, 500);
+            iframe.style.height = (contentH + 40) + 'px';
+
+            return window.html2canvas(clonedWrap, {
+              scale: 2,
+              useCORS: true,
+              allowTaint: false,
+              backgroundColor: '#ffffff',
+              width: A4_PX_W,
+              height: contentH,
+              windowWidth: A4_PX_W,
+              windowHeight: contentH,
+              scrollX: 0,
+              scrollY: 0,
+              x: 0,
+              y: 0
+            });
+          }).then(function (canvas) {
+            if (!canvas || canvas.width < 100 || canvas.height < 100) {
+              throw new Error('캔버스 크기가 유효하지 않습니다.');
+            }
+            /* 픽셀 자가검증: 백지 PDF 원천 차단 */
+            var ctx = canvas.getContext('2d');
+            var sampleH = Math.min(canvas.height, 800);
+            var px = ctx.getImageData(0, 0, canvas.width, sampleH).data;
+            var inkCount = 0;
+            for (var i = 0; i < px.length; i += 16) {
+              if (px[i] < 242 || px[i + 1] < 242 || px[i + 2] < 242) {
+                inkCount++;
+                if (inkCount >= 300) break;
+              }
+            }
+            if (inkCount < 300) {
+              throw new Error('렌더링된 문서 픽셀이 비어 있습니다.');
+            }
+
+            var JsPDFCtor = window.jspdf.jsPDF;
+            var pdf = new JsPDFCtor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            var pageW = 210;
+            var pageH = 297;
+            var marginMm = 8;
+            var printW = pageW - marginMm * 2;   /* 194mm */
+            var printH = pageH - marginMm * 2;   /* 281mm */
+            var pageSlicePx = Math.floor(canvas.width * (printH / printW));
+            var offsetY = 0;
+            var pageIdx = 0;
+
+            while (offsetY < canvas.height) {
+              var sliceH = Math.min(pageSlicePx, canvas.height - offsetY);
+              var sliceCanvas = document.createElement('canvas');
+              sliceCanvas.width = canvas.width;
+              sliceCanvas.height = sliceH;
+              var sCtx = sliceCanvas.getContext('2d');
+              sCtx.fillStyle = '#ffffff';
+              sCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+              sCtx.drawImage(canvas, 0, offsetY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+              var imgData = sliceCanvas.toDataURL('image/jpeg', 0.96);
+              var sliceMmH = (sliceH / canvas.width) * printW;
+              if (pageIdx > 0) pdf.addPage();
+              pdf.addImage(imgData, 'JPEG', marginMm, marginMm, printW, sliceMmH);
+
+              offsetY += sliceH;
+              pageIdx++;
+            }
+
+            /* 테스트·진단용 최신 생성 메타 기록 */
+            window.__lastPdfExportMeta = {
+              fileName: fileName,
+              width: canvas.width,
+              height: canvas.height,
+              pages: pageIdx,
+              inkDetected: true
+            };
+            pdf.save(fileName);
+            cleanup();
+            setNotice(statusId, 'ok', '📄 매매전략 PDF 다운로드 완료 (' + pageIdx + '페이지): ' + fileName);
+          }).catch(function (err) {
+            cleanup();
+            throw err;
+          });
+        }).catch(function (err) {
+          console.warn('[PDF Export Fallback]', err);
+          setNotice(statusId, 'warn', '자동 PDF 생성 오류로 전용 인쇄(PDF 저장) 창을 엽니다.');
+          openCleanPrintFallback(docWrap, fileName);
+        });
       }
 
       function runSingleStockAnalysis(overrideQuery) {
