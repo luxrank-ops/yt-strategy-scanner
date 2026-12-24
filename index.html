@@ -2500,6 +2500,8 @@
         <span class="di-sep">|</span>
         <span id="diFxVal" style="color:#7dd3fc;">1$ = 1,333원</span>
         <span class="di-sep">|</span>
+        <span id="diSyncTime" style="color:#cbd5e1;" title="최근 시세·데이터 불러온 시각">🕒 대기 중</span>
+        <span class="di-sep">|</span>
         <button type="button" class="di-pill-btn" id="diKillBtn" title="안전 관제센터로 바로 이동">
           <span id="diKillVal" style="color:#fde68a;">🛡️ 안전모드</span>
         </button>
@@ -4027,21 +4029,53 @@
         }
       }
 
+      function fmtKstFull(isoStr) {
+        var dt = isoStr ? new Date(isoStr) : new Date();
+        if (isNaN(dt.getTime())) dt = new Date();
+        var kst = new Date(dt.getTime() + (dt.getTimezoneOffset() + 540) * 60000);
+        var y = kst.getFullYear();
+        var m = String(kst.getMonth() + 1).padStart(2, '0');
+        var d = String(kst.getDate()).padStart(2, '0');
+        var hh = String(kst.getHours()).padStart(2, '0');
+        var mm = String(kst.getMinutes()).padStart(2, '0');
+        var ss = String(kst.getSeconds()).padStart(2, '0');
+        return y + '-' + m + '-' + d + ' ' + hh + ':' + mm + ':' + ss;
+      }
+
+      function touchSyncClock(isoStr) {
+        var full = fmtKstFull(isoStr);
+        var el = $('diSyncTime');
+        if (el) {
+          el.textContent = '🕒 ' + full.slice(11);
+          el.title = '최근 데이터 조회: ' + full + ' KST';
+        }
+        return full;
+      }
+
+      function getLatestBarDate(chartArr) {
+        if (!Array.isArray(chartArr) || !chartArr.length) return '';
+        var last = chartArr[chartArr.length - 1];
+        return (last && typeof last === 'object' && last.date) ? String(last.date) : '';
+      }
+
       function renderScanMeta() {
         var wrap = $('scanMeta');
         wrap.innerHTML = '';
         var meta = state.scanMeta;
         if (!meta) return;
         var items = [];
+        var syncFull = touchSyncClock(meta.scannedAt);
+        items.push('🕒 조회: ' + syncFull + ' KST');
+        var latestCandle = '';
+        if (state.results.length && state.results[0] && Array.isArray(state.results[0].chart)) {
+          latestCandle = getLatestBarDate(state.results[0].chart);
+        }
+        if (latestCandle) items.push('📅 최신 캔들: ' + latestCandle);
         items.push(state.results.length + '종목');
         var c = { S: 0, A: 0, B: 0 };
         state.results.forEach(function (r) { c[gradeOf(r)] += 1; });
         items.push('S ' + c.S + ' · A ' + c.A + ' · B ' + c.B);
-        if (meta.source) items.push(meta.source === 'yahoo-finance-live' ? 'Yahoo Finance 실일봉' : meta.source);
-        if (meta.scannedAt) {
-          var t = fmtTime(meta.scannedAt);
-          if (t) items.push(t);
-        }
+        if (meta.source) items.push(meta.source === 'yahoo-finance-live' ? 'KRX 네이버·Yahoo 실일봉' : meta.source);
         if (meta.failedCount > 0) items.push('실패 ' + meta.failedCount + '종목');
         items.forEach(function (t) { wrap.appendChild(h('span', 'meta-item', t)); });
       }
@@ -4170,7 +4204,8 @@
         });
 
         wrap.appendChild(svg);
-        wrap.appendChild(h('span', 'spark-cap', '최근 ' + closes.length + '일'));
+        var lastDt = getLatestBarDate(chart);
+        wrap.appendChild(h('span', 'spark-cap', '최근 ' + closes.length + '일' + (lastDt ? (' (~' + lastDt.slice(5) + ')') : '')));
         return wrap;
       }
 
@@ -5640,6 +5675,11 @@
         right.appendChild(h('div', 'sa-price', fmtPrice(st.price, mkt)));
         var chg = Number(st.changePct) || 0;
         right.appendChild(h('div', chg >= 0 ? 'sa-chg-up' : 'sa-chg-dn', (chg >= 0 ? '+' : '') + chg.toFixed(2) + '% (전일 대비)'));
+        var fetchedStr = touchSyncClock(data.analyzedAt || data.fetchedAt);
+        var lastCandleDate = getLatestBarDate(st.chart);
+        var timeBadge = h('div', 'field-hint', '🕒 조회: ' + fetchedStr + ' KST' + (lastCandleDate ? (' · 최신봉 ' + lastCandleDate) : ''));
+        timeBadge.style.marginTop = '3px';
+        right.appendChild(timeBadge);
         if (st.tossUrl) {
           var tLink = h('a', 'field-hint', '토스증권에서 보기 ↗');
           tLink.href = st.tossUrl;
@@ -5653,7 +5693,7 @@
 
         /* 2. TradingView 캔들 차트 + 선택 매매법 가격선 */
         var chartBox = h('div', 'sa-chart-box');
-        var chartHead = h('div', 'field-hint', '📈 ' + st.name + ' 60거래일 일봉 차트' + (activeMatch ? (' — [' + activeMatch.name + '] 매수·목표·손절 가격선 표시') : ''));
+        var chartHead = h('div', 'field-hint', '📈 ' + st.name + ' 일봉 차트' + (lastCandleDate ? (' (최신봉 ' + lastCandleDate + ' · 조회 ' + fetchedStr.slice(11) + ')') : '') + (activeMatch ? (' — [' + activeMatch.name + '] 가격선 표시') : ''));
         chartHead.style.marginBottom = '6px';
         chartBox.appendChild(chartHead);
         var tvDiv = h('div', '');
@@ -6189,8 +6229,10 @@
         if (pdfBtn) pdfBtn.classList.remove('hidden');
 
         var ov = eodData.marketOverview || {};
+        var eodSync = touchSyncClock(eodData.reviewedAt);
         var headBox = h('div', 'd-v3-box');
         headBox.appendChild(h('h4', '', '🌍 정규장 마감 글로벌 8대 시황 — ' + (ov.marketMood || '시황 점검 완료')));
+        headBox.appendChild(h('p', 'field-hint', '🕒 시황·수급 데이터 조회 시각: ' + eodSync + ' KST'));
         var idxGrid = h('div', 'eod-indices');
         (ov.indices || []).forEach(function (ix) {
           var box = h('div', 'sa-ind-item');
@@ -6535,7 +6577,8 @@
         var killBtn = $('btnGlobalKillSwitch');
         var kisPill = $('kisModePill');
         if (metaEl) {
-          metaEl.textContent = '실시간 환율 1$ = ' + tradeState.usdKrw.toLocaleString('ko-KR') + '원 | KIS 상태: ' + tradeState.kis.modeLabel + ' (' + tradeState.kis.maskedAccount + ')';
+          var tcSync = touchSyncClock();
+          metaEl.textContent = '실시간 환율 1$ = ' + tradeState.usdKrw.toLocaleString('ko-KR') + '원 | KIS 상태: ' + tradeState.kis.modeLabel + ' (' + tradeState.kis.maskedAccount + ') | 🕒 조회 ' + tcSync.slice(11);
         }
         if (kisPill) kisPill.textContent = tradeState.kis.modeLabel;
         var active = Boolean(tradeState.killSwitch && tradeState.killSwitch.active);
