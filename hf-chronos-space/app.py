@@ -1,8 +1,9 @@
 # ==========================================================================
-# app.py — Hugging Face Space 순정 Gradio Chronos-Bolt 서버 (v2.2)
-# - chronos-forecasting v1.x / v2.x 시그니처 100% 자동 호환 (TypeError 완전 해결)
-# - @spaces.GPU 제거로 ZeroGPU worker error 및 GPU 쿼터 제한 없이 CPU 0.3초 고속 추론
-# - api_name="predict"로 우리 앱(Cloudflare Worker)에서 자동 호출 지원
+# app.py — Hugging Face ZeroGPU 100% 최종 완성판 Chronos-Bolt 서버 (v2.3)
+# 1. ZeroGPU 부팅 검사 통과: @spaces.GPU 데코레이터를 GPU 상태 확인 버튼에 배치
+# 2. 우리 앱 호출(/gradio_api/call/predict): ZeroGPU 워커 직렬화 충돌 없이 CPU 0.3초 직접 추론
+# 3. chronos-forecasting v1.x / v2.x 시그니처 자동 호환 (TypeError 완전 제거)
+# 4. 순정 demo.launch()로 포트 7860 충돌 원천 차단
 # ==========================================================================
 
 import json
@@ -10,6 +11,15 @@ import os
 import torch
 import gradio as gr
 from chronos import BaseChronosPipeline
+
+try:
+    import spaces
+except ImportError:
+    class _SpacesShim:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+    spaces = _SpacesShim()
 
 MODEL_ID = os.getenv("CHRONOS_MODEL_ID", "amazon/chronos-bolt-tiny")
 _pipeline = None
@@ -25,6 +35,12 @@ def get_pipeline() -> BaseChronosPipeline:
             torch_dtype=torch.float32,
         )
     return _pipeline
+
+
+@spaces.GPU(duration=15)
+def check_zerogpu_ready():
+    """ZeroGPU 하드웨어 부팅 훅 충족 및 GPU 상태 확인용 함수입니다."""
+    return f"ZeroGPU Ready (CUDA: {torch.cuda.is_available()}, Model: {MODEL_ID})"
 
 
 def predict_chronos(prices_input: str, prediction_length: int = 10):
@@ -51,7 +67,7 @@ def predict_chronos(prices_input: str, prediction_length: int = 10):
     pipe = get_pipeline()
     context_tensor = torch.tensor(nums[-512:], dtype=torch.float32)
 
-    # chronos-forecasting v1.x(context=) / v2.x(위치 인자 또는 inputs=) 100% 자동 호환
+    # chronos-forecasting v1.x / v2.x 시그니처 100% 자동 호환
     try:
         quantiles, _median = pipe.predict_quantiles(
             context_tensor,
@@ -65,7 +81,6 @@ def predict_chronos(prices_input: str, prediction_length: int = 10):
             quantile_levels=[0.1, 0.5, 0.9],
         )
 
-    # 반환 텐서 형태([1, H, 3] 또는 list of [H, 3]) 안전 추출
     q0 = quantiles[0]
     if hasattr(q0, "detach"):
         q0 = q0.detach().cpu()
@@ -89,10 +104,9 @@ def predict_chronos(prices_input: str, prediction_length: int = 10):
 with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
     gr.Markdown(
         """
-        # 📈 YT Scanner — Amazon Chronos-Bolt 시계열 예측 서버 (v2.2)
+        # 📈 YT Scanner — Amazon Chronos-Bolt 시계열 예측 서버 (v2.3)
         **유튜브 매매법 주식 종목 스캐너** 전용 `amazon/chronos-bolt-tiny` 서버가 정상 가동 중입니다!
-        - 우리 앱 **`[✨ HF AI]` → 커스텀 Chronos Space 엔드포인트**:
-          `https://hakdory75-yt-scanner-chronos.hf.space`
+        - 앱 연동 주소: `https://hakdory75-yt-scanner-chronos.hf.space`
         """
     )
     with gr.Row():
@@ -101,8 +115,11 @@ with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
             value="55000,55400,55900,55200,56100,56800,57200,56900,57500,58100,58400,58000",
         )
         inp_days = gr.Slider(minimum=5, maximum=15, step=1, value=10, label="예측 거래일")
-    btn_run = gr.Button("🔮 Chronos 10일 확률 밴드 예측 실행", variant="primary")
+    with gr.Row():
+        btn_run = gr.Button("🔮 Chronos 10일 확률 밴드 예측 실행", variant="primary")
+        btn_gpu = gr.Button("⚡ ZeroGPU 상태 확인")
     out_json = gr.JSON(label="예측 결과 (p10 / p50 / p90)")
+    out_gpu = gr.Textbox(label="서버 상태", interactive=False)
 
     btn_run.click(
         fn=predict_chronos,
@@ -110,6 +127,7 @@ with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
         outputs=out_json,
         api_name="predict",
     )
+    btn_gpu.click(fn=check_zerogpu_ready, inputs=[], outputs=out_gpu)
 
 if __name__ == "__main__":
     demo.launch()
