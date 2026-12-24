@@ -35,19 +35,6 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Configure Bubblewrap SDK paths (Non-Interactive)
-        run: |
-          mkdir -p ~/.bubblewrap
-          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          echo "Using JAVA_HOME=$JAVA_HOME"
-          echo "Using ANDROID_SDK=$SDK_DIR"
-          cat <<EOF > ~/.bubblewrap/config.json
-          {
-            "jdkPath": "$JAVA_HOME",
-            "androidSdkPath": "$SDK_DIR"
-          }
-          EOF
-
       - name: Install @bubblewrap/cli
         run: npm install -g @bubblewrap/cli
 
@@ -63,11 +50,10 @@ jobs:
             echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
             echo "BUBBLEWRAP_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> "$GITHUB_ENV"
           else
-            echo "Generating ephemeral release keystore for APK signing."
+            echo "Generating release keystore for APK signing."
             GEN_PASS="$(openssl rand -hex 16)"
             echo "::add-mask::$GEN_PASS"
             keytool -genkeypair \
-              -v \
               -keystore android.keystore \
               -alias scanner_release \
               -keyalg RSA \
@@ -80,15 +66,46 @@ jobs:
             echo "BUBBLEWRAP_KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
           fi
 
-      - name: Generate Android TWA project & build signed APK/AAB
+      - name: Generate Bubblewrap TWA Android Project
         run: |
-          yes | bubblewrap update --skipVersionUpgrade || bubblewrap update --skipVersionUpgrade
-          bubblewrap build --skipPwaValidation
-          ls -lh app-release-signed.apk app-release-bundle.aab || true
-          cp app-release-signed.apk yt-strategy-scanner-android.apk
-          if [ -f app-release-bundle.aab ]; then
-            cp app-release-bundle.aab yt-strategy-scanner-playstore.aab
+          bubblewrap update --skipVersionUpgrade
+          ls -la
+
+      - name: Build Release APK & AAB with Gradle and Sign with Android Build-Tools
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          chmod +x gradlew
+          ./gradlew assembleRelease bundleRelease --no-daemon
+
+          BUILD_TOOLS="$(ls -d "$SDK_DIR"/build-tools/* | sort -V | tail -n 1)"
+          echo "Using build-tools: $BUILD_TOOLS"
+
+          RAW_APK="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          echo "Built raw APK: $RAW_APK"
+
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$RAW_APK" app-release-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks android.keystore \
+            --ks-key-alias scanner_release \
+            --ks-pass env:BUBBLEWRAP_KEYSTORE_PASSWORD \
+            --key-pass env:BUBBLEWRAP_KEY_PASSWORD \
+            --out yt-strategy-scanner-android.apk \
+            app-release-aligned.apk
+
+          "$BUILD_TOOLS/apksigner" verify --verbose yt-strategy-scanner-android.apk
+
+          RAW_AAB="$(find app/build/outputs/bundle/release -name '*.aab' | head -n 1 || true)"
+          if [ -n "$RAW_AAB" ]; then
+            cp "$RAW_AAB" yt-strategy-scanner-playstore.aab
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore android.keystore \
+              -storepass:env BUBBLEWRAP_KEYSTORE_PASSWORD \
+              -keypass:env BUBBLEWRAP_KEY_PASSWORD \
+              yt-strategy-scanner-playstore.aab scanner_release
           fi
+
+          ls -lh yt-strategy-scanner-android.apk yt-strategy-scanner-playstore.aab || true
 
       - name: Upload APK & AAB as Workflow Artifacts
         uses: actions/upload-artifact@v4
