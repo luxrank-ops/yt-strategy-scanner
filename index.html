@@ -6057,7 +6057,10 @@
 
           if (Array.isArray(p.splitEntries) && p.splitEntries.length) {
             var spTxt = p.splitEntries.map(function (sp) {
-              return (sp.step || '') + ' (' + (sp.weightPct || '') + '%): ' + fmtPrice(sp.price, mkt) + (sp.note ? (' — ' + sp.note) : '');
+              var stepLabel = String(sp.step || '');
+              var hasPct = stepLabel.indexOf('%') >= 0;
+              var wt = (!hasPct && sp.weightPct) ? (' (' + sp.weightPct + '%)') : '';
+              return stepLabel + wt + ': ' + fmtPrice(sp.price, mkt) + (sp.note ? (' — ' + sp.note) : '');
             }).join('  /  ');
             addEl(planBox, 'div', 'font-size:11.5px;color:#1e293b;margin-top:4px;', '📌 분할 매수 계획: ' + spTxt);
           }
@@ -6150,9 +6153,12 @@
 
           var stage = document.createElement('div');
           stage.id = '__pdfRenderStage';
-          stage.style.cssText = 'position:absolute;top:0;left:0;width:794px;min-height:100vh;background:#ffffff;z-index:10045;padding:12px;box-sizing:border-box;color:#0f172a;';
-          docWrap.style.width = '760px';
-          docWrap.style.maxWidth = '760px';
+          stage.style.cssText = 'position:absolute;top:0;left:0;width:710px;margin:0;padding:0;background:#ffffff;z-index:10045;box-sizing:border-box;color:#0f172a;';
+          docWrap.style.width = '710px';
+          docWrap.style.maxWidth = '710px';
+          docWrap.style.margin = '0';
+          docWrap.style.padding = '20px';
+          docWrap.style.boxSizing = 'border-box';
           docWrap.style.background = '#ffffff';
           docWrap.style.color = '#0f172a';
           stage.appendChild(docWrap);
@@ -6169,7 +6175,7 @@
           fontReady.then(function () {
             return new Promise(function (res) { setTimeout(res, 150); });
           }).then(function () {
-            var h = Math.max(docWrap.scrollHeight || 900, 400);
+            var h = Math.max(stage.scrollHeight || 900, 400);
             return window.html2pdf()
               .set({
                 margin: [8, 8, 8, 8],
@@ -6179,15 +6185,37 @@
                   scale: 2,
                   useCORS: true,
                   backgroundColor: '#ffffff',
+                  x: 0,
+                  y: 0,
                   scrollX: 0,
                   scrollY: 0,
-                  windowWidth: 820,
-                  windowHeight: h + 80
+                  width: 710,
+                  windowWidth: 710,
+                  windowHeight: h + 60,
+                  onclone: function (clonedDoc) {
+                    clonedDoc.documentElement.style.margin = '0';
+                    clonedDoc.documentElement.style.padding = '0';
+                    clonedDoc.body.style.margin = '0';
+                    clonedDoc.body.style.padding = '0';
+                    clonedDoc.body.style.background = '#ffffff';
+                    var kids = Array.prototype.slice.call(clonedDoc.body.children || []);
+                    kids.forEach(function (el) {
+                      if (el.id !== '__pdfRenderStage') el.style.display = 'none';
+                    });
+                    var stEl = clonedDoc.getElementById('__pdfRenderStage');
+                    if (stEl) {
+                      stEl.style.position = 'static';
+                      stEl.style.left = '0';
+                      stEl.style.top = '0';
+                      stEl.style.margin = '0';
+                      stEl.style.width = '710px';
+                    }
+                  }
                 },
                 jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
                 pagebreak: { mode: ['css', 'legacy'] }
               })
-              .from(docWrap)
+              .from(stage)
               .save();
           }).then(function () {
             cleanup();
