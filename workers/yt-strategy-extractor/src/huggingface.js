@@ -151,37 +151,99 @@ function decodeXmlEntities(str) {
 
 async function fetchStockNewsHeadlines(name, code, market) {
   const isKr = market !== 'US';
-  const q = isKr ? `${name || code} 주식` : `${code || name} stock`;
-  const rssUrl = isKr
-    ? `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`
-    : `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+  const items = [];
+  const cleanCode = String(code || '').replace(/\.(KS|KQ)$/i, '').trim();
 
-  try {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6500);
-    const res = await fetch(rssUrl, { headers: BROWSER_HEADERS, signal: ctrl.signal });
-    clearTimeout(timer);
-    if (!res.ok) return [];
-    const xml = await res.text();
-    const items = [];
-    const re = /<item>([\s\S]*?)<\/item>/gi;
-    let m;
-    while ((m = re.exec(xml)) !== null && items.length < 10) {
-      const block = m[1];
-      const titleM = block.match(/<title>([\s\S]*?)<\/title>/i);
-      const linkM = block.match(/<link>([\s\S]*?)<\/link>/i);
-      const dateM = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
-      const title = decodeXmlEntities(titleM ? titleM[1] : '');
-      const link = decodeXmlEntities(linkM ? linkM[1] : '');
-      const pubDate = decodeXmlEntities(dateM ? dateM[1] : '');
-      if (title && title.length >= 6) {
-        items.push({ title: title.slice(0, 140), link, pubDate });
+  // 1) 국내 종목: 네이버 증권 공식 JSON 뉴스 API (Cloudflare Workers에서 100% 안정)
+  if (isKr && /^\d{6}$/.test(cleanCode)) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(`https://m.stock.naver.com/api/news/stock/${cleanCode}?pageSize=10&page=1`, {
+        headers: { 'User-Agent': BROWSER_HEADERS['User-Agent'], Accept: 'application/json' },
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const data = await res.json();
+        const groups = Array.isArray(data) ? data : [];
+        for (const g of groups) {
+          const list = Array.isArray(g?.items) ? g.items : (g?.title ? [g] : []);
+          for (const it of list) {
+            const title = decodeXmlEntities(it?.title || it?.tit || '');
+            if (title && title.length >= 6) {
+              const oid = it?.officeId || '';
+              const aid = it?.articleId || '';
+              const link = oid && aid ? `https://n.news.naver.com/mnews/article/${oid}/${aid}` : (it?.link || '');
+              items.push({ title: title.slice(0, 140), link, pubDate: String(it?.datetime || '') });
+            }
+            if (items.length >= 10) break;
+          }
+          if (items.length >= 10) break;
+        }
       }
-    }
-    return items;
-  } catch {
-    return [];
+    } catch {}
   }
+
+  // 2) 미국 종목(또는 국내 폴백): Yahoo Finance 공식 뉴스 검색 JSON API
+  if (items.length < 3) {
+    try {
+      const yq = isKr ? (cleanCode ? `${cleanCode}.KS` : (name || code)) : (code || name);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 6000);
+      const res = await fetch(
+        `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(yq)}&quotesCount=0&newsCount=10`,
+        { headers: { 'User-Agent': BROWSER_HEADERS['User-Agent'], Accept: 'application/json' }, signal: ctrl.signal }
+      );
+      clearTimeout(timer);
+      if (res.ok) {
+        const d = await res.json();
+        const news = Array.isArray(d?.news) ? d.news : [];
+        for (const n of news) {
+          const title = decodeXmlEntities(n?.title || '');
+          if (title && title.length >= 6) {
+            items.push({
+              title: title.slice(0, 140),
+              link: String(n?.link || ''),
+              pubDate: n?.providerPublishTime ? new Date(n.providerPublishTime * 1000).toISOString() : '',
+            });
+          }
+          if (items.length >= 10) break;
+        }
+      }
+    } catch {}
+  }
+
+  // 3) 3차 폴백: Google News RSS
+  if (items.length === 0) {
+    const q = isKr ? `${name || code} 주식` : `${code || name} stock`;
+    const rssUrl = isKr
+      ? `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`
+      : `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en`;
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5500);
+      const res = await fetch(rssUrl, { headers: BROWSER_HEADERS, signal: ctrl.signal });
+      clearTimeout(timer);
+      if (res.ok) {
+        const xml = await res.text();
+        const re = /<item>([\s\S]*?)<\/item>/gi;
+        let m;
+        while ((m = re.exec(xml)) !== null && items.length < 10) {
+          const block = m[1];
+          const titleM = block.match(/<title>([\s\S]*?)<\/title>/i);
+          const linkM = block.match(/<link>([\s\S]*?)<\/link>/i);
+          const dateM = block.match(/<pubDate>([\s\S]*?)<\/pubDate>/i);
+          const title = decodeXmlEntities(titleM ? titleM[1] : '');
+          if (title && title.length >= 6) {
+            items.push({ title: title.slice(0, 140), link: decodeXmlEntities(linkM ? linkM[1] : ''), pubDate: decodeXmlEntities(dateM ? dateM[1] : '') });
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return items.slice(0, 10);
 }
 
 function lexiconScoreHeadline(title, market) {
