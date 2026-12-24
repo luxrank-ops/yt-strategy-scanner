@@ -2489,7 +2489,7 @@
           </svg>
         </span>
         <div class="brand-text">
-          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">SPATIAL v13</span></h1>
+          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">SPATIAL v18</span></h1>
           <p class="brand-sub">Spatial Finance · AI 정밀진단 · 실종목 스캔 · A·B·C 자동매매</p>
         </div>
       </div>
@@ -5918,7 +5918,7 @@
           });
           actRow.appendChild(buyRegBtn);
 
-          var applyBtn = h('button', 'btn btn-ghost btn-sm', '⚡ 이 매매법 조건으로 40종목 스캔');
+          var applyBtn = h('button', 'btn btn-ghost btn-sm', '⚡ 이 매매법 조건으로 동적 67종목 스캔');
           applyBtn.type = 'button';
           applyBtn.addEventListener('click', function () {
             state.strategy = coerceStrategy(activeMatch.strategy, state.strategy);
@@ -7201,9 +7201,9 @@
               tx.objectStore('kv').put(val, key);
             } catch (e) {}
           };
-          /* 초기 백업 동기화 */
+          /* 초기 백업 동기화 (실제 보관함 키 scanner_saved_strategies와 정확히 일치) */
           try {
-            var libRaw = localStorage.getItem('yt_scanner_saved_strategies_v4');
+            var libRaw = localStorage.getItem('scanner_saved_strategies');
             if (libRaw) window.__idbPut('saved_strategies_backup', libRaw);
           } catch (e) {}
         };

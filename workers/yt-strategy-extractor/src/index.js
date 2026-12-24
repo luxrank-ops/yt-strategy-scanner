@@ -2189,6 +2189,7 @@ export default {
       url.pathname.startsWith('/api/auto-trade') ||
       url.pathname === '/api/trade/kill-switch' ||
       url.pathname.startsWith('/api/alerts') ||
+      url.pathname === '/api/hf/transcribe' ||
       (url.pathname === '/api/hf/config' && method !== 'GET') ||
       (url.pathname.startsWith('/api/strategies') && method !== 'GET');
     if (isProtectedRoute) {
@@ -2237,7 +2238,10 @@ export default {
     // ── A·B·C 통합 매매 실행 & 6중 안전 킬스위치 라우트 ──
     if (url.pathname === '/api/trade/status') {
       if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
-      try { return await handleTradeStatus(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+      try {
+        const denied = await requireAuthIfEnabled(request, env, jsonResponse);
+        return await handleTradeStatus(env, jsonResponse, !denied);
+      } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
     if (url.pathname === '/api/trade/kill-switch') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);

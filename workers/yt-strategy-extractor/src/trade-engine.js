@@ -117,8 +117,8 @@ export function getKisConfigStatus(env) {
   };
 }
 
-/** GET /api/trade/status */
-export async function handleTradeStatus(env, jsonResponse) {
+/** GET /api/trade/status (PIN 잠금 활성 & 미인증 시 민감 계좌·감사로그 자동 마스킹) */
+export async function handleTradeStatus(env, jsonResponse, isAuthorized = true) {
   const [fx, killSwitch, rules, paper, audit] = await Promise.all([
     fetchUsdKrwRate(),
     kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
@@ -132,23 +132,24 @@ export async function handleTradeStatus(env, jsonResponse) {
 
   return jsonResponse({
     ok: true,
+    lockedView: !isAuthorized,
     mathEngine: 'MikeMcl/decimal.js@10.6.0',
     retryEngine: 'sindresorhus/p-retry@9.0.0',
     usdKrw: fx.rate,
     usdKrwSource: fx.source,
-    kis,
-    killSwitch,
-    rulesCount: Array.isArray(rules) ? rules.length : 0,
-    activeRulesCount: activeRules,
-    paperSummary: {
+    kis: isAuthorized ? kis : { hasKisCredentials: kis.hasKisCredentials, mode: kis.mode, modeLabel: kis.modeLabel, maskedAccount: '🔒 보안 잠금됨' },
+    killSwitch: isAuthorized ? killSwitch : { active: Boolean(killSwitch?.active), reason: '', updatedAt: null },
+    rulesCount: isAuthorized && Array.isArray(rules) ? rules.length : 0,
+    activeRulesCount: isAuthorized ? activeRules : 0,
+    paperSummary: isAuthorized ? {
       initialSeedKrw: paper.initialSeedKrw,
       cashKrw: paper.cashKrw,
       positionsCount: Array.isArray(paper.positions) ? paper.positions.length : 0,
       realizedPnlKrw: paper.realizedPnlKrw || 0,
       wins: paper.wins || 0,
       losses: paper.losses || 0,
-    },
-    recentAuditLogs: (Array.isArray(audit) ? audit : []).slice(0, 10),
+    } : null,
+    recentAuditLogs: isAuthorized ? (Array.isArray(audit) ? audit : []).slice(0, 10) : [],
   });
 }
 

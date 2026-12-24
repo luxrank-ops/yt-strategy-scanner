@@ -277,52 +277,113 @@ async function runHfFinbertBatch(headlines, market, token) {
   const model = market === 'US' ? 'ProsusAI/finbert' : 'snunlp/KR-FinBert-SC';
   const url = `${HF_ROUTER_BASE}/hf-inference/models/${model}`;
   const texts = headlines.map((h) => h.title);
+  let lastErr = '';
 
-  const data = await pRetry(async () => {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 6500);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ inputs: texts, options: { wait_for_model: true } }),
-        signal: ctrl.signal,
-      });
-      if (!res.ok) throw new Error(`HF FinBERT HTTP ${res.status}`);
-      return await res.json();
-    } finally {
-      clearTimeout(timer);
+  // 1차 시도: 공식 HF Inference Router (FinBERT 전용, 최신 규격: options 필드 제거 + x-wait-for-model 헤더)
+  try {
+    const data = await pRetry(async () => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            'x-wait-for-model': 'true',
+          },
+          body: JSON.stringify({ inputs: texts }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          const errTxt = (await res.text().catch(() => '')).slice(0, 120);
+          throw new Error(`HTTP ${res.status} ${errTxt}`);
+        }
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }, { retries: 1, minTimeout: 400 });
+
+    if (Array.isArray(data) && data.length === texts.length) {
+      return {
+        model,
+        scored: data.map((row) => {
+          const candidates = Array.isArray(row) ? row : [row];
+          let pos = 0, neg = 0, neu = 0;
+          candidates.forEach((c) => {
+            const lbl = normalizeHfLabel(c?.label);
+            const sc = Number(c?.score) || 0;
+            if (lbl === 'positive') pos += sc;
+            else if (lbl === 'negative') neg += sc;
+            else neu += sc;
+          });
+          const topLabel = pos >= neg && pos >= neu ? 'positive' : (neg >= pos && neg >= neu ? 'negative' : 'neutral');
+          const net = Math.round((pos - neg) * 100);
+          return {
+            label: topLabel,
+            score: net,
+            confidence: Number(Math.max(pos, neg, neu).toFixed(2)),
+          };
+        }),
+      };
     }
-  }, { retries: 1, minTimeout: 400 });
-
-  if (!Array.isArray(data) || data.length !== texts.length) {
-    throw new Error('unexpected_hf_shape');
+    lastErr = 'unexpected_finbert_shape';
+  } catch (e) {
+    lastErr = String(e?.message || e).slice(0, 140);
   }
 
-  return {
-    model,
-    scored: data.map((row) => {
-      const candidates = Array.isArray(row) ? row : [row];
-      let pos = 0, neg = 0, neu = 0;
-      candidates.forEach((c) => {
-        const lbl = normalizeHfLabel(c?.label);
-        const sc = Number(c?.score) || 0;
-        if (lbl === 'positive') pos += sc;
-        else if (lbl === 'negative') neg += sc;
-        else neu += sc;
-      });
-      const topLabel = pos >= neg && pos >= neu ? 'positive' : (neg >= pos && neg >= neu ? 'negative' : 'neutral');
-      const net = Math.round((pos - neg) * 100);
-      return {
-        label: topLabel,
-        score: net,
-        confidence: Number(Math.max(pos, neg, neu).toFixed(2)),
-      };
-    }),
-  };
+  // 2차 시도: HF Router v1 공식 OpenAI 호환 Chat API (KR-FinBert 미지원 시 HF 오픈소스 LLM 금융 감성 판별)
+  const chatModel = 'Qwen/Qwen2.5-7B-Instruct';
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 11000);
+    const numbered = texts.map((t, i) => `${i + 1}. ${t}`).join('\n');
+    const res = await fetch(`${HF_ROUTER_BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: chatModel,
+        temperature: 0,
+        max_tokens: 450,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a strict financial sentiment classifier. Return ONLY a JSON array of objects [{"label":"positive"|"neutral"|"negative","score":integer from -100 to 100}] matching the exact count and order of headlines. No markdown.',
+          },
+          { role: 'user', content: numbered },
+        ],
+      }),
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) {
+      const et = (await res.text().catch(() => '')).slice(0, 120);
+      throw new Error(`HF Chat HTTP ${res.status} ${et}`);
+    }
+    const cd = await res.json();
+    const rawContent = String(cd?.choices?.[0]?.message?.content || '').trim();
+    const m = rawContent.match(/\[[\s\S]*\]/);
+    if (m) {
+      const arr = JSON.parse(m[0]);
+      if (Array.isArray(arr) && arr.length === texts.length) {
+        return {
+          model: `${chatModel} (HF Router Finance)`,
+          scored: arr.map((it) => {
+            const lbl = normalizeHfLabel(it?.label);
+            const sc = Math.max(-100, Math.min(100, Math.round(Number(it?.score) || (lbl === 'positive' ? 60 : lbl === 'negative' ? -60 : 0))));
+            return { label: lbl, score: sc, confidence: Number((Math.min(0.95, 0.55 + Math.abs(sc) / 250)).toFixed(2)) };
+          }),
+        };
+      }
+    }
+    throw new Error('hf_chat_parse_failed');
+  } catch (e2) {
+    throw new Error(`FinBERT(${lastErr}) / HF-Chat(${String(e2?.message || e2).slice(0, 100)})`);
+  }
 }
 
 /** POST /api/hf/sentiment */
@@ -356,6 +417,7 @@ export async function handleHfSentiment(request, env, jsonResponse) {
   let scoredList = null;
   let modelUsed = market === 'US' ? 'Finance Lexicon Fallback (HF_TOKEN 미등록)' : '한국 금융 감성 사전 폴백 (HF_TOKEN 미등록)';
   let usedHuggingFace = false;
+  let hfDebug = '';
 
   if (hfCfg.configured && hfCfg.token) {
     try {
@@ -363,7 +425,8 @@ export async function handleHfSentiment(request, env, jsonResponse) {
       scoredList = hfRes.scored;
       modelUsed = `Hugging Face · ${hfRes.model}`;
       usedHuggingFace = true;
-    } catch {
+    } catch (e) {
+      hfDebug = String(e?.message || e).slice(0, 160);
       modelUsed = `금융 감성 사전 자동 폴백 (HF 일시 지연)`;
     }
   }
@@ -401,6 +464,7 @@ export async function handleHfSentiment(request, env, jsonResponse) {
     stock: { name: name || code, code, market },
     modelUsed,
     usedHuggingFace,
+    hfDebug: hfDebug || undefined,
     overallScore,
     verdict,
     isDangerAlert: overallScore <= -30 || counts.negative >= 4,
@@ -466,9 +530,10 @@ export async function handleHfForecast(request, env, jsonResponse) {
 
   let engineUsed = 'Chronos-Compatible 500-Path Empirical Bootstrap (Decimal.js)';
   let customForecast = null;
+  let chronosDebug = '';
 
   // 사용자가 커스텀 HF Chronos Space/Endpoint를 등록한 경우 우선 호출
-  // 1) 순정 Gradio Space (*.hf.space) 공식 /gradio_api/call/predict 자동 지원
+  // 1) 순정 Gradio 5/6 Space (*.hf.space) 공식 /gradio_api/call/predict SSE 정밀 파싱
   // 2) 커스텀 FastAPI 엔드포인트 (/predict)도 함께 지원
   if (hfCfg.chronosEndpoint && hfCfg.token) {
     try {
@@ -480,54 +545,82 @@ export async function handleHfForecast(request, env, jsonResponse) {
         const base = ep.replace(/\/predict$/i, '').replace(/\/gradio_api\/call\/predict$/i, '');
         const callUrl = `${base}/gradio_api/call/predict`;
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 12000);
-        const r1 = await fetch(callUrl, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ data: [JSON.stringify(ctxSlice), horizon] }),
-          signal: ctrl.signal,
-        });
-        if (r1.ok) {
-          const j1 = await r1.json();
-          const eventId = j1?.event_id;
-          if (eventId) {
-            const r2 = await fetch(`${callUrl}/${encodeURIComponent(eventId)}`, {
-              headers: { Authorization: `Bearer ${hfCfg.token}` },
-              signal: ctrl.signal,
-            });
-            if (r2.ok) {
-              const sseText = await r2.text();
-              const dataLines = sseText.split('\n').filter((l) => l.startsWith('data:'));
-              const lastLine = dataLines[dataLines.length - 1] || '';
-              const parsed = JSON.parse(lastLine.slice(5).trim());
-              const outObj = Array.isArray(parsed) ? parsed[0] : parsed;
-              if (outObj && Array.isArray(outObj.p50) && outObj.p50.length === horizon) {
-                customForecast = outObj;
-                engineUsed = `Hugging Face · ${outObj.model || 'amazon/chronos-bolt-tiny'} Live Space`;
+        const timer = setTimeout(() => ctrl.abort(), 22000);
+        try {
+          const r1 = await fetch(callUrl, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ data: [JSON.stringify(ctxSlice), horizon] }),
+            signal: ctrl.signal,
+          });
+          if (!r1.ok) {
+            chronosDebug = `Gradio POST HTTP ${r1.status} ${(await r1.text().catch(() => '')).slice(0, 100)}`;
+          } else {
+            const j1 = await r1.json();
+            const eventId = j1?.event_id;
+            if (!eventId) {
+              chronosDebug = 'missing_gradio_event_id';
+            } else {
+              const r2 = await fetch(`${callUrl}/${encodeURIComponent(eventId)}`, {
+                headers: { Authorization: `Bearer ${hfCfg.token}`, Accept: 'text/event-stream,application/json,*/*' },
+                signal: ctrl.signal,
+              });
+              if (!r2.ok) {
+                chronosDebug = `Gradio GET HTTP ${r2.status}`;
+              } else {
+                const sseText = await r2.text();
+                // Gradio 5/6 SSE 스트림의 모든 data: 라인을 역순 탐색해 p50 배열 포함 JSON 정밀 추출
+                const dataLines = sseText.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('data:'));
+                for (let idx = dataLines.length - 1; idx >= 0; idx--) {
+                  const rawPayload = dataLines[idx].slice(5).trim();
+                  if (!rawPayload || rawPayload === 'null') continue;
+                  try {
+                    const parsed = JSON.parse(rawPayload);
+                    const outObj = Array.isArray(parsed) ? parsed[0] : parsed;
+                    if (outObj && Array.isArray(outObj.p50) && outObj.p50.length === horizon) {
+                      customForecast = outObj;
+                      engineUsed = `Hugging Face · ${outObj.model || 'amazon/chronos-bolt-tiny'} Live Space`;
+                      break;
+                    }
+                  } catch {}
+                }
+                if (!customForecast) {
+                  chronosDebug = `Gradio SSE no p50 (${sseText.slice(0, 140).replace(/\s+/g, ' ')})`;
+                }
               }
             }
           }
+        } finally {
+          clearTimeout(timer);
         }
-        clearTimeout(timer);
       } else {
         const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 10000);
-        const r = await fetch(ep, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ context: ctxSlice, prediction_length: horizon }),
-          signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (r.ok) {
-          const cd = await r.json();
-          if (Array.isArray(cd?.p50) && cd.p50.length === horizon) {
-            customForecast = cd;
-            engineUsed = 'Hugging Face · amazon/chronos Live Endpoint';
+        const timer = setTimeout(() => ctrl.abort(), 14000);
+        try {
+          const r = await fetch(ep, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ context: ctxSlice, prediction_length: horizon }),
+            signal: ctrl.signal,
+          });
+          if (r.ok) {
+            const cd = await r.json();
+            if (Array.isArray(cd?.p50) && cd.p50.length === horizon) {
+              customForecast = cd;
+              engineUsed = 'Hugging Face · amazon/chronos Live Endpoint';
+            } else {
+              chronosDebug = 'custom_endpoint_missing_p50';
+            }
+          } else {
+            chronosDebug = `Custom POST HTTP ${r.status}`;
           }
+        } finally {
+          clearTimeout(timer);
         }
       }
-    } catch {}
+    } catch (e) {
+      chronosDebug = String(e?.message || e).slice(0, 140);
+    }
   }
 
   const dates = nextBusinessDays(horizon);
@@ -595,6 +688,8 @@ export async function handleHfForecast(request, env, jsonResponse) {
     symbol,
     market,
     engineUsed,
+    usedChronosLive: Boolean(customForecast),
+    chronosDebug: chronosDebug || undefined,
     currentPrice: roundVal(currentPrice),
     horizonDays: horizon,
     summary: {
