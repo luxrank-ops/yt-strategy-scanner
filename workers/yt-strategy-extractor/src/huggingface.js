@@ -9,6 +9,7 @@
 import Decimal from 'decimal.js';
 import pRetry from 'p-retry';
 import { encryptSensitive, decryptSensitive } from './security.js';
+import { fetchGeminiSafe } from './gemini-proxy.js';
 
 const HF_CONFIG_KEY = 'hf_config_v1';
 const HF_ROUTER_BASE = 'https://router.huggingface.co';
@@ -386,42 +387,30 @@ async function runHfFinbertBatch(headlines, market, token) {
   }
 }
 
-/** Gemini 2.5 Flash 금융 뉴스 정밀 감성 분석 (HF HTTP 402/지연 시 0원 고정밀 AI 폴백) */
+/** Gemini 2.5 Flash 금융 뉴스 정밀 감성 분석 (HF HTTP 402/지연 시 0원 고정밀 AI 폴백 + 미국 리전 자동 우회) */
 async function runGeminiFinanceSentiment(headlines, market, env) {
   if (!env?.GEMINI_API_KEY) throw new Error('no_gemini_key');
   const numbered = headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
-  const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 9000);
-  try {
-    const res = await fetch(gUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [{
-            text: `당신은 기관 투자자 금융 뉴스 감성 분석 AI입니다. 아래 ${market === 'US' ? '미국' : '국내'} 주식 뉴스 헤드라인 ${headlines.length}개의 주가 영향(호재/중립/악재)을 정확히 판별해 JSON 배열만 출력하세요.\n형식: [{"label":"positive"|"neutral"|"negative","score":-100~100 정수}]\n설명이나 마크다운 없이 정확히 ${headlines.length}개 항목의 JSON 배열만 출력하세요.\n\n${numbered}`,
-          }],
-        }],
-        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-      }),
-      signal: ctrl.signal,
-    });
-    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
-    const gd = await res.json();
-    const raw = String(gd?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-    const m = raw.match(/\[[\s\S]*\]/);
-    if (!m) throw new Error('gemini_json_missing');
-    const arr = JSON.parse(m[0]);
-    if (!Array.isArray(arr) || arr.length !== headlines.length) throw new Error('gemini_count_mismatch');
-    return arr.map((it) => {
-      const lbl = normalizeHfLabel(it?.label);
-      const sc = Math.max(-100, Math.min(100, Math.round(Number(it?.score) || (lbl === 'positive' ? 55 : lbl === 'negative' ? -55 : 0))));
-      return { label: lbl, score: sc, confidence: Number(Math.min(0.96, 0.62 + Math.abs(sc) / 260).toFixed(2)) };
-    });
-  } finally {
-    clearTimeout(timer);
-  }
+  const res = await fetchGeminiSafe(env, 'gemini-2.5-flash', {
+    contents: [{
+      parts: [{
+        text: `당신은 기관 투자자 금융 뉴스 감성 분석 AI입니다. 아래 ${market === 'US' ? '미국' : '국내'} 주식 뉴스 헤드라인 ${headlines.length}개의 주가 영향(호재/중립/악재)을 정확히 판별해 JSON 배열만 출력하세요.\n형식: [{"label":"positive"|"neutral"|"negative","score":-100~100 정수}]\n설명이나 마크다운 없이 정확히 ${headlines.length}개 항목의 JSON 배열만 출력하세요.\n\n${numbered}`,
+      }],
+    }],
+    generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+  }, 11000);
+  if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+  const gd = JSON.parse(res.text);
+  const raw = String(gd?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+  const m = raw.match(/\[[\s\S]*\]/);
+  if (!m) throw new Error('gemini_json_missing');
+  const arr = JSON.parse(m[0]);
+  if (!Array.isArray(arr) || arr.length !== headlines.length) throw new Error('gemini_count_mismatch');
+  return arr.map((it) => {
+    const lbl = normalizeHfLabel(it?.label);
+    const sc = Math.max(-100, Math.min(100, Math.round(Number(it?.score) || (lbl === 'positive' ? 55 : lbl === 'negative' ? -55 : 0))));
+    return { label: lbl, score: sc, confidence: Number(Math.min(0.96, 0.62 + Math.abs(sc) / 260).toFixed(2)) };
+  });
 }
 
 /** POST /api/hf/sentiment */
@@ -825,20 +814,15 @@ export async function handleHfTranscribe(request, env, jsonResponse) {
   }
 
   try {
-    const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-    const gRes = await fetch(gUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: '이 주식·매매법 관련 오디오 내용을 누락 없이 정확한 한국어 텍스트로 받아써 주세요. 숫자(이동평균선, RSI, 손절%, 익절%, 거래량 배수 등)를 특히 정확히 표기하세요. 인사말이나 설명 없이 받아쓴 본문만 출력하세요.' },
-            { inline_data: { mime_type: mimeType, data: audioBase64 } },
-          ],
-        }],
-      }),
-    });
-    const gd = await gRes.json();
+    const gRes = await fetchGeminiSafe(env, 'gemini-2.5-flash', {
+      contents: [{
+        parts: [
+          { text: '이 주식·매매법 관련 오디오 내용을 누락 없이 정확한 한국어 텍스트로 받아써 주세요. 숫자(이동평균선, RSI, 손절%, 익절%, 거래량 배수 등)를 특히 정확히 표기하세요. 인사말이나 설명 없이 받아쓴 본문만 출력하세요.' },
+          { inline_data: { mime_type: mimeType, data: audioBase64 } },
+        ],
+      }],
+    }, 20000);
+    const gd = JSON.parse(gRes.text || '{}');
     const text = String(gd?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '').trim();
     if (!gRes.ok || text.length < 4) {
       throw new Error(gd?.error?.message || `Gemini Audio HTTP ${gRes.status}`);

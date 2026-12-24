@@ -3,6 +3,7 @@
 // Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택), KIS_APP_KEY/KIS_APP_SECRET/KIS_ACCOUNT_NO (선택)
 // KV Binding: LEARNING_KV
 
+import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
   handleGetHfConfig,
@@ -47,8 +48,8 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '19.0.0';
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+const VERSION = '19.9.0';
+const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
 const MAX_TRANSCRIPT_CHARS = 16000;
@@ -951,8 +952,7 @@ function runLocalAudit(strategy, notes, ctx) {
   };
 }
 
-async function callGemini(model, apiKey, prompt, timeoutMs = 20000, extraParts = []) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+async function callGemini(model, apiKey, prompt, timeoutMs = 20000, extraParts = [], env = null) {
   const parts = [{ text: prompt }, ...(Array.isArray(extraParts) ? extraParts : [])];
   const body = {
     contents: [{ role: 'user', parts }],
@@ -962,18 +962,14 @@ async function callGemini(model, apiKey, prompt, timeoutMs = 20000, extraParts =
       maxOutputTokens: 3072,
     },
   };
-  const res = await fetchWithTimeout(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify(body),
-  }, timeoutMs);
+  const safeEnv = env || { GEMINI_API_KEY: apiKey };
+  const res = await fetchGeminiSafe(safeEnv, model, body, timeoutMs);
   if (!res.ok) {
-    const txt = await res.text().catch(() => '');
-    const err = new Error(`Gemini ${model} HTTP ${res.status}: ${txt.slice(0, 300)}`);
+    const err = new Error(`Gemini ${model} (${res.route}) HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
     err.status = res.status;
     throw err;
   }
-  const data = await res.json();
+  const data = JSON.parse(res.text);
   const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
   if (!text) throw new Error(`Gemini ${model} empty response`);
   return text;
@@ -1159,7 +1155,7 @@ async function handleExtract(request, env) {
         const pdfParts = pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
         const imgParts = imageFiles.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }));
         const mediaParts = pdfParts.concat(imgParts);
-        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts);
+        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts, env);
         usedModel = model;
         break;
       } catch (e) {
@@ -1177,6 +1173,7 @@ async function handleExtract(request, env) {
     let lastStatus = null;
     if (/HTTP 429|RESOURCE_EXHAUSTED|quota/i.test(joined)) { reason = 'quota_exceeded_429'; lastStatus = 429; }
     else if (/HTTP 401|HTTP 403|API_KEY_INVALID|PERMISSION_DENIED/i.test(joined)) { reason = 'invalid_api_key_403'; lastStatus = 403; }
+    else if (/User location is not supported|FAILED_PRECONDITION/i.test(joined)) { reason = 'region_blocked_400'; lastStatus = 400; }
     else if (/HTTP 404|NOT_FOUND/i.test(joined)) { reason = 'model_not_found_404'; lastStatus = 404; }
     else if (/HTTP 400|INVALID_ARGUMENT/i.test(joined)) { reason = 'bad_request_400'; lastStatus = 400; }
     else if (/AbortError|timeout|timed out/i.test(joined)) { reason = 'timeout'; lastStatus = 504; }
@@ -1184,6 +1181,7 @@ async function handleExtract(request, env) {
     const suggestionMap = {
       quota_exceeded_429: 'Gemini API 호출 한도(429)에 도달했습니다. 잠시 후 다시 시도하거나 키 할당량을 확인해 주세요.',
       invalid_api_key_403: 'Worker의 GEMINI_API_KEY 설정 또는 권한을 확인해 주세요.',
+      region_blocked_400: 'Cloudflare 일시적 리전 경유 제한이 감지되었습니다. 잠시 후 다시 시도해 주세요.',
       model_not_found_404: '사용 중인 Gemini 모델명이 유효하지 않습니다. Worker를 최신 버전으로 재배포해 주세요.',
       bad_request_400: hasPdfBinary ? 'PDF 바이너리 요청이 거부되었습니다. 텍스트 추출(PDF.js) 결과나 수동 메모로 다시 시도해 주세요.' : '요청 형식이 거부되었습니다. 입력 내용을 줄이거나 수동 메모로 다시 시도해 주세요.',
       timeout: '분석 제한 시간을 초과했습니다. 긴 텍스트·대용량 PDF는 핵심 페이지만 나누어 시도해 주세요.',
@@ -1231,7 +1229,7 @@ async function handleExtract(request, env) {
         video: { ...video, description: meta.description, transcript: meta.transcript },
         manualTranscript,
       });
-      const pass2Raw = await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs));
+      const pass2Raw = await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs), [], env);
       const pass2Parsed = parseJsonLoose(pass2Raw);
       if (pass2Parsed && pass2Parsed.refinedStrategy && typeof pass2Parsed.refinedStrategy === 'object') {
         const refined = sanitizeStrategy(pass2Parsed.refinedStrategy, ctx);
@@ -2106,17 +2104,12 @@ async function handleUpgradeStrategy(request, env) {
   ].join('\n');
 
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${PRIMARY_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.35, maxOutputTokens: 1600 },
-      }),
-    });
+    const res = await fetchGeminiSafe(env, PRIMARY_MODEL, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.35, maxOutputTokens: 1600 },
+    }, 15000);
     if (res.ok) {
-      const json = await res.json();
+      const json = JSON.parse(res.text);
       const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
       if (text && text.length > 40) {
         return jsonResponse({ ok: true, engine: PRIMARY_MODEL, aiBriefing: text });
