@@ -2029,8 +2029,271 @@
 
     /* Notyf 토스트 위치 조정 (상단 바 아래) */
     .notyf { z-index: 10050 !important; }
+
+    /* ==========================================================================
+       v13.0 후보 3안: 애플 스페이셜 글래스 & 오로라 Bento (Apple Spatial Finance)
+       - 3중 오로라 메쉬 그라데이션 배경 + Spatial Glassmorphism (blur 20px)
+       - 상단 Dynamic Island 라이브 캡슐 (AI·시세 · 실시간 환율 · 킬스위치 연동)
+       - 상단 Bento 3타일 인터랙티브 요약 대시보드
+       - 네온 그라데이션 기능별 구분선 (SECTION 01~04)
+       - 모바일 하단 Floating Pill 글래스 독 바
+       ========================================================================== */
+    html[data-theme="dark"], html[data-theme="dark"] body {
+      background:
+        radial-gradient(ellipse 65% 45% at 12% 0%, rgba(56, 189, 248, 0.20), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 8%, rgba(16, 185, 129, 0.17), transparent 58%),
+        radial-gradient(ellipse 70% 50% at 50% 100%, rgba(129, 140, 248, 0.16), transparent 62%),
+        #050814 !important;
+      background-attachment: fixed !important;
+    }
+    html[data-theme="light"], html[data-theme="light"] body {
+      background:
+        radial-gradient(ellipse 60% 45% at 12% 0%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 6%, rgba(16, 185, 129, 0.12), transparent 58%),
+        radial-gradient(ellipse 65% 50% at 50% 100%, rgba(129, 140, 248, 0.12), transparent 60%),
+        #edf2fa !important;
+      background-attachment: fixed !important;
+    }
+
+    /* 스페이셜 글래스모피즘 카드 */
+    html[data-theme="dark"] .card,
+    html[data-theme="dark"] .sa-card,
+    html[data-theme="dark"] .pf-card {
+      background: rgba(15, 23, 42, 0.66) !important;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+      box-shadow: 0 20px 46px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+      border-radius: 22px;
+    }
+    html[data-theme="light"] .card,
+    html[data-theme="light"] .sa-card,
+    html[data-theme="light"] .pf-card {
+      background: rgba(255, 255, 255, 0.82) !important;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(15, 23, 42, 0.11) !important;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+      border-radius: 22px;
+    }
+
+    html[data-theme="dark"] .stock-card {
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.13);
+      border-radius: 18px;
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    html[data-theme="dark"] .stock-card:hover {
+      border-color: rgba(52, 211, 153, 0.62);
+      box-shadow: 0 16px 34px rgba(16, 185, 129, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    }
+    html[data-theme="dark"] .trade-btn-a {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(52, 211, 153, 0.14));
+      border-color: rgba(52, 211, 153, 0.58);
+      color: #d1fae5;
+    }
+    html[data-theme="dark"] .trade-btn-b {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.28), rgba(14, 165, 233, 0.14));
+      border-color: rgba(56, 189, 248, 0.58);
+      color: #e0f2fe;
+    }
+    html[data-theme="dark"] .trade-btn-c {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(251, 191, 36, 0.14));
+      border-color: rgba(251, 191, 36, 0.58);
+      color: #fef3c7;
+    }
+
+    /* 상단 브랜드 마크 & 다이나믹 아일랜드 라이브 캡슐 */
+    .brand-mark {
+      background: linear-gradient(135deg, #34d399, #38bdf8, #818cf8);
+      box-shadow: 0 8px 22px rgba(56, 189, 248, 0.35);
+    }
+    .pro-badge {
+      background: linear-gradient(135deg, #34d399, #38bdf8, #818cf8);
+      color: #030712;
+      font-weight: 900;
+    }
+    .dynamic-island {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(3, 7, 18, 0.86);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dynamic-island::-webkit-scrollbar { display: none; }
+    html[data-theme="light"] .dynamic-island {
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border-color: rgba(15, 23, 42, 0.2);
+    }
+    .di-sep { color: rgba(255, 255, 255, 0.24); }
+    .di-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 10px #34d399;
+      animation: pulse 1.6s ease-in-out infinite;
+      flex: none;
+    }
+    .di-pill-btn {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    /* 상단 Bento 3타일 요약 대시보드 */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 4px 0 18px;
+    }
+    @media (max-width: 767px) {
+      .bento-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+    }
+    .bento-tile {
+      text-align: left;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-top-width: 3px;
+      box-shadow: 0 12px 28px rgba(2, 6, 23, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    html[data-theme="light"] .bento-tile {
+      background: rgba(255, 255, 255, 0.85);
+      border-color: rgba(15, 23, 42, 0.12);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+    }
+    .bento-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(56, 189, 248, 0.18);
+    }
+    .bento-tile.b-blue { border-top-color: #38bdf8; }
+    .bento-tile.b-emerald { border-top-color: #34d399; }
+    .bento-tile.b-amber { border-top-color: #fbbf24; }
+    .bento-k {
+      font-size: 11.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .b-blue .bento-k { color: var(--blue); }
+    .b-emerald .bento-k { color: var(--accent-bright); }
+    .b-amber .bento-k { color: var(--amber); }
+    .bento-v {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--text-0);
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    .bento-sub {
+      font-size: 12px;
+      color: var(--text-2);
+      font-weight: 600;
+    }
+
+    /* 네온 그라데이션 기능별 구분선 (후보 3안 시그니처) */
+    .app-section-divider {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 6px 2px !important;
+      margin: 26px 0 12px !important;
+      border-radius: 0 !important;
+    }
+    .app-section-divider.first-divider { margin-top: 4px !important; }
+    .sec-num {
+      padding: 0 11px !important;
+      height: 28px !important;
+      border-radius: 999px !important;
+      letter-spacing: 0.04em;
+    }
+    .theme-blue .sec-rule {
+      height: 2px !important;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.85), rgba(129, 140, 248, 0.35), transparent) !important;
+    }
+    .theme-emerald .sec-rule {
+      height: 2px !important;
+      background: linear-gradient(90deg, rgba(52, 211, 153, 0.85), rgba(56, 189, 248, 0.35), transparent) !important;
+    }
+    .theme-amber .sec-rule {
+      height: 2px !important;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.85), rgba(248, 113, 113, 0.35), transparent) !important;
+    }
+    .theme-indigo .sec-rule {
+      height: 2px !important;
+      background: linear-gradient(90deg, rgba(129, 140, 248, 0.85), rgba(56, 189, 248, 0.35), transparent) !important;
+    }
+
+    /* 모바일 하단 Floating Pill 글래스 독 */
+    @media (max-width: 767px) {
+      .mobile-bottom-nav {
+        left: 12px !important;
+        right: 12px !important;
+        bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+        border-radius: 999px !important;
+        padding: 6px 8px !important;
+        background: rgba(5, 9, 20, 0.88) !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55) !important;
+      }
+      html[data-theme="light"] .mobile-bottom-nav {
+        background: rgba(255, 255, 255, 0.92) !important;
+        border-color: rgba(15, 23, 42, 0.15) !important;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14) !important;
+      }
+      .mob-tab-btn { border-radius: 999px !important; }
+    }
+
+    /* 모달 클릭 안정성 최상위 보장 */
+    .install-modal-backdrop { z-index: 10020 !important; }
+    .install-modal {
+      position: relative;
+      z-index: 2;
+      background: rgba(13, 20, 38, 0.94);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      border-radius: 22px;
+    }
+    html[data-theme="light"] .install-modal {
+      background: rgba(255, 255, 255, 0.96);
+      border-color: rgba(15, 23, 42, 0.16);
+    }
+
     @media print {
-      .app-nav-wrap, .mobile-bottom-nav, .app-section-divider, .notyf, #btnThemeToggle { display: none !important; }
+      .app-nav-wrap, .mobile-bottom-nav, .app-section-divider, .notyf, #btnThemeToggle, .dynamic-island, .bento-grid { display: none !important; }
     }
   </style>
   <meta name="theme-color" content="#0b1220" />
@@ -2053,9 +2316,20 @@
           </svg>
         </span>
         <div class="brand-text">
-          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">PRO v12</span></h1>
-          <p class="brand-sub">AI 종목 정밀진단 · 유튜브/PDF 전략 스캔 · A·B·C 자동매매 관제</p>
+          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">SPATIAL v13</span></h1>
+          <p class="brand-sub">Spatial Finance · AI 정밀진단 · 실종목 스캔 · A·B·C 자동매매</p>
         </div>
+      </div>
+      <!-- 후보 3안 시그니처: 애플 다이나믹 아일랜드 라이브 캡슐 -->
+      <div class="dynamic-island" id="dynamicIslandCapsule" aria-label="실시간 상태 캡슐">
+        <span class="di-live-dot" aria-hidden="true"></span>
+        <span id="diServerState" style="color:#6ee7b7;">AI · 시세 ON</span>
+        <span class="di-sep">|</span>
+        <span id="diFxVal" style="color:#7dd3fc;">1$ = 1,333원</span>
+        <span class="di-sep">|</span>
+        <button type="button" class="di-pill-btn" id="diKillBtn" title="안전 관제센터로 바로 이동">
+          <span id="diKillVal" style="color:#fde68a;">🛡️ 안전모드</span>
+        </button>
       </div>
       <div class="health" aria-label="서버 연결 상태 및 앱 컨트롤">
         <button type="button" class="health-badge wait" id="badgeExtractor" title="눌러서 상태 다시 확인">
@@ -2103,6 +2377,25 @@
   </header>
 
   <main class="container">
+    <!-- 후보 3안 시그니처: 상단 Bento 3타일 인터랙티브 요약 대시보드 -->
+    <section class="bento-grid" id="bentoSummaryGrid" aria-label="핵심 기능 빠른 요약">
+      <button type="button" class="bento-tile b-blue" data-bento-tab="analyze">
+        <span class="bento-k"><span>01 · 종목 정밀진단</span><i data-lucide="radar" class="lucide lucide-sm"></i></span>
+        <span class="bento-v">10대 지표 + 미국 이벤트</span>
+        <span class="bento-sub" id="bentoVaultSub">내 보관함 전략 자동 매칭 대기</span>
+      </button>
+      <button type="button" class="bento-tile b-emerald" data-bento-tab="scan">
+        <span class="bento-k"><span>03 · 실종목 스캔 포착</span><i data-lucide="scan-search" class="lucide lucide-sm"></i></span>
+        <span class="bento-v" id="bentoScanVal">조건 스캔 준비 완료</span>
+        <span class="bento-sub" id="bentoScanSub">유튜브·PDF·이미지 전략 → A·B·C 실행</span>
+      </button>
+      <button type="button" class="bento-tile b-amber" data-bento-tab="portfolio">
+        <span class="bento-k"><span>02 · A·B·C 안전 관제</span><i data-lucide="shield-check" class="lucide lucide-sm"></i></span>
+        <span class="bento-v" id="bentoSeedVal">10,000,000원</span>
+        <span class="bento-sub" id="bentoControlSub">가상 시드 · 6중 킬스위치 정상</span>
+      </button>
+    </section>
+
     <!-- ── 기능 구분선 01: 임의 종목 정밀 진단 & 미국 금융 이벤트 ── -->
     <div class="app-section-divider first-divider theme-blue" data-app-group="analyze">
       <span class="sec-num">01</span>
@@ -2523,6 +2816,150 @@
       </div>
       <div id="detailStatus" class="notice hidden" role="status" aria-live="polite"></div>
       <article id="detailSheet" class="detail-sheet"></article>
+    </div>
+  </div>
+
+  <!-- v11.0~v13.0 A·B·C 통합 매매 실행 모달 (메인 스크립트보다 먼저 DOM에 배치하여 클릭/닫기 100% 보장) -->
+  <div id="tradeHubBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="thStockTitle">
+    <div class="install-modal trade-hub-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill">A · B · C 통합 매매 실행 허브</span>
+          <h3 class="install-modal-title" id="thStockTitle" style="margin-top:4px;">종목 매매 계획</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseTradeHub">✕ 닫기</button>
+      </div>
+
+      <div class="trade-hub-tabs">
+        <button type="button" class="trade-hub-tab active-a" id="thTabA">⚡ A안: 토스 시드</button>
+        <button type="button" class="trade-hub-tab" id="thTabB">🧪 B안: 가상 자동</button>
+        <button type="button" class="trade-hub-tab" id="thTabC">🤖 C안: KIS 자동</button>
+      </div>
+
+      <!-- 공통 시드 & 배분 계산 바 (A·B·C 공통 연동) -->
+      <div class="pf-form-grid" style="margin-top:0;">
+        <div>
+          <label for="thSeedInput">총 보유 시드 (원화)</label>
+          <input id="thSeedInput" class="input" type="number" value="10000000" step="1000000" />
+        </div>
+        <div>
+          <label for="thAllocMode">시드 배분 방식</label>
+          <select id="thAllocMode" class="select">
+            <option value="risk2" selected>안전형: 계좌 2% 리스크 룰 자동</option>
+            <option value="pct10">시드의 10% 투입</option>
+            <option value="pct20">시드의 20% 투입</option>
+            <option value="pct30">시드의 30% 투입</option>
+            <option value="pct50">시드의 50% 투입</option>
+          </select>
+        </div>
+        <div class="sa-ind-item">
+          <span class="sa-ind-k">자동 배정액 / 총 주수</span>
+          <span class="sa-ind-v" id="thAllocOut" style="color:#34d399;">-</span>
+        </div>
+        <div class="sa-ind-item">
+          <span class="sa-ind-k">3차 분할 예상 평단가</span>
+          <span class="sa-ind-v" id="thAvgOut">-</span>
+        </div>
+      </div>
+      <p class="field-hint" id="thFxBadge" style="margin-top:6px;"></p>
+
+      <!-- A안: 토스증권 시드 반자동 -->
+      <div id="thPaneA" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <div class="sa-split-list" style="margin-top:0;">
+          <div class="sa-ind-item"><span class="sa-ind-k">1차 분할 (30%) · 현재가</span><span class="sa-ind-v" id="thStep1">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">2차 분할 (40%) · 눌림목</span><span class="sa-ind-v" id="thStep2">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">3차 분할 (30%) · 지지선</span><span class="sa-ind-v" id="thStep3">-</span></div>
+        </div>
+        <div class="d-v3-box" id="thProfitRisk" style="font-size:12px;">-</div>
+        <div class="install-actions">
+          <a id="thTossLink" href="https://tossinvest.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-align:center;">토스증권 주문창 1초 열기 ↗</a>
+          <button type="button" class="btn btn-ghost" id="thCopyPlanBtn">📋 분할 주문표 복사</button>
+          <button type="button" class="btn btn-ghost" id="thRegisterPortfolioBtn">💼 포트폴리오 등록</button>
+        </div>
+      </div>
+
+      <!-- B안: 가상 시드 자동매매 시뮬레이터 -->
+      <div id="thPaneB" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <div class="d-v3-box" id="thPaperInfo" style="border-color:rgba(56,189,248,0.5);">가상 계좌 잔고 확인 중…</div>
+        <div class="sa-search-row" style="margin-top:0;">
+          <input id="thPaperQty" class="input" type="number" min="1" value="1" placeholder="가상 매수 주수" />
+          <button type="button" class="btn btn-primary" id="thPaperBuyBtn">🧪 가상 시드로 즉시 매수 체결 (원금 0원)</button>
+        </div>
+        <p class="field-hint">가상 계좌에 체결된 종목은 [안전 관제센터 → 시세 평가] 버튼으로 실시간 목표가 자동 익절·손절가 자동 손절을 시뮬레이션할 수 있습니다.</p>
+      </div>
+
+      <!-- C안: 한국투자증권(KIS) 자동매매 + 6중 안전장치 -->
+      <div id="thPaneC" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+        <div class="macro-box" id="thKisModeNotice" style="font-size:12px;">현재 서버 모드 확인 중…</div>
+        <div class="pf-form-grid" style="margin-top:0;">
+          <div>
+            <label for="thKisBudget">자동매매 투입 한도 (원)</label>
+            <input id="thKisBudget" class="input" type="number" step="100000" value="2000000" />
+          </div>
+          <div>
+            <label for="thKisMaxOrder">1회 최대 주문 상한 (안전장치)</label>
+            <input id="thKisMaxOrder" class="input" type="number" step="100000" value="1500000" />
+          </div>
+          <div>
+            <label for="thKisQty">주문 수량 (주)</label>
+            <input id="thKisQty" class="input" type="number" min="1" value="1" />
+          </div>
+          <div>
+            <label for="thKisLossLimit">일일 손실 킬스위치 (%)</label>
+            <select id="thKisLossLimit" class="select">
+              <option value="2">-2% 도달 시 전체 정지</option>
+              <option value="3" selected>-3% 도달 시 전체 정지</option>
+              <option value="5">-5% 도달 시 전체 정지</option>
+            </select>
+          </div>
+        </div>
+        <div class="install-actions">
+          <button type="button" class="btn btn-ghost" id="thKisSaveRuleBtn">📌 자동매매 규칙 예약</button>
+          <button type="button" class="btn btn-primary" id="thKisExecBtn">🛡️ 6중 안전 검증 &amp; 주문 실행</button>
+        </div>
+        <details style="margin-top:4px;">
+          <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#fde68a;">📘 추후 한국투자증권 계좌 개설 &amp; 무료 API 연동 방법 (1분 가이드)</summary>
+          <div class="install-steps" style="margin-top:6px;">
+            <div><strong>1단계</strong>: 한국투자증권 앱에서 비대면 계좌 개설 → <b>KIS Developers</b>(apiportal.koreainvestment.com)에서 무료 Open API(모의투자/실전) 신청</div>
+            <div><strong>2단계</strong>: Cloudflare 대시보드(`yt-strategy-extractor` → Settings → Variables and Secrets)에 <b>Secret(암호화)</b>로 <code>KIS_APP_KEY</code>, <code>KIS_APP_SECRET</code>, <code>KIS_ACCOUNT_NO</code>, <code>KIS_MODE=paper</code> 등록</div>
+            <div><strong>3단계</strong>: 등록 즉시 시뮬레이션 모드에서 <b>KIS 모의투자 자동매매</b>로 자동 전환됩니다! (실전 전환 시 <code>KIS_MODE=live</code> + 2단계 확인 필수)</div>
+          </div>
+        </details>
+      </div>
+
+      <div id="thStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <div id="installModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+    <div class="install-modal">
+      <div class="install-modal-head">
+        <h3 class="install-modal-title" id="installModalTitle">📲 PC · 휴대폰 앱으로 설치하기</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseInstallModal">✕ 닫기</button>
+      </div>
+      <p class="field-hint" id="installStatusMsg">이 웹앱을 PC 바탕화면이나 휴대폰 홈 화면에 설치하면 일반 앱처럼 아이콘으로 바로 실행되고, 업데이트도 자동 반영됩니다.</p>
+
+      <div class="install-actions">
+        <button type="button" class="btn btn-primary" id="btnNativeInstall">⚡ 지금 바로 이 기기에 설치</button>
+        <a class="btn btn-ghost" id="btnDownloadApk" href="https://github.com/luxrank-ops/yt-strategy-scanner/releases/download/android-latest/yt-strategy-scanner-android.apk" target="_blank" rel="noopener noreferrer" style="text-align:center;">🤖 안드로이드 APK 다운로드</a>
+        <button type="button" class="btn btn-ghost" id="btnCopyAppUrl">🔗 앱 주소 복사</button>
+      </div>
+
+      <div class="install-qr-card">
+        <div class="install-qr-box" id="installQrBox" aria-label="모바일 접속용 QR 코드">
+          <span style="color:#475569;font-size:12px;">QR 생성 중…</span>
+        </div>
+        <div class="field-hint" style="text-align:center;">
+          <strong>휴대폰 카메라로 위 QR코드를 스캔</strong>하면<br />
+          스마트폰에서 2초 만에 열고 바로 설치할 수 있습니다!
+        </div>
+      </div>
+
+      <div class="install-steps" id="installGuideBox">
+        <div><strong>💻 PC (Chrome · Edge)</strong>: 위 <b>[지금 바로 이 기기에 설치]</b> 버튼 클릭 (또는 주소창 오른쪽 끝 <b>앱 설치 아이콘</b> 클릭)</div>
+        <div><strong>🤖 안드로이드 (Chrome · 삼성 인터넷)</strong>: QR 스캔 후 <b>[지금 바로 이 기기에 설치]</b> 클릭 또는 우측 상단 <b>⋮ → 앱 설치</b></div>
+        <div><strong>🍎 아이폰 (Safari)</strong>: QR 스캔 → 화면 하단 <b>공유(□↑)</b> → <b>「홈 화면에 추가」</b> 터치</div>
+      </div>
     </div>
   </div>
 
@@ -5712,6 +6149,15 @@
           killBtn.textContent = active ? '✅ 킬스위치 해제 (재가동)' : '🔴 전체 자동매매 긴급 정지';
           killBtn.className = 'btn btn-sm ' + (active ? 'kill-btn-safe' : 'kill-btn-danger');
         }
+        /* v13.0 다이나믹 아일랜드 & Bento 요약 타일 실시간 동기화 */
+        if ($('diFxVal')) $('diFxVal').textContent = '1$ = ' + tradeState.usdKrw.toLocaleString('ko-KR') + '원';
+        if ($('diKillVal')) {
+          $('diKillVal').textContent = active ? '🚨 긴급정지 ON' : '🛡️ 안전모드';
+          $('diKillVal').style.color = active ? '#fca5a5' : '#fde68a';
+        }
+        if ($('bentoControlSub')) {
+          $('bentoControlSub').textContent = tradeState.kis.modeLabel + ' · ' + (active ? '🚨 킬스위치 가동 중' : '6중 안전장치 정상');
+        }
       }
 
       function toggleGlobalKillSwitch(forceVal) {
@@ -5740,6 +6186,7 @@
         var winTotal = (acc.wins || 0) + (acc.losses || 0);
         var winRate = winTotal > 0 ? Math.round(((acc.wins || 0) / winTotal) * 100) : 0;
         sumEl.textContent = '초기 시드 ' + Math.round(acc.initialSeedKrw || 0).toLocaleString('ko-KR') + '원 · 잔여 현금 ' + Math.round(acc.cashKrw || 0).toLocaleString('ko-KR') + '원 · 실현손익 ' + ((acc.realizedPnlKrw || 0) >= 0 ? '+' : '') + Math.round(acc.realizedPnlKrw || 0).toLocaleString('ko-KR') + '원' + (winTotal ? (' (승률 ' + winRate + '%)') : '');
+        if ($('bentoSeedVal')) $('bentoSeedVal').textContent = Math.round(acc.cashKrw || 10000000).toLocaleString('ko-KR') + '원';
         listEl.innerHTML = '';
         if (!positions.length) {
           listEl.appendChild(h('p', 'field-hint', '가상 보유 종목이 없습니다. 스캔 카드의 [🧪 B안: 가상 자동]으로 테스트 매수를 해보세요!'));
@@ -6208,8 +6655,14 @@
           });
         }
         document.addEventListener('keydown', function (ev) {
-          if (ev && ev.key === 'Escape' && $('detailView') && !$('detailView').classList.contains('hidden')) {
-            closeDetail();
+          if (ev && ev.key === 'Escape') {
+            if ($('tradeHubBackdrop') && !$('tradeHubBackdrop').classList.contains('hidden')) {
+              closeTradeHub();
+              return;
+            }
+            if ($('detailView') && !$('detailView').classList.contains('hidden')) {
+              closeDetail();
+            }
           }
         });
 
@@ -6330,149 +6783,6 @@
       try { boot(); } catch (e) { setNotice('scanStatus', 'warn', '화면을 초기화하는 중 문제가 발생했습니다. 새로고침해 주세요.'); }
     })();
   </script>
-<!-- v11.0 A·B·C 통합 매매 실행 모달 -->
-<div id="tradeHubBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="thStockTitle">
-  <div class="install-modal trade-hub-modal">
-    <div class="install-modal-head">
-      <div>
-        <span class="conf-pill">A · B · C 통합 매매 실행 허브</span>
-        <h3 class="install-modal-title" id="thStockTitle" style="margin-top:4px;">종목 매매 계획</h3>
-      </div>
-      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseTradeHub">닫기</button>
-    </div>
-
-    <div class="trade-hub-tabs">
-      <button type="button" class="trade-hub-tab active-a" id="thTabA">⚡ A안: 토스 시드</button>
-      <button type="button" class="trade-hub-tab" id="thTabB">🧪 B안: 가상 자동</button>
-      <button type="button" class="trade-hub-tab" id="thTabC">🤖 C안: KIS 자동</button>
-    </div>
-
-    <!-- 공통 시드 & 배분 계산 바 (A·B·C 공통 연동) -->
-    <div class="pf-form-grid" style="margin-top:0;">
-      <div>
-        <label for="thSeedInput">총 보유 시드 (원화)</label>
-        <input id="thSeedInput" class="input" type="number" value="10000000" step="1000000" />
-      </div>
-      <div>
-        <label for="thAllocMode">시드 배분 방식</label>
-        <select id="thAllocMode" class="select">
-          <option value="risk2" selected>안전형: 계좌 2% 리스크 룰 자동</option>
-          <option value="pct10">시드의 10% 투입</option>
-          <option value="pct20">시드의 20% 투입</option>
-          <option value="pct30">시드의 30% 투입</option>
-          <option value="pct50">시드의 50% 투입</option>
-        </select>
-      </div>
-      <div class="sa-ind-item">
-        <span class="sa-ind-k">자동 배정액 / 총 주수</span>
-        <span class="sa-ind-v" id="thAllocOut" style="color:#34d399;">-</span>
-      </div>
-      <div class="sa-ind-item">
-        <span class="sa-ind-k">3차 분할 예상 평단가</span>
-        <span class="sa-ind-v" id="thAvgOut">-</span>
-      </div>
-    </div>
-    <p class="field-hint" id="thFxBadge" style="margin-top:6px;"></p>
-
-    <!-- A안: 토스증권 시드 반자동 -->
-    <div id="thPaneA" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-      <div class="sa-split-list" style="margin-top:0;">
-        <div class="sa-ind-item"><span class="sa-ind-k">1차 분할 (30%) · 현재가</span><span class="sa-ind-v" id="thStep1">-</span></div>
-        <div class="sa-ind-item"><span class="sa-ind-k">2차 분할 (40%) · 눌림목</span><span class="sa-ind-v" id="thStep2">-</span></div>
-        <div class="sa-ind-item"><span class="sa-ind-k">3차 분할 (30%) · 지지선</span><span class="sa-ind-v" id="thStep3">-</span></div>
-      </div>
-      <div class="d-v3-box" id="thProfitRisk" style="font-size:12px;">-</div>
-      <div class="install-actions">
-        <a id="thTossLink" href="https://tossinvest.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-align:center;">토스증권 주문창 1초 열기 ↗</a>
-        <button type="button" class="btn btn-ghost" id="thCopyPlanBtn">📋 분할 주문표 복사</button>
-        <button type="button" class="btn btn-ghost" id="thRegisterPortfolioBtn">💼 포트폴리오 등록</button>
-      </div>
-    </div>
-
-    <!-- B안: 가상 시드 자동매매 시뮬레이터 -->
-    <div id="thPaneB" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-      <div class="d-v3-box" id="thPaperInfo" style="border-color:rgba(56,189,248,0.5);">가상 계좌 잔고 확인 중…</div>
-      <div class="sa-search-row" style="margin-top:0;">
-        <input id="thPaperQty" class="input" type="number" min="1" value="1" placeholder="가상 매수 주수" />
-        <button type="button" class="btn btn-primary" id="thPaperBuyBtn">🧪 가상 시드로 즉시 매수 체결 (원금 0원)</button>
-      </div>
-      <p class="field-hint">가상 계좌에 체결된 종목은 아래 [안전 관제센터 → 시세 평가] 버튼으로 실시간 목표가 자동 익절·손절가 자동 손절을 시뮬레이션할 수 있습니다.</p>
-    </div>
-
-    <!-- C안: 한국투자증권(KIS) 자동매매 + 6중 안전장치 -->
-    <div id="thPaneC" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-      <div class="macro-box" id="thKisModeNotice" style="font-size:12px;">현재 서버 모드 확인 중…</div>
-      <div class="pf-form-grid" style="margin-top:0;">
-        <div>
-          <label for="thKisBudget">자동매매 투입 한도 (원)</label>
-          <input id="thKisBudget" class="input" type="number" step="100000" value="2000000" />
-        </div>
-        <div>
-          <label for="thKisMaxOrder">1회 최대 주문 상한 (안전장치)</label>
-          <input id="thKisMaxOrder" class="input" type="number" step="100000" value="1500000" />
-        </div>
-        <div>
-          <label for="thKisQty">주문 수량 (주)</label>
-          <input id="thKisQty" class="input" type="number" min="1" value="1" />
-        </div>
-        <div>
-          <label for="thKisLossLimit">일일 손실 킬스위치 (%)</label>
-          <select id="thKisLossLimit" class="select">
-            <option value="2">-2% 도달 시 전체 정지</option>
-            <option value="3" selected>-3% 도달 시 전체 정지</option>
-            <option value="5">-5% 도달 시 전체 정지</option>
-          </select>
-        </div>
-      </div>
-      <div class="install-actions">
-        <button type="button" class="btn btn-ghost" id="thKisSaveRuleBtn">📌 자동매매 규칙 예약</button>
-        <button type="button" class="btn btn-primary" id="thKisExecBtn">🛡️ 6중 안전 검증 &amp; 주문 실행</button>
-      </div>
-      <details style="margin-top:4px;">
-        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#fde68a;">📘 추후 한국투자증권 계좌 개설 &amp; 무료 API 연동 방법 (1분 가이드)</summary>
-        <div class="install-steps" style="margin-top:6px;">
-          <div><strong>1단계</strong>: 한국투자증권 앱에서 비대면 계좌 개설 → <b>KIS Developers</b>(apiportal.koreainvestment.com)에서 무료 Open API(모의투자/실전) 신청</div>
-          <div><strong>2단계</strong>: Cloudflare 대시보드(`yt-strategy-extractor` → Settings → Variables and Secrets)에 <b>Secret(암호화)</b>로 <code>KIS_APP_KEY</code>, <code>KIS_APP_SECRET</code>, <code>KIS_ACCOUNT_NO</code>, <code>KIS_MODE=paper</code> 등록</div>
-          <div><strong>3단계</strong>: 등록 즉시 시뮬레이션 모드에서 <b>KIS 모의투자 자동매매</b>로 자동 전환됩니다! (실전 전환 시 <code>KIS_MODE=live</code> + 2단계 확인 필수)</div>
-        </div>
-      </details>
-    </div>
-
-    <div id="thStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
-  </div>
-</div>
-
-<div id="installModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
-  <div class="install-modal">
-    <div class="install-modal-head">
-      <h3 class="install-modal-title" id="installModalTitle">📲 PC · 휴대폰 앱으로 설치하기</h3>
-      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseInstallModal">닫기</button>
-    </div>
-    <p class="field-hint" id="installStatusMsg">이 웹앱을 PC 바탕화면이나 휴대폰 홈 화면에 설치하면 일반 앱처럼 아이콘으로 바로 실행되고, 업데이트도 자동 반영됩니다.</p>
-
-    <div class="install-actions">
-      <button type="button" class="btn btn-primary" id="btnNativeInstall">⚡ 지금 바로 이 기기에 설치</button>
-      <a class="btn btn-ghost" id="btnDownloadApk" href="https://github.com/luxrank-ops/yt-strategy-scanner/releases/download/android-latest/yt-strategy-scanner-android.apk" target="_blank" rel="noopener noreferrer" style="text-align:center;">🤖 안드로이드 APK 다운로드</a>
-      <button type="button" class="btn btn-ghost" id="btnCopyAppUrl">🔗 앱 주소 복사</button>
-    </div>
-
-    <div class="install-qr-card">
-      <div class="install-qr-box" id="installQrBox" aria-label="모바일 접속용 QR 코드">
-        <span style="color:#475569;font-size:12px;">QR 생성 중…</span>
-      </div>
-      <div class="field-hint" style="text-align:center;">
-        <strong>휴대폰 카메라로 위 QR코드를 스캔</strong>하면<br />
-        스마트폰에서 2초 만에 열고 바로 설치할 수 있습니다!
-      </div>
-    </div>
-
-    <div class="install-steps" id="installGuideBox">
-      <div><strong>💻 PC (Chrome · Edge)</strong>: 위 <b>[지금 바로 이 기기에 설치]</b> 버튼 클릭 (또는 주소창 오른쪽 끝 <b>앱 설치 아이콘</b> 클릭)</div>
-      <div><strong>🤖 안드로이드 (Chrome · 삼성 인터넷)</strong>: QR 스캔 후 <b>[지금 바로 이 기기에 설치]</b> 클릭 또는 우측 상단 <b>⋮ → 앱 설치</b></div>
-      <div><strong>🍎 아이폰 (Safari)</strong>: QR 스캔 → 화면 하단 <b>공유(□↑)</b> → <b>「홈 화면에 추가」</b> 터치</div>
-    </div>
-  </div>
-</div>
 
 <script>
   (function () {
@@ -6764,6 +7074,48 @@
         applyActiveTab(btn.getAttribute('data-tab-target'), true);
       });
     });
+
+    /* v13.0 Bento 타일 및 다이나믹 아일랜드 안전모드 버튼 클릭 시 해당 기능 탭으로 즉시 점프 */
+    document.querySelectorAll('[data-bento-tab]').forEach(function (tile) {
+      tile.addEventListener('click', function () {
+        applyActiveTab(tile.getAttribute('data-bento-tab'), true);
+      });
+    });
+    var diKillBtn = document.getElementById('diKillBtn');
+    if (diKillBtn) {
+      diKillBtn.addEventListener('click', function () {
+        applyActiveTab('portfolio', false);
+        setTimeout(function () {
+          var cc = document.getElementById('tradeControlCenter');
+          if (cc && cc.scrollIntoView) cc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 60);
+      });
+    }
+
+    /* 스캔 결과 수 · 보관함 수 변화 시 Bento 타일 실시간 자동 갱신 */
+    var gradeFilterEl = document.getElementById('gradeFilter');
+    if (gradeFilterEl && typeof MutationObserver === 'function') {
+      new MutationObserver(function () {
+        var allCnt = gradeFilterEl.querySelector('[data-grade="ALL"] .cnt');
+        var sCnt = gradeFilterEl.querySelector('[data-grade="S"] .cnt');
+        var total = Number(allCnt ? allCnt.textContent : 0) || 0;
+        var sNum = Number(sCnt ? sCnt.textContent : 0) || 0;
+        var vEl = document.getElementById('bentoScanVal');
+        var sEl = document.getElementById('bentoScanSub');
+        if (vEl && total > 0) {
+          vEl.textContent = '총 ' + total + '종목 포착 (S등급 ' + sNum + ')';
+          if (sEl) sEl.textContent = '카드 하단 A·B·C 버튼으로 즉시 매매 실행';
+        }
+      }).observe(gradeFilterEl, { subtree: true, characterData: true, childList: true });
+    }
+    var libListEl = document.getElementById('libList');
+    if (libListEl && typeof MutationObserver === 'function') {
+      new MutationObserver(function () {
+        var cnt = libListEl.querySelectorAll('.lib-item').length;
+        var subEl = document.getElementById('bentoVaultSub');
+        if (subEl && cnt > 0) subEl.textContent = '내 보관함 ' + cnt + '개 전략 자동 매칭 준비 완료';
+      }).observe(libListEl, { childList: true });
+    }
 
     /* 3. Notyf 상용 앱 플로팅 토스트 자동 연동 (기존 로직 무변경) */
     var notyfInstance = null;
