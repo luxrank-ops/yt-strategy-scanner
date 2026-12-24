@@ -68,6 +68,14 @@ jobs:
 
       - name: Generate Bubblewrap TWA Android Project
         run: |
+          mkdir -p ~/.bubblewrap
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          cat <<EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$SDK_DIR"
+          }
+          EOF
           bubblewrap update --skipVersionUpgrade
           ls -la
 
