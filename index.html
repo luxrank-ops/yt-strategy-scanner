@@ -1856,13 +1856,13 @@
     body[data-active-tab="analyze"] .layout,
     body[data-active-tab="portfolio"] .layout { display: none !important; }
 
-    /* 보관함·성장로그 탭에서는 좌우 2단 카드가 넓게 펼쳐지도록 조정 */
+    /* 보관함·성장로그 탭에서는 좌우 2단 카드가 넓게 펼쳐지도록 조정 (모바일 넘침 방지) */
     body[data-active-tab="vault"] .layout {
       grid-template-columns: minmax(0, 1fr) !important;
     }
     body[data-active-tab="vault"] .col-left {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
       gap: 16px;
     }
     body[data-active-tab="vault"] .col-right { display: none !important; }
@@ -2294,6 +2294,179 @@
 
     @media print {
       .app-nav-wrap, .mobile-bottom-nav, .app-section-divider, .notyf, #btnThemeToggle, .dynamic-island, .bento-grid { display: none !important; }
+    }
+
+    /* ==========================================================================
+       v13.1 모바일 제로-오버플로우 & 유동 폰트(clamp) 자동 크기 조절 시스템
+       - 화면 폭(320px~480px)에 맞춰 제목·가격·버튼·뱃지·지표 폰트 크기를 자동 축소/조절
+       - 어떤 카드·그리드·모달에서도 문자가 블록 밖으로 절대 삐져나오지 않도록 보장
+       ========================================================================== */
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    .container, .layout, .col-left, .col-right, .card, .stock-card, .bento-tile,
+    .install-modal, .d-v3-box, .sa-ind-item, .sa-plan-box, .lvl, .pf-item, .lib-item, .macro-box {
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: keep-all;
+    }
+
+    /* 모든 그리드 최소폭을 min(..., 100%)로 안전화해 좁은 모바일에서 가로 넘침 원천 차단 */
+    .sa-two-col { grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+    .pf-holdings-list { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+    .macro-bar { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+    .sa-match-tabs { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+    .sa-split-list { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+    .sa-ind-grid { grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); }
+    .sa-plan-grid { grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); }
+    .pf-form-grid { grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); }
+    .eod-indices { grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr)); }
+    .sa-search-row .input { flex: 1 1 min(220px, 100%); }
+
+    /* 전역 유동 폰트(Fluid Typography): 화면 크기에 따라 매끄럽게 자동 조절 */
+    .brand-title { font-size: clamp(14px, 3.9vw, 17.5px); }
+    .card-title { font-size: clamp(14.5px, 4vw, 17px); line-height: 1.35; }
+    .card-desc { font-size: clamp(12px, 3.2vw, 13px); }
+    .sec-title { font-size: clamp(12.5px, 3.6vw, 14.5px); line-height: 1.3; }
+    .bento-v { font-size: clamp(14.5px, 4vw, 17px); }
+    .bento-sub { font-size: clamp(11px, 3vw, 12px); }
+    .stock-name { font-size: clamp(14px, 3.9vw, 16.5px); }
+    .stock-price-val { font-size: clamp(14px, 3.9vw, 17px); }
+    .sa-stock-name { font-size: clamp(15px, 4.3vw, 18px); }
+    .sa-price { font-size: clamp(16px, 4.6vw, 20px); }
+    .d-title { font-size: clamp(16.5px, 4.6vw, 21px); }
+    .d-price { font-size: clamp(17.5px, 4.8vw, 23px); }
+    .lvl-val { font-size: clamp(11.5px, 3.2vw, 14px); line-height: 1.3; }
+    .sa-ind-v { font-size: clamp(12px, 3.3vw, 13.5px); line-height: 1.35; }
+
+    /* 버튼·뱃지 내 긴 텍스트 자동 줄바꿈 & 블록 이탈 방지 */
+    .btn, .detail-open-btn, .toss-btn, .trade-abc-btn, .trade-hub-tab {
+      max-width: 100%;
+      white-space: normal;
+      text-align: center;
+      line-height: 1.28;
+      overflow-wrap: anywhere;
+      word-break: keep-all;
+    }
+
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 8px 12px; gap: 8px; }
+      .container { padding: 10px 12px 0; }
+      .card { padding: 14px 12px !important; border-radius: 18px !important; }
+      .stock-card { padding: 12px !important; gap: 9px; }
+      .install-modal { padding: 16px 13px !important; border-radius: 18px !important; }
+
+      /* 상단 다이나믹 아일랜드 & 헬스 뱃지 자동 맞춤 */
+      .dynamic-island {
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 5px 8px;
+        padding: 6px 10px;
+        font-size: clamp(10.5px, 2.9vw, 11.5px);
+        white-space: normal;
+        border-radius: 16px;
+      }
+      .health { gap: 5px; }
+      .health-badge {
+        min-height: 34px;
+        padding: 4px 9px;
+        font-size: clamp(10.5px, 2.9vw, 11.5px);
+        white-space: normal;
+      }
+
+      /* 기능별 구분선 모바일 100% 블록 내 수납 */
+      .app-section-divider {
+        gap: 8px !important;
+        flex-wrap: wrap;
+        margin: 18px 0 10px !important;
+      }
+      .sec-title-wrap { flex: 1 1 auto; min-width: 0; }
+      .sec-num { font-size: 11px; height: 24px !important; padding: 0 8px !important; }
+      .inner-divider { flex-wrap: wrap; gap: 4px 8px; }
+      .inner-divider-label { font-size: clamp(11.5px, 3.3vw, 12.5px); }
+
+      /* 버튼·입력창 폰트 자동 축소로 1~2줄 깔끔 맞춤 */
+      .btn {
+        font-size: clamp(12px, 3.4vw, 14px);
+        padding: 8px 10px;
+        min-height: 42px;
+      }
+      .btn-sm {
+        font-size: clamp(11px, 3vw, 12.5px);
+        padding: 6px 9px;
+        min-height: 36px;
+      }
+      .input, .select, .textarea {
+        font-size: 15px;
+        padding: 9px 10px;
+        min-height: 42px;
+      }
+      .label { font-size: clamp(11.5px, 3.2vw, 12.5px); }
+
+      /* 스캔 카드 상단 · 지표 칩 · 매수가 그리드 · A/B/C 버튼 완벽 수납 */
+      .stock-top { gap: 7px; }
+      .stock-price { max-width: 44%; }
+      .stock-price-val { white-space: normal; word-break: break-all; }
+      .stock-change { font-size: clamp(10.5px, 2.9vw, 12px); }
+      .ind {
+        white-space: normal;
+        font-size: clamp(10.5px, 2.9vw, 11.5px);
+        padding: 3px 6px;
+      }
+      .lvl { padding: 7px 8px; }
+      .lvl-label { font-size: clamp(10px, 2.8vw, 11px); }
+      .detail-open-btn, .toss-btn {
+        font-size: clamp(11px, 3.1vw, 12.5px);
+        padding: 7px 6px;
+        min-height: 40px;
+      }
+      .trade-abc-row { gap: 5px; }
+      .trade-abc-btn {
+        font-size: clamp(10px, 2.8vw, 11.5px);
+        padding: 7px 3px;
+        min-height: 38px;
+      }
+      .trade-hub-tabs { gap: 5px; }
+      .trade-hub-tab {
+        font-size: clamp(10.5px, 2.9vw, 11.5px);
+        padding: 8px 4px;
+      }
+
+      /* 가상 포지션 / C안 규칙 / PDF 첨부 리스트 줄바꿈 허용 */
+      .pdf-item { flex-wrap: wrap; gap: 6px; }
+      .pdf-item-info {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: clip;
+        flex: 1 1 170px;
+        font-size: clamp(11px, 3vw, 12px);
+        line-height: 1.4;
+      }
+
+      /* 모바일 하단 Floating Pill 독 글자 크기 자동 맞춤 */
+      .mob-tab-btn {
+        font-size: clamp(9.5px, 2.6vw, 10.5px);
+        padding: 4px 1px;
+        gap: 2px;
+      }
+      .mob-tab-btn span {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    /* 초소형 모바일(360px 이하) 추가 안전 조절 */
+    @media (max-width: 360px) {
+      .levels { grid-template-columns: minmax(0, 1fr); }
+      .num-grid { grid-template-columns: minmax(0, 1fr); }
+      .card-actions { grid-template-columns: minmax(0, 1fr); }
+      .trade-abc-btn { font-size: 10px; }
+      .mob-tab-btn { font-size: 9.5px; }
     }
   </style>
   <meta name="theme-color" content="#0b1220" />
