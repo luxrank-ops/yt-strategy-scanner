@@ -1,14 +1,17 @@
 name = "yt-strategy-extractor"
 main = "index.js"
-compatibility_date = "2024-11-01"
+compatibility_date = "2026-12-01"
 
-# 누적 학습 저장소 (선택 사항 — 미바인딩 시에도 에러 없이 무상태 폴백)
-# 생성: npx wrangler kv namespace create LEARNING_KV
-# 생성 후 출력된 id를 아래 <YOUR_LEARNING_KV_ID> 자리에 넣으세요.
+# 누적 학습 및 서버 매매법 보관함 KV 저장소 (실제 Cloudflare 네임스페이스 연결)
 [[kv_namespaces]]
 binding = "LEARNING_KV"
-id = "<YOUR_LEARNING_KV_ID>"
+id = "5d988fcb80e64c13a049e124315162c7"
 
-# Secrets (코드에 직접 적지 말고 대시보드 또는 wrangler secret put 으로 등록):
-# - GEMINI_API_KEY (필수)
-# - YOUTUBE_API_KEY (선택)
+# 기존 v3 Durable Object(AnalyzerMemory) 데이터 무손실 보존 바인딩
+[[durable_objects.bindings]]
+name = "ANALYZER_MEMORY"
+class_name = "AnalyzerMemory"
+
+# Secrets (코드에 직접 적지 말고 Cloudflare Dashboard 또는 wrangler secret put 으로만 등록):
+# - GEMINI_API_KEY (필수 — 이미 등록됨)
+# - YOUTUBE_API_KEY (선택 — 권장)
