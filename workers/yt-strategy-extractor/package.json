@@ -1,15 +1,17 @@
 {
   "name": "yt-strategy-extractor",
-  "version": "7.0.0",
+  "version": "11.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube trading strategy extractor Worker (v5.0) with youtube-transcript-plus adapter & self-improving LEARNING_KV loop",
+  "description": "YouTube/PDF/Image trading strategy extractor, portfolio & A/B/C trade execution Worker (v11.0) with decimal.js, p-retry & KIS OpenAPI adapter",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < src/index.js"
   },
   "dependencies": {
+    "decimal.js": "^10.6.0",
+    "p-retry": "^9.0.0",
     "youtube-transcript-plus": "^1.1.0"
   }
 }

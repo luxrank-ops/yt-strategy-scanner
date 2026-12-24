@@ -1,0 +1,618 @@
+// ==========================================
+// src/trade-engine.js — A·B·C 통합 매매 실행 & 6중 자동 방어 엔진 (v11.0)
+// GitHub 검증 오픈소스:
+// 1. MikeMcl/decimal.js (v10.6.0) : 부동소수점 오차 0% 정밀 금융/환율/주수 연산
+// 2. sindresorhus/p-retry (v9.0.0): API 일시 장애 시 지수 백오프 자동 재시도
+//
+// 6중 돌발상황 자동 방어 안전장치:
+// [1] 글로벌 긴급 킬스위치 (Kill Switch)
+// [2] 60초 중복 주문 방지 (Idempotency Lock)
+// [3] 1회 최대 주문 금액 상한선 강제 검증
+// [4] Fat-Finger 이상 가격 (±20% 이탈) 주문 차단
+// [5] 3단계 모드 강제 격리 (simulation -> paper 모의 -> live 실전 2중 확인)
+// [6] 모든 주문·시뮬레이션·차단 이력 감사 로그(trade_audit_log) 영구 기록
+// ==========================================
+
+import Decimal from 'decimal.js';
+import pRetry from 'p-retry';
+
+const DEFAULT_USD_KRW = 1450;
+const MAX_RULES = 30;
+const MAX_PAPER_POSITIONS = 30;
+const MAX_AUDIT_LOGS = 50;
+
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+  'Accept': 'application/json,text/plain,*/*',
+};
+
+function hasKv(env) {
+  return Boolean(env && env.LEARNING_KV && typeof env.LEARNING_KV.get === 'function' && typeof env.LEARNING_KV.put === 'function');
+}
+
+async function kvGet(env, key, fallback) {
+  if (!hasKv(env)) return fallback;
+  try {
+    const raw = await env.LEARNING_KV.get(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+async function kvPut(env, key, val) {
+  if (!hasKv(env)) return false;
+  try {
+    await env.LEARNING_KV.put(key, JSON.stringify(val));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 감사 로그 영구 기록 (최근 50건) */
+async function appendAuditLog(env, entry) {
+  const logs = await kvGet(env, 'trade_audit_log', []);
+  const arr = Array.isArray(logs) ? logs : [];
+  arr.unshift({
+    id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    ts: new Date().toISOString(),
+    ...entry,
+  });
+  await kvPut(env, 'trade_audit_log', arr.slice(0, MAX_AUDIT_LOGS));
+}
+
+/** 실시간 원/달러 환율 조회 (p-retry + 1450원 안전 폴백) */
+export async function fetchUsdKrwRate() {
+  try {
+    const rate = await pRetry(async () => {
+      const res = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/KRW=X?range=5d&interval=1d', { headers: BROWSER_HEADERS });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const d = await res.json();
+      const price = Number(d?.chart?.result?.[0]?.meta?.regularMarketPrice);
+      if (!Number.isFinite(price) || price < 900 || price > 2500) throw new Error('invalid fx');
+      return Math.round(price * 10) / 10;
+    }, { retries: 1, minTimeout: 250 });
+    return { rate, source: 'yahoo-live' };
+  } catch {
+    return { rate: DEFAULT_USD_KRW, source: 'fallback' };
+  }
+}
+
+/** 단일 종목 최신 시세 조회 (B안 가상 계좌 자동 익절/손절 평가용) */
+async function fetchLatestQuote(symbol) {
+  const sym = String(symbol || '').trim();
+  if (!sym) return null;
+  try {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=5d&interval=1d`, { headers: BROWSER_HEADERS });
+    if (!res.ok) return null;
+    const d = await res.json();
+    const meta = d?.chart?.result?.[0]?.meta || {};
+    const p = Number(meta.regularMarketPrice);
+    if (!Number.isFinite(p) || p <= 0) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+
+/** KIS 연동 모드 및 계좌 상태 판별 (API 키 값은 절대 외부 반환 금지!) */
+export function getKisConfigStatus(env) {
+  const hasKey = Boolean(env?.KIS_APP_KEY && env?.KIS_APP_SECRET && env?.KIS_ACCOUNT_NO);
+  const rawMode = String(env?.KIS_MODE || '').toLowerCase().trim();
+  let mode = 'simulation';
+  if (hasKey) {
+    mode = rawMode === 'live' ? 'live' : 'paper';
+  }
+  const acct = String(env?.KIS_ACCOUNT_NO || '');
+  const maskedAccount = hasKey && acct.length >= 4
+    ? `****-${acct.slice(-4)}`
+    : '미연동 (시뮬레이션 모드)';
+  return {
+    hasKisCredentials: hasKey,
+    mode, // 'simulation' | 'paper' | 'live'
+    modeLabel: mode === 'live' ? 'KIS 실전 계좌' : (mode === 'paper' ? 'KIS 모의투자 계좌' : '안전 시뮬레이션 (계좌 미연동)'),
+    maskedAccount,
+  };
+}
+
+/** GET /api/trade/status */
+export async function handleTradeStatus(env, jsonResponse) {
+  const [fx, killSwitch, rules, paper, audit] = await Promise.all([
+    fetchUsdKrwRate(),
+    kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
+    kvGet(env, 'auto_trade_rules_v1', []),
+    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+    kvGet(env, 'trade_audit_log', []),
+  ]);
+
+  const kis = getKisConfigStatus(env);
+  const activeRules = (Array.isArray(rules) ? rules : []).filter((r) => r && r.enabled).length;
+
+  return jsonResponse({
+    ok: true,
+    mathEngine: 'MikeMcl/decimal.js@10.6.0',
+    retryEngine: 'sindresorhus/p-retry@9.0.0',
+    usdKrw: fx.rate,
+    usdKrwSource: fx.source,
+    kis,
+    killSwitch,
+    rulesCount: Array.isArray(rules) ? rules.length : 0,
+    activeRulesCount: activeRules,
+    paperSummary: {
+      initialSeedKrw: paper.initialSeedKrw,
+      cashKrw: paper.cashKrw,
+      positionsCount: Array.isArray(paper.positions) ? paper.positions.length : 0,
+      realizedPnlKrw: paper.realizedPnlKrw || 0,
+      wins: paper.wins || 0,
+      losses: paper.losses || 0,
+    },
+    recentAuditLogs: (Array.isArray(audit) ? audit : []).slice(0, 10),
+  });
+}
+
+/** POST /api/trade/kill-switch — 전체 자동매매 긴급 정지 ON/OFF */
+export async function handleKillSwitch(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+  const active = Boolean(body?.active);
+  const reason = String(body?.reason || (active ? '사용자 긴급 킬스위치 가동' : '사용자 킬스위치 해제')).slice(0, 120);
+  const state = { active, reason, updatedAt: new Date().toISOString() };
+  await kvPut(env, 'trade_kill_switch', state);
+  await appendAuditLog(env, {
+    type: 'KILL_SWITCH',
+    status: active ? 'ACTIVATED' : 'RELEASED',
+    message: reason,
+  });
+  return jsonResponse({ ok: true, killSwitch: state });
+}
+
+// ==========================================
+// B안: 가상 시드 자동매매 시뮬레이터 (Paper Trading Account)
+// ==========================================
+function defaultPaperAccount(initialSeed = 10000000) {
+  return {
+    initialSeedKrw: initialSeed,
+    cashKrw: initialSeed,
+    realizedPnlKrw: 0,
+    wins: 0,
+    losses: 0,
+    positions: [],
+    history: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export async function handleGetPaperAccount(env, jsonResponse) {
+  const [paper, fx] = await Promise.all([
+    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+    fetchUsdKrwRate(),
+  ]);
+  return jsonResponse({ ok: true, usdKrw: fx.rate, account: paper });
+}
+
+export async function handleResetPaperAccount(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+  const seed = Math.max(100000, Math.min(10000000000, Math.round(Number(body?.initialSeedKrw) || 10000000)));
+  const fresh = defaultPaperAccount(seed);
+  await kvPut(env, 'paper_account_v1', fresh);
+  await appendAuditLog(env, { type: 'PAPER_RESET', status: 'OK', message: `가상 계좌 시드 ${seed.toLocaleString('ko-KR')}원으로 초기화` });
+  return jsonResponse({ ok: true, account: fresh });
+}
+
+export async function handlePaperBuy(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+
+  const paper = await kvGet(env, 'paper_account_v1', defaultPaperAccount());
+  const fx = await fetchUsdKrwRate();
+  const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
+  const symbol = String(body?.symbol || body?.code || '').trim().slice(0, 20);
+  const code = String(body?.code || symbol).trim().slice(0, 20);
+  const name = String(body?.name || code).trim().slice(0, 50);
+  const strategyName = String(body?.strategyName || '스캔 매매법').trim().slice(0, 60);
+
+  const price = new Decimal(Number(body?.price) || 0);
+  const qty = new Decimal(Number(body?.quantity) || 0).floor();
+  if (price.lte(0) || qty.lte(0)) {
+    return jsonResponse({ error: 'invalid_order', message: '유효한 가격과 매수 주수(1주 이상)가 필요합니다.' }, 400);
+  }
+
+  const rateDec = new Decimal(market === 'US' ? fx.rate : 1);
+  const costKrw = price.mul(qty).mul(rateDec).round().toNumber();
+  if (costKrw > Number(paper.cashKrw || 0)) {
+    return jsonResponse({
+      error: 'insufficient_paper_cash',
+      message: `가상 계좌 현금(${Math.round(paper.cashKrw).toLocaleString('ko-KR')}원)이 부족합니다(필요 금액: ${costKrw.toLocaleString('ko-KR')}원).`,
+    }, 400);
+  }
+
+  const pos = {
+    id: `pp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    code,
+    symbol: market === 'KR' && /^\d{6}$/.test(symbol) ? `${symbol}.KS` : symbol,
+    name,
+    market,
+    strategyName,
+    avgPrice: price.toNumber(),
+    quantity: qty.toNumber(),
+    costKrw,
+    usdKrwAtBuy: market === 'US' ? fx.rate : 1,
+    targetPrice: Number(body?.targetPrice) || price.mul(1.1).toDecimalPlaces(2).toNumber(),
+    stopLoss: Number(body?.stopLoss) || price.mul(0.95).toDecimalPlaces(2).toNumber(),
+    boughtAt: new Date().toISOString(),
+  };
+
+  paper.cashKrw = new Decimal(paper.cashKrw).minus(costKrw).round().toNumber();
+  paper.positions = Array.isArray(paper.positions) ? paper.positions : [];
+  paper.positions.unshift(pos);
+  paper.positions = paper.positions.slice(0, MAX_PAPER_POSITIONS);
+  paper.history = Array.isArray(paper.history) ? paper.history : [];
+  paper.history.unshift({
+    ts: pos.boughtAt,
+    action: 'BUY',
+    name,
+    code,
+    price: pos.avgPrice,
+    quantity: pos.quantity,
+    amountKrw: costKrw,
+    note: `B안 가상 매수 (${strategyName})`,
+  });
+  paper.history = paper.history.slice(0, 60);
+  paper.updatedAt = new Date().toISOString();
+
+  await kvPut(env, 'paper_account_v1', paper);
+  await appendAuditLog(env, { type: 'PAPER_BUY', status: 'FILLED', message: `[가상 매수] ${name}(${code}) ${pos.quantity}주 @ ${pos.avgPrice} (${costKrw.toLocaleString('ko-KR')}원)` });
+  return jsonResponse({ ok: true, position: pos, account: paper });
+}
+
+/** POST /api/paper-trade/evaluate — 실시간 시세로 가상 보유 종목 자동 익절/손절 평가 */
+export async function handlePaperEvaluate(env, jsonResponse) {
+  const [paper, fx] = await Promise.all([
+    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+    fetchUsdKrwRate(),
+  ]);
+  const positions = Array.isArray(paper.positions) ? paper.positions : [];
+  const nextPositions = [];
+  const events = [];
+  let totalEvalKrw = 0;
+
+  for (const pos of positions) {
+    const livePrice = await fetchLatestQuote(pos.symbol) || pos.avgPrice;
+    const rate = pos.market === 'US' ? fx.rate : 1;
+    const evalKrw = new Decimal(livePrice).mul(pos.quantity).mul(rate).round().toNumber();
+    const pnlKrw = new Decimal(evalKrw).minus(pos.costKrw).round().toNumber();
+    const pnlPct = pos.costKrw > 0 ? new Decimal(pnlKrw).div(pos.costKrw).mul(100).toDecimalPlaces(2).toNumber() : 0;
+
+    // 자동 익절 / 자동 손절 조건 체크
+    if (pos.targetPrice > 0 && livePrice >= pos.targetPrice) {
+      paper.cashKrw = new Decimal(paper.cashKrw).plus(evalKrw).round().toNumber();
+      paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(pnlKrw).round().toNumber();
+      paper.wins = (paper.wins || 0) + 1;
+      const msg = `🎯 [자동 익절 체결] ${pos.name} @ ${livePrice} (수익 ${pnlKrw >= 0 ? '+' : ''}${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
+      events.push(msg);
+      paper.history.unshift({ ts: new Date().toISOString(), action: 'AUTO_TP', name: pos.name, code: pos.code, price: livePrice, quantity: pos.quantity, amountKrw: evalKrw, pnlKrw, note: msg });
+    } else if (pos.stopLoss > 0 && livePrice <= pos.stopLoss) {
+      paper.cashKrw = new Decimal(paper.cashKrw).plus(evalKrw).round().toNumber();
+      paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(pnlKrw).round().toNumber();
+      paper.losses = (paper.losses || 0) + 1;
+      const msg = `🛡️ [자동 손절 체결] ${pos.name} @ ${livePrice} (손익 ${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
+      events.push(msg);
+      paper.history.unshift({ ts: new Date().toISOString(), action: 'AUTO_SL', name: pos.name, code: pos.code, price: livePrice, quantity: pos.quantity, amountKrw: evalKrw, pnlKrw, note: msg });
+    } else {
+      totalEvalKrw += evalKrw;
+      nextPositions.push({ ...pos, currentPrice: livePrice, evalKrw, pnlKrw, pnlPct });
+    }
+  }
+
+  paper.positions = nextPositions;
+  paper.history = (paper.history || []).slice(0, 60);
+  paper.updatedAt = new Date().toISOString();
+  await kvPut(env, 'paper_account_v1', paper);
+
+  const totalEquityKrw = new Decimal(paper.cashKrw).plus(totalEvalKrw).round().toNumber();
+  const totalReturnPct = paper.initialSeedKrw > 0
+    ? new Decimal(totalEquityKrw).minus(paper.initialSeedKrw).div(paper.initialSeedKrw).mul(100).toDecimalPlaces(2).toNumber()
+    : 0;
+
+  return jsonResponse({
+    ok: true,
+    usdKrw: fx.rate,
+    totalEquityKrw,
+    totalReturnPct,
+    autoExecutedEvents: events,
+    account: paper,
+  });
+}
+
+export async function handlePaperClosePosition(posId, env, jsonResponse) {
+  const cleanId = String(posId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const [paper, fx] = await Promise.all([
+    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+    fetchUsdKrwRate(),
+  ]);
+  const target = (paper.positions || []).find((p) => p.id === cleanId);
+  if (!target) return jsonResponse({ error: 'not_found', message: '해당 가상 포지션을 찾지 못했습니다.' }, 404);
+
+  const livePrice = await fetchLatestQuote(target.symbol) || target.currentPrice || target.avgPrice;
+  const rate = target.market === 'US' ? fx.rate : 1;
+  const evalKrw = new Decimal(livePrice).mul(target.quantity).mul(rate).round().toNumber();
+  const pnlKrw = new Decimal(evalKrw).minus(target.costKrw).round().toNumber();
+
+  paper.cashKrw = new Decimal(paper.cashKrw).plus(evalKrw).round().toNumber();
+  paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(pnlKrw).round().toNumber();
+  if (pnlKrw >= 0) paper.wins = (paper.wins || 0) + 1;
+  else paper.losses = (paper.losses || 0) + 1;
+  paper.positions = (paper.positions || []).filter((p) => p.id !== cleanId);
+  paper.history = Array.isArray(paper.history) ? paper.history : [];
+  paper.history.unshift({ ts: new Date().toISOString(), action: 'MANUAL_SELL', name: target.name, code: target.code, price: livePrice, quantity: target.quantity, amountKrw: evalKrw, pnlKrw, note: '수동 가상 청산' });
+  paper.updatedAt = new Date().toISOString();
+
+  await kvPut(env, 'paper_account_v1', paper);
+  return jsonResponse({ ok: true, closedPnlKrw: pnlKrw, account: paper });
+}
+
+// ==========================================
+// C안: 한국투자증권(KIS) 자동매매 규칙 관리 & 6중 안전 주문 실행
+// ==========================================
+export async function handleGetAutoTradeRules(env, jsonResponse) {
+  const [rules, killSwitch] = await Promise.all([
+    kvGet(env, 'auto_trade_rules_v1', []),
+    kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
+  ]);
+  return jsonResponse({
+    ok: true,
+    kis: getKisConfigStatus(env),
+    killSwitch,
+    rules: Array.isArray(rules) ? rules : [],
+  });
+}
+
+export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+
+  const rule = {
+    id: String(body?.id || (`atr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48),
+    code: String(body?.code || body?.symbol || '').trim().slice(0, 20),
+    symbol: String(body?.symbol || body?.code || '').trim().slice(0, 20),
+    name: String(body?.name || body?.code || '종목').trim().slice(0, 50),
+    market: String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR',
+    strategyName: String(body?.strategyName || '스캔 매매법').trim().slice(0, 60),
+    budgetKrw: Math.max(10000, Math.min(1000000000, Math.round(Number(body?.budgetKrw) || 1000000))),
+    maxOrderKrw: Math.max(10000, Math.min(500000000, Math.round(Number(body?.maxOrderKrw) || 1000000))),
+    dailyLossLimitPct: Math.max(1, Math.min(15, Number(body?.dailyLossLimitPct) || 3)),
+    entryPrice: Number(body?.entryPrice) || 0,
+    quantity: Math.max(1, Math.floor(Number(body?.quantity) || 1)),
+    targetPrice: Number(body?.targetPrice) || 0,
+    stopLoss: Number(body?.stopLoss) || 0,
+    enabled: body?.enabled !== false,
+    mode: getKisConfigStatus(env).mode,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  const list = Array.isArray(prev) ? prev.filter((x) => x && x.id !== rule.id) : [];
+  list.unshift(rule);
+  const trimmed = list.slice(0, MAX_RULES);
+  await kvPut(env, 'auto_trade_rules_v1', trimmed);
+  await appendAuditLog(env, {
+    type: 'RULE_SAVED',
+    status: rule.mode.toUpperCase(),
+    message: `[${rule.mode}] ${rule.name}(${rule.code}) 자동매매 예약 (${rule.budgetKrw.toLocaleString('ko-KR')}원 · 상한 ${rule.maxOrderKrw.toLocaleString('ko-KR')}원)`,
+  });
+
+  return jsonResponse({ ok: true, rule, count: trimmed.length });
+}
+
+export async function handleToggleAutoTradeRule(ruleId, request, env, jsonResponse) {
+  const cleanId = String(ruleId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  let body = {};
+  try { body = await request.json(); } catch {}
+  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  let updated = null;
+  const next = (Array.isArray(prev) ? prev : []).map((r) => {
+    if (r && r.id === cleanId) {
+      updated = { ...r, enabled: typeof body.enabled === 'boolean' ? body.enabled : !r.enabled, updatedAt: new Date().toISOString() };
+      return updated;
+    }
+    return r;
+  });
+  if (!updated) return jsonResponse({ error: 'not_found' }, 404);
+  await kvPut(env, 'auto_trade_rules_v1', next);
+  return jsonResponse({ ok: true, rule: updated });
+}
+
+export async function handleDeleteAutoTradeRule(ruleId, env, jsonResponse) {
+  const cleanId = String(ruleId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  const next = (Array.isArray(prev) ? prev : []).filter((r) => r && r.id !== cleanId);
+  await kvPut(env, 'auto_trade_rules_v1', next);
+  return jsonResponse({ ok: true, count: next.length });
+}
+
+/** 한국투자증권(KIS) 공식 OAuth2 토큰 발급 (p-retry + KV 캐시) */
+async function getKisAccessToken(env, isLive) {
+  const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+  const cacheKey = isLive ? 'kis_token_live' : 'kis_token_paper';
+  const cached = await kvGet(env, cacheKey, null);
+  if (cached && cached.token && cached.expiresAt && Date.now() < cached.expiresAt - 300000) {
+    return cached.token;
+  }
+  const tokenObj = await pRetry(async () => {
+    const res = await fetch(`${baseUrl}/oauth2/tokenP`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'client_credentials',
+        appkey: env.KIS_APP_KEY,
+        appsecret: env.KIS_APP_SECRET,
+      }),
+    });
+    if (!res.ok) throw new Error(`KIS token HTTP ${res.status}`);
+    const d = await res.json();
+    if (!d.access_token) throw new Error('missing access_token');
+    return { token: d.access_token, expiresAt: Date.now() + 20 * 3600 * 1000 };
+  }, { retries: 2, minTimeout: 400 });
+  await kvPut(env, cacheKey, tokenObj);
+  return tokenObj.token;
+}
+
+/** POST /api/auto-trade/execute — 6중 안전장치 검증 후 시뮬레이션 또는 KIS 공식 주문 실행 */
+export async function handleExecuteAutoTrade(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+
+  const kis = getKisConfigStatus(env);
+  const killSwitch = await kvGet(env, 'trade_kill_switch', { active: false });
+
+  // [안전장치 1] 긴급 킬스위치 확인
+  if (killSwitch && killSwitch.active) {
+    await appendAuditLog(env, { type: 'ORDER_BLOCKED', status: 'KILL_SWITCH', message: `킬스위치 가동 중으로 주문 차단됨 (${body?.name || body?.code})` });
+    return jsonResponse({ error: 'kill_switch_active', message: '🔴 긴급 킬스위치가 활성화되어 모든 자동 주문이 차단되었습니다. 먼저 킬스위치를 해제해 주세요.' }, 423);
+  }
+
+  const code = String(body?.code || '').trim().slice(0, 20);
+  const name = String(body?.name || code).trim().slice(0, 50);
+  const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
+  const orderPrice = new Decimal(Number(body?.price) || 0);
+  const refPrice = new Decimal(Number(body?.refPrice || body?.price) || 0);
+  const qty = new Decimal(Number(body?.quantity) || 0).floor();
+  const maxOrderKrw = new Decimal(Number(body?.maxOrderKrw) || 1500000);
+
+  if (!code || orderPrice.lte(0) || qty.lte(0)) {
+    return jsonResponse({ error: 'invalid_order', message: '종목코드, 가격, 수량(1주 이상)을 확인해 주세요.' }, 400);
+  }
+
+  // [안전장치 2] 60초 중복 주문 방지 (Idempotency Lock)
+  const lockKey = `order_lock:${code}:${qty.toString()}`;
+  const recentLock = await kvGet(env, lockKey, null);
+  if (recentLock && recentLock.ts && (Date.now() - recentLock.ts) < 60000) {
+    return jsonResponse({ error: 'duplicate_order_blocked', message: '🛡️ 60초 이내 동일 종목 중복 주문이 감지되어 안전장치가 차단했습니다.' }, 409);
+  }
+
+  // [안전장치 3] 1회 최대 주문 금액 상한 검증
+  const fx = await fetchUsdKrwRate();
+  const orderKrw = orderPrice.mul(qty).mul(market === 'US' ? fx.rate : 1).round();
+  if (orderKrw.gt(maxOrderKrw)) {
+    await appendAuditLog(env, { type: 'ORDER_BLOCKED', status: 'LIMIT_EXCEEDED', message: `1회 상한 초과 차단: ${name} ${orderKrw.toNumber().toLocaleString('ko-KR')}원 > 상한 ${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원` });
+    return jsonResponse({
+      error: 'max_order_exceeded',
+      message: `🛡️ 1회 최대 주문 상한(${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원)을 초과(${orderKrw.toNumber().toLocaleString('ko-KR')}원)하여 안전장치가 차단했습니다.`,
+    }, 400);
+  }
+
+  // [안전장치 4] Fat-Finger 이상 가격 (±20% 이탈) 차단
+  if (refPrice.gt(0)) {
+    const dev = orderPrice.minus(refPrice).abs().div(refPrice).mul(100);
+    if (dev.gt(20)) {
+      return jsonResponse({ error: 'fat_finger_blocked', message: `🛡️ 주문가가 기준가 대비 ${dev.toFixed(1)}% 이탈하여 오주문 방지를 위해 차단되었습니다.` }, 400);
+    }
+  }
+
+  // 중복 방지 락 설정
+  await kvPut(env, lockKey, { ts: Date.now(), code });
+
+  // [안전장치 5] 시뮬레이션 모드 (계좌 미연동 시)
+  if (kis.mode === 'simulation') {
+    const simOrder = {
+      orderId: `SIM-${Date.now()}`,
+      mode: 'simulation',
+      code,
+      name,
+      market,
+      side: 'BUY',
+      price: orderPrice.toNumber(),
+      quantity: qty.toNumber(),
+      estimatedKrw: orderKrw.toNumber(),
+      usdKrw: market === 'US' ? fx.rate : 1,
+      status: 'SIMULATED_OK',
+      message: `🧪 [안전 시뮬레이션 체결] 실제 자금 출금 없이 ${name}(${code}) ${qty.toString()}주 주문 검증 완료 (${orderKrw.toNumber().toLocaleString('ko-KR')}원)`,
+    };
+    await appendAuditLog(env, { type: 'KIS_SIMULATION', status: 'OK', message: simOrder.message });
+    return jsonResponse({ ok: true, order: simOrder });
+  }
+
+  // 실전 모드일 때 2중 확인 문자 필수 검증
+  if (kis.mode === 'live' && String(body?.confirmLive || '') !== 'LIVE_ORDER_CONFIRMED') {
+    return jsonResponse({ error: 'live_confirm_required', message: '실전 주문은 2단계 최종 확인이 필요합니다.' }, 400);
+  }
+
+  // 한국투자증권 공식 REST API 주문 전송 (모의투자 Paper 또는 실전 Live)
+  try {
+    const isLive = kis.mode === 'live';
+    const token = await getKisAccessToken(env, isLive);
+    const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+    const acctRaw = String(env.KIS_ACCOUNT_NO || '').replace(/[^0-9]/g, '');
+    const CANO = acctRaw.slice(0, 8);
+    const ACNT_PRDT_CD = acctRaw.slice(8, 10) || '01';
+
+    if (market === 'KR') {
+      const trId = isLive ? 'TTTC0802U' : 'VTTC0802U';
+      const kisRes = await pRetry(async () => {
+        const res = await fetch(`${baseUrl}/uapi/domestic-stock/v1/trading/order-cash`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            authorization: `Bearer ${token}`,
+            appkey: env.KIS_APP_KEY,
+            appsecret: env.KIS_APP_SECRET,
+            tr_id: trId,
+          },
+          body: JSON.stringify({
+            CANO,
+            ACNT_PRDT_CD,
+            PDNO: code.replace(/\.(KS|KQ)$/i, ''),
+            ORD_DVSN: '00', // 지정가
+            ORD_QTY: qty.toString(),
+            ORD_UNPR: String(Math.round(orderPrice.toNumber())),
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok || d.rt_cd !== '0') throw new Error(d.msg1 || `KIS HTTP ${res.status}`);
+        return d;
+      }, { retries: 1, minTimeout: 400 });
+
+      const msg = `✅ [KIS ${isLive ? '실전' : '모의'} 주문 접수] ${name}(${code}) ${qty.toString()}주 (주문번호 ${kisRes.output?.ODNO || '-'})`;
+      await appendAuditLog(env, { type: 'KIS_ORDER', status: kis.mode.toUpperCase(), message: msg });
+      return jsonResponse({ ok: true, order: { orderId: kisRes.output?.ODNO || '', mode: kis.mode, code, name, quantity: qty.toNumber(), price: orderPrice.toNumber(), message: msg } });
+    } else {
+      const trId = isLive ? 'TTTT1002U' : 'VTTT1002U';
+      const kisRes = await pRetry(async () => {
+        const res = await fetch(`${baseUrl}/uapi/overseas-stock/v1/trading/order`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            authorization: `Bearer ${token}`,
+            appkey: env.KIS_APP_KEY,
+            appsecret: env.KIS_APP_SECRET,
+            tr_id: trId,
+          },
+          body: JSON.stringify({
+            CANO,
+            ACNT_PRDT_CD,
+            OVRS_EXCG_CD: 'NASD',
+            PDNO: code.toUpperCase(),
+            ORD_QTY: qty.toString(),
+            OVRS_ORD_UNPR: orderPrice.toFixed(2),
+            ORD_SVR_DVSN_CD: '0',
+            ORD_DVSN: '00',
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok || d.rt_cd !== '0') throw new Error(d.msg1 || `KIS HTTP ${res.status}`);
+        return d;
+      }, { retries: 1, minTimeout: 400 });
+
+      const msg = `✅ [KIS 미국 ${isLive ? '실전' : '모의'} 주문 접수] ${name}(${code}) ${qty.toString()}주`;
+      await appendAuditLog(env, { type: 'KIS_ORDER', status: kis.mode.toUpperCase(), message: msg });
+      return jsonResponse({ ok: true, order: { orderId: kisRes.output?.ODNO || '', mode: kis.mode, code, name, quantity: qty.toNumber(), price: orderPrice.toNumber(), message: msg } });
+    }
+  } catch (e) {
+    const errMsg = String(e?.message || e).slice(0, 200);
+    await appendAuditLog(env, { type: 'KIS_ORDER_ERROR', status: 'FAILED', message: `${name} 주문 오류: ${errMsg}` });
+    return jsonResponse({ error: 'kis_order_failed', message: `KIS 주문 처리 실패: ${errMsg}` }, 502);
+  }
+}

@@ -1,16 +1,31 @@
-// yt-strategy-extractor — YouTube 매매법 자가 개선 정밀 분석 Worker (v4.0.0)
+// yt-strategy-extractor — YouTube/PDF/Image 매매법 추출 + A·B·C 통합 매매 실행 Worker (v11.0.0)
 // Cloudflare Worker (ES Module).
-// Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택)
-// KV Binding: LEARNING_KV (선택 — 미바인딩 시 에러 없이 무상태 폴백)
+// Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택), KIS_APP_KEY/KIS_APP_SECRET/KIS_ACCOUNT_NO (선택)
+// KV Binding: LEARNING_KV
+
+import {
+  handleTradeStatus,
+  handleKillSwitch,
+  handleGetPaperAccount,
+  handleResetPaperAccount,
+  handlePaperBuy,
+  handlePaperEvaluate,
+  handlePaperClosePosition,
+  handleGetAutoTradeRules,
+  handleSaveAutoTradeRule,
+  handleToggleAutoTradeRule,
+  handleDeleteAutoTradeRule,
+  handleExecuteAutoTrade,
+} from './trade-engine.js';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '7.0.0';
+const VERSION = '11.0.0';
 const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2117,9 +2132,64 @@ export default {
           'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
+          'GET /api/trade/status', 'POST /api/trade/kill-switch',
+          'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
+          'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
           'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
         ],
       });
+    }
+
+    // ── A·B·C 통합 매매 실행 & 6중 안전 킬스위치 라우트 ──
+    if (url.pathname === '/api/trade/status') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleTradeStatus(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/trade/kill-switch') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleKillSwitch(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/paper-trade') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleGetPaperAccount(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/paper-trade/config') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleResetPaperAccount(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/paper-trade/buy') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePaperBuy(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/paper-trade/evaluate') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePaperEvaluate(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname.startsWith('/api/paper-trade/')) {
+      if (method !== 'DELETE') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        const pid = url.pathname.slice('/api/paper-trade/'.length);
+        return await handlePaperClosePosition(pid, env, jsonResponse);
+      } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auto-trade/rules') {
+      try {
+        if (method === 'GET') return await handleGetAutoTradeRules(env, jsonResponse);
+        if (method === 'POST') return await handleSaveAutoTradeRule(request, env, jsonResponse);
+        return jsonResponse({ error: 'method_not_allowed' }, 405);
+      } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname.startsWith('/api/auto-trade/rules/')) {
+      try {
+        const rid = url.pathname.slice('/api/auto-trade/rules/'.length);
+        if (method === 'PATCH') return await handleToggleAutoTradeRule(rid, request, env, jsonResponse);
+        if (method === 'DELETE') return await handleDeleteAutoTradeRule(rid, env, jsonResponse);
+        return jsonResponse({ error: 'method_not_allowed' }, 405);
+      } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auto-trade/execute') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleExecuteAutoTrade(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname === '/api/portfolio') {
