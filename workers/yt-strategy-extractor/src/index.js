@@ -62,8 +62,8 @@ function jsonResponse(obj, status = 200) {
   });
 }
 
-const MAX_PDF_FILES = 2;
-const MAX_PDF_TEXT_CHARS = 20000;
+const MAX_PDF_FILES = 10;
+const MAX_PDF_TEXT_CHARS = 60000;
 const MAX_PDF_RAW_BYTES = 6 * 1024 * 1024; // 6MB raw (≈8MB base64)
 const PDF_MAGIC_B64_PREFIX = 'JVBERi0'; // "%PDF-" in Base64
 
@@ -771,7 +771,7 @@ function buildPrompt({ video, manualTranscript, learning }) {
     const label = (video.pdfNames && video.pdfNames.length) ? video.pdfNames.join(', ') : '첨부문서.pdf';
     parts.push('');
     parts.push(`[첨부 PDF: ${label}]`);
-    parts.push(sampleTranscript(video.pdfText, MAX_TRANSCRIPT_CHARS));
+    parts.push(sampleTranscript(video.pdfText, Math.max(MAX_TRANSCRIPT_CHARS, 45000)));
   }
   if (video.hasPdfBinary) {
     parts.push('');
@@ -1017,7 +1017,7 @@ async function handleExtract(request, env) {
   const TOTAL_BUDGET_MS = 23000;
 
   let body;
-  try { body = await readJsonLimited(request, 10 * 1024 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 10MB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  try { body = await readJsonLimited(request, 24 * 1024 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 10MB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
   const url = String(body?.url || '').trim();
   const manualTranscript = String(body?.manualTranscript || '').trim();
   const pdfCheck = validatePdfInputs(body);

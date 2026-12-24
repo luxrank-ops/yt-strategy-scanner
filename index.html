@@ -1444,7 +1444,7 @@
           </details>
 
           <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 파일 업로드">
-            <strong>PDF 매매법 문서 첨부</strong> (드래그 앤 드롭 또는 클릭 · 최대 2개, 파일당 10MB)
+            <strong>PDF 매매법 문서 첨부</strong> (드래그 앤 드롭 또는 클릭 · 최대 10개, 파일당 10MB)
             <div class="field-hint">유튜브만 / PDF만 / 유튜브 + PDF 통합 분석 지원</div>
             <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
           </div>
@@ -2028,7 +2028,7 @@
         safeFetch(USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/extract-strategy') : 'api/extract-strategy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url, manualTranscript: manual, pdfText: pdfTexts.join('\n\n').slice(0, 20000), pdfName: pdfNames, pdfFiles: pdfBins })
+          body: JSON.stringify({ url: url, manualTranscript: manual, pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins })
         })
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (data) {
@@ -3604,7 +3604,7 @@
       }
 
       /* ── PDF 업로드 & 클라이언트 추출 (PDF.js + Base64 폴백) ── */
-      var MAX_PDF_COUNT = 2;
+      var MAX_PDF_COUNT = 10;
       var MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024;
       var MAX_PDF_BIN_BYTES = 6 * 1024 * 1024;
 
