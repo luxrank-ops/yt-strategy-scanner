@@ -1042,6 +1042,148 @@
     @media print {
       .install-btn, .install-modal-backdrop { display: none !important; }
     }
+
+    /* ── v9.0 임의 종목 정밀 분석 & 최적 매매법 매칭 카드 ── */
+    .sa-card {
+      margin-bottom: 16px;
+      border-color: rgba(56, 189, 248, 0.34) !important;
+      background: linear-gradient(180deg, rgba(17, 26, 46, 0.96), rgba(11, 17, 32, 0.96)) !important;
+    }
+    .sa-search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .sa-search-row .input {
+      flex: 1 1 240px;
+      min-height: 44px;
+    }
+    .sa-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .sa-chip-btn {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.72);
+      color: var(--text-1);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .sa-chip-btn:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      color: #e0f2fe;
+    }
+    .sa-result {
+      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .sa-stock-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(7, 11, 20, 0.78);
+      border: 1px solid var(--line);
+    }
+    .sa-stock-title {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sa-stock-name { font-size: 18px; font-weight: 900; color: var(--text-0); }
+    .sa-stock-code { font-size: 12px; color: var(--text-2); font-weight: 700; }
+    .sa-price-box { text-align: right; }
+    .sa-price { font-size: 20px; font-weight: 900; color: var(--text-0); }
+    .sa-chg-up { color: #f87171; font-size: 13px; font-weight: 800; }
+    .sa-chg-dn { color: #60a5fa; font-size: 13px; font-weight: 800; }
+    .sa-regime {
+      display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800;
+    }
+    .sa-regime.bull { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(52, 211, 153, 0.5); color: #6ee7b7; }
+    .sa-regime.rebound { background: rgba(56, 189, 248, 0.18); border: 1px solid rgba(56, 189, 248, 0.5); color: #7dd3fc; }
+    .sa-regime.warn { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .sa-regime.bear { background: rgba(248, 113, 113, 0.18); border: 1px solid rgba(248, 113, 113, 0.5); color: #fca5a5; }
+    .sa-regime.neutral { background: rgba(148, 163, 184, 0.16); border: 1px solid rgba(148, 163, 184, 0.4); color: #cbd5e1; }
+    .sa-chart-box {
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(7, 11, 20, 0.72);
+      padding: 10px;
+    }
+    .sa-ind-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+    }
+    .sa-ind-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sa-ind-k { font-size: 11px; color: var(--text-2); font-weight: 700; }
+    .sa-ind-v { font-size: 13.5px; color: var(--text-0); font-weight: 800; }
+    .sa-ind-sub { font-size: 11px; color: var(--text-2); }
+    .sa-match-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+    }
+    .sa-match-tab {
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--text-1);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .sa-match-tab.active {
+      border-color: rgba(52, 211, 153, 0.75);
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--text-0);
+    }
+    .sa-plan-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .sa-plan-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: rgba(7, 11, 20, 0.75);
+    }
+    .sa-split-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .sa-two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1087,6 +1229,32 @@
   </header>
 
   <main class="container">
+    <!-- v9.0 임의 종목 정밀 분석 & 보관함 최적 매매법 자동 매칭 -->
+    <section class="card sa-card" aria-labelledby="saTitle">
+      <div class="card-head">
+        <span class="step-pill" style="background:var(--blue-soft);color:#7dd3fc;border-color:rgba(56,189,248,0.45);">NEW · 종목 정밀 진단</span>
+        <h2 class="card-title" id="saTitle">🎯 임의 종목 정밀 분석 &amp; 내 보관함 최적 매매법 추천</h2>
+      </div>
+      <p class="card-desc">국내(KOSPI·KOSDAQ)나 미국 어떤 종목이든 입력하면 6개월 실일봉·10대 지표(MA·RSI·MACD·볼린저·ADX·CCI·VWAP·ATR·캔들패턴)를 정밀 분석하고, 내 보관함에 저장된 매매법 중 가장 잘 부합하는 Top 3 매매전략을 자동으로 제시합니다.</p>
+
+      <div class="sa-search-row">
+        <input id="saQueryInput" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="종목명·6자리 코드·미국 티커 입력 (예: 삼성전자, 한화에어로스페이스, 012450, NVDA, PLTR)" />
+        <button type="button" class="btn btn-primary" id="saAnalyzeBtn">🔍 정밀 분석 &amp; 최적 매매법 찾기</button>
+      </div>
+
+      <div class="sa-quick-chips" aria-label="빠른 종목 분석 예시">
+        <button type="button" class="sa-chip-btn" data-sa-query="삼성전자">삼성전자</button>
+        <button type="button" class="sa-chip-btn" data-sa-query="한화에어로스페이스">한화에어로스페이스</button>
+        <button type="button" class="sa-chip-btn" data-sa-query="알테오젠">알테오젠</button>
+        <button type="button" class="sa-chip-btn" data-sa-query="NVDA">NVDA (엔비디아)</button>
+        <button type="button" class="sa-chip-btn" data-sa-query="PLTR">PLTR (팔란티어)</button>
+        <button type="button" class="sa-chip-btn" data-sa-query="TSLA">TSLA (테슬라)</button>
+      </div>
+
+      <div id="saStatus" class="notice hidden" role="status" aria-live="polite"></div>
+      <div id="saResult" class="sa-result hidden"></div>
+    </section>
+
     <div class="layout">
       <div class="col-left">
         <!-- STEP 1 -->
@@ -3396,6 +3564,329 @@
         });
       }
 
+      /* ── v9.0 임의 종목 정밀 분석 & 최적 매매법 자동 매칭 ── */
+      var activeSaChart = null;
+      var lastSaData = null;
+
+      function destroySaChart() {
+        if (activeSaChart && typeof activeSaChart.remove === 'function') {
+          try { activeSaChart.remove(); } catch (e) {}
+        }
+        activeSaChart = null;
+      }
+
+      function renderSaTvChart(stock, match) {
+        var container = $('saTvChart');
+        if (!container || !stock || !Array.isArray(stock.chart) || stock.chart.length < 2) return;
+        destroySaChart();
+        container.innerHTML = '';
+
+        tryLoadLightweightCharts(function (LWC) {
+          if (!lastSaData || lastSaData.stock.symbol !== stock.symbol) return;
+          if (LWC && typeof LWC.createChart === 'function') {
+            try {
+              var candles = normalizeOhlcBars(stock.chart).bars.map(function (b) {
+                if (!b || !b.date) return null;
+                return { time: String(b.date), open: b.open, high: b.high, low: b.low, close: b.close };
+              }).filter(Boolean);
+              if (candles.length >= 2) {
+                container.innerHTML = '';
+                var chart = LWC.createChart(container, {
+                  width: container.clientWidth || 680,
+                  height: 250,
+                  layout: { background: { color: 'transparent' }, textColor: '#cbd5e1' },
+                  grid: { vertLines: { color: 'rgba(148,163,184,0.12)' }, horzLines: { color: 'rgba(148,163,184,0.12)' } }
+                });
+                var candleOpts = {
+                  upColor: '#ef4444', downColor: '#2563eb',
+                  borderVisible: true, borderUpColor: '#ef4444', borderDownColor: '#2563eb',
+                  wickUpColor: '#ef4444', wickDownColor: '#2563eb'
+                };
+                var series = (typeof chart.addCandlestickSeries === 'function')
+                  ? chart.addCandlestickSeries(candleOpts)
+                  : (typeof chart.addSeries === 'function' && LWC.CandlestickSeries)
+                    ? chart.addSeries(LWC.CandlestickSeries, candleOpts)
+                    : null;
+                if (!series) throw new Error('series unavailable');
+                series.setData(candles);
+                var plan = match && match.plan ? match.plan : null;
+                if (plan) {
+                  if (Number.isFinite(Number(plan.buyLow))) series.createPriceLine({ price: Number(plan.buyLow), color: '#10b981', lineWidth: 1, lineStyle: 2, title: '매수하단' });
+                  if (Number.isFinite(Number(plan.buyHigh))) series.createPriceLine({ price: Number(plan.buyHigh), color: '#34d399', lineWidth: 1, lineStyle: 2, title: '매수상단' });
+                  if (Number.isFinite(Number(plan.sellTarget))) series.createPriceLine({ price: Number(plan.sellTarget), color: '#fb923c', lineWidth: 1, lineStyle: 2, title: '1차매도' });
+                  if (Number.isFinite(Number(plan.stopLoss))) series.createPriceLine({ price: Number(plan.stopLoss), color: '#f87171', lineWidth: 1, lineStyle: 2, title: '손절' });
+                  if (Number.isFinite(Number(plan.takeProfit))) series.createPriceLine({ price: Number(plan.takeProfit), color: '#38bdf8', lineWidth: 1, lineStyle: 2, title: '최종익절' });
+                }
+                chart.timeScale().fitContent();
+                activeSaChart = chart;
+                return;
+              }
+            } catch (e) {}
+          }
+          /* 오프라인/폴백 시 간단한 종가 텍스트 요약 */
+          container.innerHTML = '';
+          container.appendChild(h('p', 'field-hint', '최근 ' + stock.chart.length + '거래일 일봉 데이터 분석 완료 (차트 라이브러리 로딩 대기/오프라인 폴백).'));
+        });
+      }
+
+      function renderSingleStockResult(data, activeIdx) {
+        var wrap = $('saResult');
+        if (!wrap || !data || !data.stock) return;
+        lastSaData = data;
+        var st = data.stock;
+        var ind = st.indicators || {};
+        var matches = Array.isArray(data.topMatches) ? data.topMatches : [];
+        var idx = Math.max(0, Math.min(matches.length - 1, Number(activeIdx) || 0));
+        var activeMatch = matches[idx] || null;
+        var mkt = st.market || 'KR';
+
+        wrap.innerHTML = '';
+        wrap.classList.remove('hidden');
+
+        /* 1. 종목 헤더 */
+        var head = h('div', 'sa-stock-head');
+        var left = h('div', 'sa-stock-title');
+        left.appendChild(h('span', 'sa-stock-name', st.name || st.code));
+        left.appendChild(h('span', 'sa-stock-code', (st.code || st.symbol) + ' · ' + (st.exchange || mkt) + (st.sector ? ' · ' + st.sector : '')));
+        left.appendChild(h('span', 'sa-regime ' + (st.regimeTone || 'neutral'), st.regime || '기술적 분석 완료'));
+        head.appendChild(left);
+
+        var right = h('div', 'sa-price-box');
+        right.appendChild(h('div', 'sa-price', fmtPrice(st.price, mkt)));
+        var chg = Number(st.changePct) || 0;
+        right.appendChild(h('div', chg >= 0 ? 'sa-chg-up' : 'sa-chg-dn', (chg >= 0 ? '+' : '') + chg.toFixed(2) + '% (전일 대비)'));
+        if (st.tossUrl) {
+          var tLink = h('a', 'field-hint', '토스증권에서 보기 ↗');
+          tLink.href = st.tossUrl;
+          tLink.target = '_blank';
+          tLink.rel = 'noopener noreferrer';
+          tLink.style.color = '#38bdf8';
+          right.appendChild(tLink);
+        }
+        head.appendChild(right);
+        wrap.appendChild(head);
+
+        /* 2. TradingView 캔들 차트 + 선택 매매법 가격선 */
+        var chartBox = h('div', 'sa-chart-box');
+        var chartHead = h('div', 'field-hint', '📈 ' + st.name + ' 60거래일 일봉 차트' + (activeMatch ? (' — [' + activeMatch.name + '] 매수·목표·손절 가격선 표시') : ''));
+        chartHead.style.marginBottom = '6px';
+        chartBox.appendChild(chartHead);
+        var tvDiv = h('div', '');
+        tvDiv.id = 'saTvChart';
+        tvDiv.style.minHeight = '250px';
+        chartBox.appendChild(tvDiv);
+        wrap.appendChild(chartBox);
+
+        /* 3. 6대 정밀 기술적 지표 대시보드 */
+        var indGrid = h('div', 'sa-ind-grid');
+        function addIndCard(k, v, sub) {
+          var box = h('div', 'sa-ind-item');
+          box.appendChild(h('span', 'sa-ind-k', k));
+          box.appendChild(h('span', 'sa-ind-v', v));
+          if (sub) box.appendChild(h('span', 'sa-ind-sub', sub));
+          indGrid.appendChild(box);
+        }
+        addIndCard('이동평균선 (5 / 20 / 60)', (ind.sma5 != null ? fmtPrice(ind.sma5, mkt) : '-') + ' / ' + (ind.sma20 != null ? fmtPrice(ind.sma20, mkt) : '-'), '20일선 이격 ' + (ind.distMa20 != null ? ((ind.distMa20 >= 0 ? '+' : '') + ind.distMa20 + '%') : '-') + (ind.sma120 != null ? ' · 120일 ' + fmtPrice(ind.sma120, mkt) : ''));
+        addIndCard('RSI(14) · 스토캐스틱', 'RSI ' + (ind.rsi != null ? ind.rsi : '-'), 'Stoch %K ' + (ind.stochK != null ? ind.stochK : '-') + ' / %D ' + (ind.stochD != null ? ind.stochD : '-'));
+        addIndCard('MACD · ADX(14) 추세', 'MACD ' + (ind.macd || '중립'), 'ADX ' + (ind.adx != null ? ind.adx : '-') + ' · CCI ' + (ind.cci != null ? ind.cci : '-'));
+        addIndCard('볼린저밴드(20,2) %B', ind.bbPctB != null ? (Math.round(ind.bbPctB * 100) + '%') : '-', '하단 ' + (ind.bbLower != null ? fmtPrice(ind.bbLower, mkt) : '-') + ' ~ 상단 ' + (ind.bbUpper != null ? fmtPrice(ind.bbUpper, mkt) : '-'));
+        addIndCard('거래량 · VWAP(20)', '거래량 ' + (ind.volumeRatio != null ? ind.volumeRatio + '배' : '-'), 'VWAP 대비 ' + (ind.distVwap20 != null ? ((ind.distVwap20 >= 0 ? '+' : '') + ind.distVwap20 + '%') : '-') + ' · OBV ' + (ind.obvTrend || '중립'));
+        addIndCard('지지·저항선 · ATR(14)', (ind.support20 != null ? fmtPrice(ind.support20, mkt) : '-') + ' ~ ' + (ind.resistance20 != null ? fmtPrice(ind.resistance20, mkt) : '-'), 'ATR ' + (ind.atr != null ? fmtPrice(ind.atr, mkt) : '-') + (ind.atrPct != null ? ' (' + ind.atrPct + '%)' : ''));
+        wrap.appendChild(indGrid);
+
+        /* 디테일 기술적 해석 요약 */
+        if (Array.isArray(st.diagnosticNotes) && st.diagnosticNotes.length) {
+          var diagBox = h('div', 'd-v3-box');
+          diagBox.appendChild(h('h4', '', '🔬 종목 디테일 기술적 진단 (' + (ind.indicatorEngine || 'trading-signals') + ')'));
+          var ul = document.createElement('ul');
+          st.diagnosticNotes.forEach(function (line) {
+            ul.appendChild(h('li', '', line));
+          });
+          diagBox.appendChild(ul);
+          wrap.appendChild(diagBox);
+        }
+
+        /* 4. 내 보관함 최적 매매법 Top 3 추천 탭 */
+        if (matches.length) {
+          var topHeader = h('div', 'field-hint', '🏆 ' + (data.usedFallbackStrategies ? '기본 대표 4종 전략' : ('내 보관함 ' + data.evaluatedCount + '개 매매법')) + ' 전수 대조 결과 — 가장 잘 부합하는 Top ' + matches.length + ' 매매법 (클릭해 전략 비교)');
+          wrap.appendChild(topHeader);
+
+          var tabs = h('div', 'sa-match-tabs');
+          matches.forEach(function (m, mIdx) {
+            var tabBtn = h('button', 'sa-match-tab' + (mIdx === idx ? ' active' : ''));
+            tabBtn.type = 'button';
+            var rankLabel = mIdx === 0 ? '🥇 1위 최적 추천' : (mIdx === 1 ? '🥈 2위 추천' : '🥉 3위 추천');
+            tabBtn.appendChild(h('span', 'conf-pill', rankLabel + ' · ' + m.fitScore + '점 (' + m.grade + '등급)'));
+            tabBtn.appendChild(h('strong', '', m.name));
+            tabBtn.appendChild(h('span', 'field-hint', (m.category || '기타') + ' · ' + (m.actionVerdict || '')));
+            tabBtn.addEventListener('click', function () {
+              renderSingleStockResult(data, mIdx);
+            });
+            tabs.appendChild(tabBtn);
+          });
+          wrap.appendChild(tabs);
+        }
+
+        /* 5. 선택된 최적 매매법 실전 매매전략 시나리오 */
+        if (activeMatch) {
+          var planCard = h('div', 'd-v3-box');
+          planCard.style.borderColor = 'rgba(52, 211, 153, 0.45)';
+          planCard.appendChild(h('h4', '', '📋 [' + activeMatch.name + '] 맞춤 실전 매매전략 · ' + activeMatch.actionVerdict + ' (' + activeMatch.fitScore + '점)'));
+
+          var p = activeMatch.plan || {};
+          var pGrid = h('div', 'sa-plan-grid');
+          function addPlanBox(label, val, color) {
+            var pb = h('div', 'sa-plan-box');
+            pb.appendChild(h('div', 'sa-ind-k', label));
+            var pv = h('div', 'sa-ind-v', val);
+            if (color) pv.style.color = color;
+            pb.appendChild(pv);
+            pGrid.appendChild(pb);
+          }
+          addPlanBox('권장 매수 밴드', fmtPrice(p.buyLow, mkt) + ' ~ ' + fmtPrice(p.buyHigh, mkt), '#34d399');
+          addPlanBox('1차 목표 매도 (+' + p.sellTargetPct + '%)', fmtPrice(p.sellTarget, mkt), '#fb923c');
+          addPlanBox('최종 익절 (+' + p.takeProfitPct + '%)', fmtPrice(p.takeProfit, mkt), '#38bdf8');
+          addPlanBox('손절 기준 (-' + p.stopLossPct + '%)', fmtPrice(p.stopLoss, mkt) + (p.atrStopRef ? ' (ATR ' + fmtPrice(p.atrStopRef, mkt) + ')' : ''), '#f87171');
+          addPlanBox('예상 손익비 (R:R)', p.rr ? ('1 : ' + p.rr) : '-', '#fde68a');
+          planCard.appendChild(pGrid);
+
+          /* 3단계 분할 매수 제안 */
+          if (Array.isArray(p.splitEntries) && p.splitEntries.length) {
+            var spWrap = h('div', 'sa-split-list');
+            p.splitEntries.forEach(function (sp) {
+              var sb = h('div', 'sa-ind-item');
+              sb.appendChild(h('span', 'sa-ind-k', sp.step));
+              sb.appendChild(h('span', 'sa-ind-v', fmtPrice(sp.price, mkt)));
+              sb.appendChild(h('span', 'sa-ind-sub', sp.desc));
+              spWrap.appendChild(sb);
+            });
+            planCard.appendChild(spWrap);
+          }
+
+          /* 충족 조건 vs 주의·미충족 항목 */
+          var twoCol = h('div', 'sa-two-col');
+          var okBox = h('div', 'sa-ind-item');
+          okBox.appendChild(h('span', 'sa-ind-k', '✅ 이 종목이 충족한 매매법 조건'));
+          var okUl = document.createElement('ul');
+          okUl.style.margin = '4px 0 0';
+          okUl.style.paddingLeft = '16px';
+          (activeMatch.matchedReasons && activeMatch.matchedReasons.length ? activeMatch.matchedReasons : ['기본 기술적 조건 검토 완료']).forEach(function (r) {
+            okUl.appendChild(h('li', '', r));
+          });
+          okBox.appendChild(okUl);
+          twoCol.appendChild(okBox);
+
+          var warnBox = h('div', 'sa-ind-item');
+          warnBox.appendChild(h('span', 'sa-ind-k', '⚠️ 진입 전 확인·주의 리스크'));
+          var warnUl = document.createElement('ul');
+          warnUl.style.margin = '4px 0 0';
+          warnUl.style.paddingLeft = '16px';
+          (activeMatch.cautionReasons && activeMatch.cautionReasons.length ? activeMatch.cautionReasons : ['현재 뚜렷한 역행 경고 없음 (분할 진입·손절선 준수 권장)']).forEach(function (r) {
+            warnUl.appendChild(h('li', '', r));
+          });
+          warnBox.appendChild(warnUl);
+          twoCol.appendChild(warnBox);
+          planCard.appendChild(twoCol);
+
+          /* 해당 매매법 사용설명법 / 핵심 규칙 */
+          var mst = activeMatch.strategy || {};
+          if (mst.summary || (mst.entryConditions && mst.entryConditions.length) || activeMatch.memo) {
+            var guideDetails = document.createElement('details');
+            guideDetails.style.marginTop = '10px';
+            guideDetails.open = true;
+            var sumEl = document.createElement('summary');
+            sumEl.style.cursor = 'pointer';
+            sumEl.style.fontWeight = '800';
+            sumEl.style.fontSize = '12.5px';
+            sumEl.textContent = '📖 이 매매법 상세 실행 규칙 · 사용설명법';
+            guideDetails.appendChild(sumEl);
+
+            var gBody = h('div', 'field-hint', '');
+            gBody.style.marginTop = '6px';
+            gBody.style.whiteSpace = 'pre-wrap';
+            gBody.style.lineHeight = '1.55';
+            var parts = [];
+            if (mst.summary) parts.push('• 전략 요약: ' + mst.summary);
+            if (mst.entryConditions && mst.entryConditions.length) parts.push('• 진입 규칙: ' + mst.entryConditions.join(' / '));
+            if (mst.exitConditions && mst.exitConditions.length) parts.push('• 청산·손절: ' + mst.exitConditions.join(' / '));
+            if (mst.avoidConditions && mst.avoidConditions.length) parts.push('• 진입 금지: ' + mst.avoidConditions.join(' / '));
+            if (!parts.length && activeMatch.memo) parts.push(activeMatch.memo);
+            gBody.textContent = parts.join('\n');
+            guideDetails.appendChild(gBody);
+            planCard.appendChild(guideDetails);
+          }
+
+          /* 원클릭 연동 버튼: 이 매매법 조건으로 전체 40종목 스캔하기 */
+          var actRow = h('div', 'lib-item-actions');
+          actRow.style.marginTop = '10px';
+          var applyBtn = h('button', 'btn btn-primary btn-sm', '⚡ 이 매매법 조건을 2단계에 적용하고 40종목 스캔');
+          applyBtn.type = 'button';
+          applyBtn.addEventListener('click', function () {
+            state.strategy = coerceStrategy(activeMatch.strategy, state.strategy);
+            fillForm(state.strategy);
+            persistStrategy();
+            runScan({ save: true });
+            var scanEl = $('scanBtn');
+            if (scanEl && scanEl.scrollIntoView) scanEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+          actRow.appendChild(applyBtn);
+          planCard.appendChild(actRow);
+
+          wrap.appendChild(planCard);
+        }
+
+        /* 투자 참고 고지 */
+        wrap.appendChild(h('p', 'field-hint', '※ ' + (data.note || '본 분석은 기술적 지표 기반 학습·참고용이며 투자 권유가 아닙니다.')));
+
+        /* 차트 비동기 렌더 */
+        setTimeout(function () { renderSaTvChart(st, activeMatch); }, 30);
+      }
+
+      function runSingleStockAnalysis(overrideQuery) {
+        var inp = $('saQueryInput');
+        var btn = $('saAnalyzeBtn');
+        var q = String(overrideQuery != null ? overrideQuery : (inp ? inp.value : '')).trim();
+        if (overrideQuery != null && inp) inp.value = q;
+        if (!q) {
+          setNotice('saStatus', 'warn', '분석할 종목명(예: 삼성전자, 한화에어로스페이스), 6자리 코드, 또는 미국 티커(예: NVDA, PLTR)를 입력해 주세요.');
+          return;
+        }
+        if (btn) btn.disabled = true;
+        setNotice('saStatus', 'wait', '‘' + q + '’ 실시간 일봉·10대 지표 정밀 분석 및 보관함 매매법(' + state.savedStrategies.length + '건) 전수 매칭 중…');
+
+        var payloadStrategies = (Array.isArray(state.savedStrategies) ? state.savedStrategies : []).slice(0, 100).map(function (it) {
+          return {
+            id: it.id,
+            name: it.name || it.title,
+            category: it.category,
+            memo: String(it.memo || it.note || '').slice(0, 800),
+            strategy: it.strategy || {}
+          };
+        });
+
+        safeFetch(SCANNER_URL + '/api/analyze-stock', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: q, strategies: payloadStrategies })
+        })
+          .then(function (r) {
+            return r.json().then(function (d) {
+              if (!r.ok) throw new Error(d.message || d.error || ('HTTP ' + r.status));
+              return d;
+            });
+          })
+          .then(function (data) {
+            setNotice('saStatus', 'ok', '‘' + data.stock.name + ' (' + data.stock.code + ')’ 정밀 분석 완료! 최적 매매법: ' + (data.bestMatch ? (data.bestMatch.name + ' (' + data.bestMatch.fitScore + '점)') : '확인 완료'));
+            renderSingleStockResult(data, 0);
+          })
+          .catch(function (err) {
+            setNotice('saStatus', 'err', (err && err.message) ? err.message : friendlyNetErr(err, true));
+          })
+          .finally(function () {
+            if (btn) btn.disabled = false;
+          });
+      }
+
       /* ── 초기화 ── */
       function onFormChanged() {
         state.strategy = readForm();
@@ -3403,6 +3894,18 @@
       }
 
       function wireEvents() {
+        if ($('saAnalyzeBtn')) $('saAnalyzeBtn').addEventListener('click', function () { runSingleStockAnalysis(); });
+        if ($('saQueryInput')) {
+          $('saQueryInput').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); runSingleStockAnalysis(); }
+          });
+        }
+        document.querySelectorAll('[data-sa-query]').forEach(function (el) {
+          el.addEventListener('click', function () {
+            runSingleStockAnalysis(el.getAttribute('data-sa-query'));
+          });
+        });
+
         $('analyzeBtn').addEventListener('click', runAnalyze);
         $('scanBtn').addEventListener('click', function () { runScan({ save: true }); });
         $('rescanBtn').addEventListener('click', function () { runScan({ save: true }); });

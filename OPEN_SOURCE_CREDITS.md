@@ -28,6 +28,7 @@
 - **Patterns**: [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) (MIT) `Stale-While-Revalidate` CDN 캐싱 + [jakearchibald/idb-keyval](https://github.com/jakearchibald/idb-keyval) 경량 IndexedDB 비동기 백업 패턴.
 
 ## 6. Backend Worker Open Source Integrations
+- **Advanced Technical Signals**: [bennycode/trading-signals](https://github.com/bennycode/trading-signals) (`v8.4.1`) — ADX(14), CCI(20), Stochastic(14,3) 정밀 기술적 지표 계산 (`workers/toss-strategy-scanner`)
+- **Fast Indicators**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`v1.0.1`) — SMA/EMA/RSI/MACD/Bollinger/ATR (`workers/toss-strategy-scanner`)
 - **YouTube Transcript**: [ericmmartin/youtube-transcript-plus](https://github.com/ericmmartin/youtube-transcript-plus) (`workers/yt-strategy-extractor`)
-- **Technical Indicators**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`workers/toss-strategy-scanner`)
 - **Toss Securities Open API**: [nbsp1221/tossinvest-openapi](https://github.com/nbsp1221/tossinvest-openapi) (`workers/toss-strategy-scanner`)
