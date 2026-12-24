@@ -297,7 +297,76 @@ async function fetchWithTimeout(url, opts = {}, ms = 9000) {
   }
 }
 
+function parseRangeDays(range = '3mo') {
+  const r = String(range || '3mo').toLowerCase();
+  if (r === '1y' || r === '12mo') return 380;
+  if (r === '6mo') return 195;
+  if (r === '1mo') return 35;
+  return 100;
+}
+
+/** 국내주식(KOSPI/KOSDAQ) 네이버 증권 공식 KRX 일봉 차트 조회 (최신일 누락·종가 오차 0%) */
+async function fetchNaverDomesticChart(symbol, range = '3mo') {
+  const m = String(symbol || '').match(/^(\d{6})\.(KS|KQ)$/i);
+  if (!m) return null;
+  const code = m[1];
+  const days = parseRangeDays(range);
+  const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+  const startKst = new Date(nowKst.getTime() - days * 86400 * 1000);
+  const fmt = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  const url = `https://m.stock.naver.com/api/chart/domestic/item/${code}/day?startDateTime=${fmt(startKst)}0000&endDateTime=${fmt(nowKst)}2359`;
+
+  try {
+    const res = await fetchWithTimeout(url, { headers: { ...BROWSER_HEADERS, Referer: 'https://m.stock.naver.com/' } }, 7500);
+    if (!res.ok) return null;
+    const arr = await res.json();
+    if (!Array.isArray(arr) || arr.length < 5) return null;
+
+    const bars = [];
+    for (const row of arr) {
+      const ld = String(row?.localDate || '');
+      const close = Number(row?.closePrice);
+      if (ld.length !== 8 || !Number.isFinite(close) || close <= 0) continue;
+      const open = Number(row?.openPrice) || close;
+      const high = Number(row?.highPrice) || Math.max(open, close);
+      const low = Number(row?.lowPrice) || Math.min(open, close);
+      const vol = Number(row?.accumulatedTradingVolume) || 0;
+      bars.push({
+        date: `${ld.slice(0, 4)}-${ld.slice(4, 6)}-${ld.slice(6, 8)}`,
+        open,
+        high,
+        low,
+        close,
+        vol,
+      });
+    }
+    if (bars.length < 5) return null;
+    const last = bars[bars.length - 1];
+    const prev = bars[bars.length - 2];
+    const chgPct = prev && prev.close > 0 ? ((last.close - prev.close) / prev.close) * 100 : 0;
+    return {
+      __source: 'naver-krx-live',
+      meta: {
+        regularMarketPrice: last.close,
+        regularMarketChangePercent: chgPct,
+        chartPreviousClose: prev ? prev.close : last.close,
+        gmtoffset: 32400,
+      },
+      __naverBars: bars,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchYahooChart(symbol, range = '3mo') {
+  // 1) 국내 6자리 종목(.KS/.KQ)은 KRX 공식 최신 일봉(네이버 증권 API) 최우선 사용!
+  if (/^\d{6}\.(KS|KQ)$/i.test(String(symbol || ''))) {
+    const naverChart = await fetchNaverDomesticChart(symbol, range);
+    if (naverChart) return naverChart;
+  }
+
+  // 2) 미국 종목 및 국내 폴백: Yahoo Finance 일봉 API
   const paths = [
     `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`,
     `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`,
@@ -319,25 +388,37 @@ async function fetchYahooChart(symbol, range = '3mo') {
 }
 
 function parseChart(result) {
+  // 네이버 KRX 공식 일봉 응답이면 즉시 반환
+  if (result && Array.isArray(result.__naverBars) && result.__naverBars.length) {
+    return { meta: result.meta || {}, bars: result.__naverBars };
+  }
+
   const meta = result.meta || {};
   const ts = result.timestamp || [];
   const q = result.indicators?.quote?.[0] || {};
   const opens = q.open || [], highs = q.high || [], lows = q.low || [], closes = q.close || [], vols = q.volume || [];
   const gmtoffset = Number(meta.gmtoffset || 0);
+  const metaPrice = Number(meta.regularMarketPrice);
   const bars = [];
   for (let i = 0; i < ts.length; i++) {
-    const close = closes[i];
+    let close = closes[i];
+    // Yahoo 최신일 봉에서 close가 null이지만 시가/고가/저가와 regularMarketPrice가 있는 경우 자동 복구!
+    if ((close == null || !Number.isFinite(Number(close))) && i === ts.length - 1 && Number.isFinite(metaPrice) && metaPrice > 0) {
+      close = metaPrice;
+    }
     if (close == null || !Number.isFinite(Number(close))) continue;
-    const open = opens[i] ?? close;
-    const high = highs[i] ?? Math.max(open, close);
-    const low = lows[i] ?? Math.min(open, close);
+    const cNum = Number(close);
+    const open = opens[i] != null && Number.isFinite(Number(opens[i])) ? Number(opens[i]) : cNum;
+    const high = highs[i] != null && Number.isFinite(Number(highs[i])) ? Math.max(Number(highs[i]), open, cNum) : Math.max(open, cNum);
+    const low = lows[i] != null && Number.isFinite(Number(lows[i])) ? Math.min(Number(lows[i]), open, cNum) : Math.min(open, cNum);
     const vol = vols[i] ?? 0;
     const date = new Date((ts[i] + gmtoffset) * 1000).toISOString().slice(0, 10);
-    bars.push({
-      date,
-      open: Number(open), high: Number(high), low: Number(low), close: Number(close),
-      vol: Number(vol) || 0,
-    });
+    // 동일 날짜 중복 봉 방지 (최신 값으로 덮어쓰기)
+    if (bars.length && bars[bars.length - 1].date === date) {
+      bars[bars.length - 1] = { date, open, high, low, close: cNum, vol: Number(vol) || 0 };
+    } else {
+      bars.push({ date, open, high, low, close: cNum, vol: Number(vol) || 0 });
+    }
   }
   return { meta, bars };
 }

@@ -214,7 +214,13 @@ export async function handleSystemDeepAudit(request, env, jsonResponse) {
       }, 14000);
       const parsed = AnalyzeStockSchema.safeParse(d);
       if (!parsed.success) throw new Error(`Zod 계약 위반: ${parsed.error.issues[0]?.message}`);
-      return { status: 'pass', detail: `삼성전자 ${Math.round(d.stock.price).toLocaleString('ko-KR')}원 · 최적 매매법 ${d.topMatches.length}건 · FOMC 민감도 정상` };
+      const lastBar = Array.isArray(d.stock.chart) && d.stock.chart.length ? d.stock.chart[d.stock.chart.length - 1] : null;
+      const lastDate = lastBar?.date || '없음';
+      if (lastBar?.date) {
+        const ageDays = (Date.now() - new Date(lastBar.date + 'T00:00:00Z').getTime()) / 86400000;
+        if (ageDays > 6) throw new Error(`차트 최신일 지연 감지 (마지막 캔들: ${lastDate})`);
+      }
+      return { status: 'pass', detail: `삼성전자 ${Math.round(d.stock.price).toLocaleString('ko-KR')}원 (최신봉 ${lastDate}) · 최적 매매법 ${d.topMatches.length}건` };
     }),
 
     // 8. 1년(250일) 과거 수익률 백테스터 (0건 시그널 버그 재발 원천 차단!)
