@@ -4,6 +4,13 @@
 // KV Binding: LEARNING_KV
 
 import {
+  handleAuthStatus,
+  handleAuthSetup,
+  handleAuthLogin,
+  handleAuthDisable,
+  requireAuthIfEnabled,
+} from './security.js';
+import {
   handleTradeStatus,
   handleKillSwitch,
   handleGetPaperAccount,
@@ -21,11 +28,11 @@ import {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '11.0.0';
+const VERSION = '14.0.0';
 const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2132,12 +2139,44 @@ export default {
           'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
+          'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
           'GET /api/trade/status', 'POST /api/trade/kill-switch',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
           'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
           'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
         ],
       });
+    }
+
+    // ── v14.0 개인 PIN 잠금 & panva/jose JWT 보안 인증 라우트 ──
+    if (url.pathname === '/api/auth/status') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleAuthStatus(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auth/setup') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleAuthSetup(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auth/login') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleAuthLogin(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auth/disable') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleAuthDisable(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
+    // ── 보호 API 전역 JWT 인증 가드 (보안 잠금 활성 시 미인증 접근 401 차단) ──
+    const isProtectedRoute =
+      url.pathname.startsWith('/api/portfolio') ||
+      url.pathname.startsWith('/api/paper-trade') ||
+      url.pathname.startsWith('/api/auto-trade') ||
+      url.pathname === '/api/trade/kill-switch' ||
+      url.pathname.startsWith('/api/alerts') ||
+      (url.pathname.startsWith('/api/strategies') && method !== 'GET');
+    if (isProtectedRoute) {
+      const authDenied = await requireAuthIfEnabled(request, env, jsonResponse);
+      if (authDenied) return authDenied;
     }
 
     // ── A·B·C 통합 매매 실행 & 6중 안전 킬스위치 라우트 ──

@@ -2515,6 +2515,10 @@
           <span class="h-name">3단계 시세</span>
           <span class="h-state">확인 중</span>
         </button>
+        <button type="button" class="health-badge theme-toggle-btn" id="btnSecurityLock" title="개인 PIN 잠금 및 서버 JWT 보안 설정">
+          <i data-lucide="lock" class="lucide"></i>
+          <span class="h-name" id="secLockLabel">보안 설정</span>
+        </button>
         <button type="button" class="health-badge theme-toggle-btn" id="btnThemeToggle" title="다크 모드 / 라이트 모드 전환">
           <i data-lucide="sun" id="themeIcon" class="lucide"></i>
           <span class="h-name" id="themeLabel">라이트 모드</span>
@@ -3135,6 +3139,51 @@
       </div>
     </div>
   </div>
+
+  <!-- v14.0 개인 PIN 보안 잠금 & panva/jose JWT 인증 모달 -->
+  <div id="securityModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="secModalTitle">
+    <div class="install-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill">panva/jose JWT · PBKDF2-SHA256</span>
+          <h3 class="install-modal-title" id="secModalTitle" style="margin-top:4px;">🛡️ 개인 PIN 보안 잠금</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseSecModal">✕ 닫기</button>
+      </div>
+
+      <!-- 잠금 해제 화면 -->
+      <div id="secUnlockPane" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="field-hint">내 매매법 보관함·포트폴리오·자동매매 관제 데이터 보호를 위해 설정된 보안 PIN을 입력해 주세요. (5회 연속 오입력 시 15분간 자동 잠금)</p>
+        <input id="secUnlockPin" class="input" type="password" inputmode="numeric" autocomplete="current-password" placeholder="보안 PIN 입력 (4~20자)" />
+        <button type="button" class="btn btn-primary btn-block" id="btnSecUnlockConfirm">🔓 잠금 해제</button>
+      </div>
+
+      <!-- 최초 설정 화면 -->
+      <div id="secSetupPane" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="field-hint">PIN을 설정하면 서버에서 <b>PBKDF2 100,000회 해싱 + jose JWT 인증</b>이 활성화되어, 인증되지 않은 외부 접근(401)으로부터 내 투자 데이터를 완벽히 격리합니다.</p>
+        <input id="secNewPin" class="input" type="password" inputmode="numeric" autocomplete="new-password" placeholder="새 보안 PIN 입력 (4~20자)" />
+        <input id="secNewPinConfirm" class="input" type="password" inputmode="numeric" autocomplete="new-password" placeholder="새 보안 PIN 한 번 더 입력" />
+        <button type="button" class="btn btn-primary btn-block" id="btnSecSetupConfirm">🔐 개인 보안 잠금 활성화</button>
+      </div>
+
+      <!-- 활성 중 관리 화면 -->
+      <div id="secManagePane" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="field-hint">현재 <b>개인 보안 잠금 + JWT 세션 인증</b>이 활성화되어 안전하게 보호 중입니다.</p>
+        <input id="secManageCurPin" class="input" type="password" inputmode="numeric" placeholder="현재 보안 PIN 입력" />
+        <input id="secChangePin" class="input" type="password" inputmode="numeric" placeholder="변경할 새 PIN (PIN 변경 시에만 입력)" />
+        <div class="install-actions">
+          <button type="button" class="btn btn-primary" id="btnSecChangeConfirm">🔑 PIN 변경</button>
+          <button type="button" class="btn btn-ghost" id="btnSecLockNow">🔒 지금 즉시 잠그기</button>
+          <button type="button" class="btn kill-btn-danger" id="btnSecDisableConfirm">🔓 보안 잠금 끄기</button>
+        </div>
+      </div>
+
+      <div id="secModalStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- v14.0 보안 모듈 (메인 스크립트보다 먼저 로드하여 fetch 인증 인터셉터 즉시 가동!) -->
+  <script src="./js/security-alerts.js"></script>
 
   <script>
     (function () {

@@ -1,9 +1,9 @@
 {
   "name": "yt-strategy-extractor",
-  "version": "11.0.0",
+  "version": "14.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image trading strategy extractor, portfolio & A/B/C trade execution Worker (v11.0) with decimal.js, p-retry & KIS OpenAPI adapter",
+  "description": "YouTube/PDF/Image trading strategy extractor, portfolio, A/B/C trade execution & jose JWT security Worker (v14.0)",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "decimal.js": "^10.6.0",
+    "jose": "^6.0.10",
     "p-retry": "^9.0.0",
     "youtube-transcript-plus": "^1.1.0"
   }
