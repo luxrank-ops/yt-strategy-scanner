@@ -8,6 +8,7 @@ import {
   MACRO_OUTCOMES,
 } from './src/macro-eod.js';
 import { runStrategyBacktest, fetchDynamicTopStocks } from './src/backtest.js';
+import { runWinRateOptimizer } from './src/optimizer.js';
 
 // ==========================================
 // toss-strategy-scanner (v8.0.0)
@@ -23,7 +24,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '8.0.0';
+const VERSION = '9.0.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
@@ -276,6 +277,18 @@ function normalizeStrategy(raw) {
     exitConditions: Array.isArray(s.exitConditions) ? s.exitConditions.slice(0, 6) : [],
     avoidConditions: Array.isArray(s.avoidConditions) ? s.avoidConditions.slice(0, 6) : [],
     riskManagement: String(s.riskManagement || '').slice(0, 260),
+    quantFilters: (s.quantFilters && typeof s.quantFilters === 'object') ? {
+      regime60: Boolean(s.quantFilters.regime60),
+      bullCandle: Boolean(s.quantFilters.bullCandle),
+      atrDynamic: Boolean(s.quantFilters.atrDynamic),
+      atrStopMult: clampNum(s.quantFilters.atrStopMult, 1.0, 5.0, 2.3),
+      atrTp1Mult: clampNum(s.quantFilters.atrTp1Mult, 0.8, 5.0, 1.6),
+      atrTp2Mult: clampNum(s.quantFilters.atrTp2Mult, 1.5, 8.0, 3.8),
+      splitBreakeven: Boolean(s.quantFilters.splitBreakeven),
+      trailPct: clampNum(s.quantFilters.trailPct, 0, 15, 5.0),
+      closeStop: Boolean(s.quantFilters.closeStop),
+      minAdx: clampNum(s.quantFilters.minAdx, 0, 45, 0),
+    } : null,
   };
 }
 
@@ -1393,6 +1406,24 @@ async function handleEodReview(request) {
   });
 }
 
+async function resolveBacktestTargets(query, market) {
+  if (query) {
+    const resolved = await resolveStockAndFetchBars(query);
+    if (!resolved || !resolved.item) throw new Error(`‘${query}’ 종목을 찾지 못했습니다.`);
+    return [resolved.item];
+  }
+  const dynamicExtras = await fetchDynamicTopStocks();
+  const seen = new Set();
+  const combined = [...UNIVERSE, ...dynamicExtras].filter((u) => {
+    if (!u || seen.has(u.symbol)) return false;
+    seen.add(u.symbol);
+    return matchesMarket(u, market);
+  });
+  const priorityCodes = ['005930', '000660', '012450', '005380', '196170', '277810', 'NVDA', 'TSLA', 'PLTR', 'AAPL'];
+  const prioritized = combined.filter((u) => priorityCodes.includes(u.code));
+  return (prioritized.length >= 4 ? prioritized : combined).slice(0, 8);
+}
+
 async function handleBacktest(request) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
@@ -1400,26 +1431,10 @@ async function handleBacktest(request) {
   const query = String(body?.query || '').trim();
 
   let targets = [];
-  if (query) {
-    try {
-      const resolved = await resolveStockAndFetchBars(query);
-      if (!resolved || !resolved.item) throw new Error('not_found');
-      targets = [resolved.item];
-    } catch (e) {
-      return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
-    }
-  } else {
-    const dynamicExtras = await fetchDynamicTopStocks();
-    const seen = new Set();
-    const combined = [...UNIVERSE, ...dynamicExtras].filter((u) => {
-      if (!u || seen.has(u.symbol)) return false;
-      seen.add(u.symbol);
-      return matchesMarket(u, st.market);
-    });
-    // 빠르고 대표성 있는 1년 백테스트를 위해 대표 주도주 8종목 선정
-    const priorityCodes = ['005930', '000660', '012450', '005380', '196170', '277810', 'NVDA', 'TSLA', 'PLTR', 'AAPL'];
-    const prioritized = combined.filter((u) => priorityCodes.includes(u.code));
-    targets = (prioritized.length >= 4 ? prioritized : combined).slice(0, 8);
+  try {
+    targets = await resolveBacktestTargets(query, st.market);
+  } catch (e) {
+    return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
   }
 
   const report = await runStrategyBacktest({
@@ -1429,6 +1444,30 @@ async function handleBacktest(request) {
     parseChart,
   });
   return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...report });
+}
+
+async function handleBacktestOptimize(request) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
+  const st = normalizeStrategy(body?.strategy || body || {});
+  const query = String(body?.query || '').trim();
+  const targetWinRate = Number(body?.targetWinRate) || 52;
+
+  let targets = [];
+  try {
+    targets = await resolveBacktestTargets(query, st.market);
+  } catch (e) {
+    return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
+  }
+
+  const result = await runWinRateOptimizer({
+    targets,
+    strategy: st,
+    targetWinRate,
+    fetchYahooChart,
+    parseChart,
+  });
+  return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...result }, result.ok ? 200 : 502);
 }
 
 async function handleScan(request, env) {
@@ -1518,7 +1557,7 @@ export default {
         universeCount: UNIVERSE.length,
         universeBreakdown: UNIVERSE_BREAKDOWN,
         supportedMarkets: VALID_MARKETS,
-        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review', 'POST /api/backtest'],
+        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review', 'POST /api/backtest', 'POST /api/backtest/optimize'],
       });
     }
 
@@ -1526,6 +1565,15 @@ export default {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try {
         return await handleBacktest(request);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/backtest/optimize') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleBacktestOptimize(request);
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }

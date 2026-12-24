@@ -3263,6 +3263,7 @@
 
       <div id="btResultWrap" class="hidden" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
         <div class="d-v3-box" id="btVerdictBox" style="border-color:rgba(52,211,153,0.5);font-weight:700;">-</div>
+        <div id="btActiveFiltersRow" class="sc-chips hidden" style="align-items:center;"></div>
         <div class="sa-ind-grid">
           <div class="sa-ind-item"><span class="sa-ind-k">승률 (승/패)</span><span class="sa-ind-v" id="btKpiWin">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">복리 누적 수익률</span><span class="sa-ind-v" id="btKpiRet">-</span></div>
@@ -3271,6 +3272,31 @@
           <div class="sa-ind-item"><span class="sa-ind-k">샤프지수 (Sharpe)</span><span class="sa-ind-v" id="btKpiSharpe">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">총 시뮬레이션 거래</span><span class="sa-ind-v" id="btKpiTrades">-</span></div>
         </div>
+
+        <!-- v20.0 승률 50%+ Walk-Forward 자동 업그레이드 연구소 -->
+        <div id="btOptBanner" class="d-v3-box" style="border-color:rgba(129,140,248,0.55);background:linear-gradient(135deg, rgba(99,102,241,0.12), rgba(16,185,129,0.08));">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+            <div>
+              <div style="font-weight:800;font-size:13.5px;color:#c7d2fe;" id="btOptBannerTitle">🧬 승률 50%+ 자동 업그레이드 연구소 (Walk-Forward 과적합 차단)</div>
+              <div class="field-hint" id="btOptBannerSub" style="margin-top:2px;">60일선 상승 레짐 · 양봉 확인 · ATR 동적 손절 · 50% 분할익절+본절 보호 등 36개 퀀트 조합을 탐색해 미공개 구간(OOS)까지 검증합니다.</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <select id="btTargetWinSelect" class="input" style="width:auto;min-width:115px;padding:6px 10px;font-size:12px;">
+                <option value="52" selected>목표 승률 52%+</option>
+                <option value="55">목표 승률 55%+</option>
+                <option value="60">목표 승률 60%+</option>
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" id="btnRunWinRateOpt">🧬 승률 50%+ 자동 업그레이드 연구</button>
+            </div>
+          </div>
+          <div id="btOptStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:8px;"></div>
+          <div id="btOptWrap" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
+            <div id="btOptDiagBox" class="d-v3-box" style="margin:0;border-color:rgba(248,113,113,0.45);"></div>
+            <div id="btOptSummary" class="field-hint" style="font-weight:700;color:#a5b4fc;"></div>
+            <div id="btOptCards" style="display:flex;flex-direction:column;gap:10px;"></div>
+          </div>
+        </div>
+
         <div class="chartjs-wrap" style="height:210px;">
           <canvas id="btEquityCanvas"></canvas>
         </div>
@@ -3551,7 +3577,8 @@
           avoidConditions: Array.isArray(s.avoidConditions) ? s.avoidConditions.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 4) : (Array.isArray(fb.avoidConditions) ? fb.avoidConditions : []),
           positionSizing: typeof s.positionSizing === 'string' ? s.positionSizing.trim().slice(0, 240) : (fb.positionSizing || ''),
           confidenceScore: Number.isFinite(Number(s.confidenceScore)) ? Math.round(clampNum(s.confidenceScore, 0, 100, 0)) : (Number.isFinite(Number(fb.confidenceScore)) ? Number(fb.confidenceScore) : null),
-          missingInfo: Array.isArray(s.missingInfo) ? s.missingInfo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 6) : (Array.isArray(fb.missingInfo) ? fb.missingInfo : [])
+          missingInfo: Array.isArray(s.missingInfo) ? s.missingInfo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 6) : (Array.isArray(fb.missingInfo) ? fb.missingInfo : []),
+          quantFilters: (s.quantFilters && typeof s.quantFilters === 'object') ? s.quantFilters : (fb.quantFilters && typeof fb.quantFilters === 'object' ? fb.quantFilters : null)
         };
         if (out.rsiMin >= out.rsiMax) out.rsiMin = Math.max(5, out.rsiMax - 10);
         if (out.takeProfitPct < out.sellTargetPct) out.takeProfitPct = Math.min(120, round1(out.sellTargetPct + 4));
@@ -4973,6 +5000,56 @@
             }
           });
       }
+
+      /* v20.0 백테스트 승률 업그레이드 연구소 <-> 메인 전략·보관함 안전 연동 브릿지 */
+      window.__ytStrategyBridge = {
+        getStrategy: function () {
+          return readForm();
+        },
+        applyUpgradedStrategy: function (upgradedSt) {
+          if (!upgradedSt || typeof upgradedSt !== 'object') return null;
+          state.strategy = coerceStrategy(upgradedSt, state.cfg.defaultStrategy);
+          fillForm(state.strategy);
+          persistStrategy();
+          return state.strategy;
+        },
+        clearQuantFilters: function () {
+          if (state.strategy) {
+            state.strategy.quantFilters = null;
+            persistStrategy();
+          }
+        },
+        saveUpgradedToLibrary: function (upgradedSt, memoText) {
+          var st = coerceStrategy(upgradedSt, state.cfg.defaultStrategy);
+          var name = String(st.name || '업그레이드 매매법').trim().slice(0, 60);
+          var cat = '업그레이드 검증';
+          var memo = String(memoText || '').trim().slice(0, 300);
+          var item = {
+            id: 'st_upg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            name: name,
+            title: name,
+            category: cat,
+            memo: memo,
+            note: memo,
+            strategy: st,
+            updatedAt: new Date().toISOString()
+          };
+          if (state.categories.indexOf(cat) < 0) state.categories.push(cat);
+          state.savedStrategies.unshift(item);
+          persistLibraryLocal();
+          renderLibrary();
+          var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
+          return safeFetch(target, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
+          }).then(function (r) {
+            return { ok: r.ok, item: item };
+          }).catch(function () {
+            return { ok: false, localOnly: true, item: item };
+          });
+        }
+      };
 
       function loadLibraryItem(item, autoScan) {
         if (!item) return;

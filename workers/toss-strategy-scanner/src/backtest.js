@@ -1,20 +1,22 @@
 // ==========================================================================
-// src/backtest.js — 1년(250거래일) 매매법 과거 수익률 백테스터 & 동적 종목 풀 (v8.0)
+// src/backtest.js — 1년(250거래일) 매매법 과거 수익률 백테스터 & 동적 종목 풀 (v9.0)
 // GitHub 검증 오픈소스:
-// 1. simple-statistics (v8.0.1) : 평균, 표본표준편차, 연환산 샤프지수 정밀 연산
-// 2. MikeMcl/decimal.js (v10.6.0): 복리 누적 수익률·자산곡선·MDD 부동소수점 오차 0%
+// 1. bennycode/trading-signals (v8.4.1): 고정밀 ATR(14), ADX(14), RSI(14), SMA 지표
+// 2. simple-statistics (v8.0.1)        : 평균, 표본표준편차, 연환산 샤프지수 정밀 연산
+// 3. MikeMcl/decimal.js (v10.6.0)      : 복리 누적 수익률·자산곡선·MDD 부동소수점 오차 0%
 // ==========================================================================
 
 import Decimal from 'decimal.js';
 import * as ss from 'simple-statistics';
+import { ATR, ADX, RSI, SMA } from 'trading-signals';
 
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
   'Accept': 'application/json,text/plain,*/*',
 };
 
-const FEE_SLIPPAGE_PCT = 0.25; // 왕복 거래세·수수료·슬리피지 현실 반영 (0.25%)
-const MAX_HOLD_DAYS = 20;
+export const FEE_SLIPPAGE_PCT = 0.25; // 왕복 거래세·수수료·슬리피지 현실 반영 (0.25%)
+const DEFAULT_MAX_HOLD_DAYS = 20;
 
 // 2025~2026 국내·미국 주도 섹터(방산·조선·전력·K-푸드·AI) 추가 핵심 종목 풀
 export const EXPANDED_LEADER_STOCKS = [
@@ -77,109 +79,228 @@ export async function fetchDynamicTopStocks() {
   return merged;
 }
 
-/** 단순 이동평균 계산 */
-function calcSma(arr, endIdx, period) {
-  if (endIdx < period - 1) return null;
-  let sum = 0;
-  for (let i = endIdx - period + 1; i <= endIdx; i++) sum += arr[i];
-  return sum / period;
-}
+/**
+ * bennycode/trading-signals 기반 1회 사전 지표 계산 (백테스트·Walk-Forward 고속 탐색 공용)
+ * - 종목당 1회만 실행해 SMA(5/20/60), RSI(14), ATR(14), ADX(14), 20일 평균거래량을 배열로 반환
+ */
+export function precomputeIndicatorSeries(bars) {
+  const n = Array.isArray(bars) ? bars.length : 0;
+  const ma5Arr = new Array(n).fill(null);
+  const ma20Arr = new Array(n).fill(null);
+  const ma60Arr = new Array(n).fill(null);
+  const rsiArr = new Array(n).fill(50);
+  const atrPctArr = new Array(n).fill(2.5);
+  const adxArr = new Array(n).fill(20);
+  const avgVol20Arr = new Array(n).fill(1);
 
-/** Wilder RSI(14) 계산 */
-function calcRsiAt(closes, endIdx, period = 14) {
-  if (endIdx < period) return 50;
-  let gains = 0;
-  let losses = 0;
-  for (let i = endIdx - period + 1; i <= endIdx; i++) {
-    const diff = closes[i] - closes[i - 1];
-    if (diff > 0) gains += diff;
-    else losses += Math.abs(diff);
+  const sma5 = new SMA(5);
+  const sma20 = new SMA(20);
+  const sma60 = new SMA(60);
+  const rsi14 = new RSI(14);
+  const atr14 = new ATR(14);
+  const adx14 = new ADX(14);
+  const volSma20 = new SMA(20);
+
+  for (let i = 0; i < n; i++) {
+    const b = bars[i];
+    const c = Number(b.close);
+    const h = Number(b.high) > 0 ? Number(b.high) : c;
+    const l = Number(b.low) > 0 ? Number(b.low) : c;
+    const v = Number(b.vol ?? b.volume ?? 0);
+
+    // 이전 20일 평균 거래량 기록 (당일 거래량 미포함으로 미래참조 차단)
+    if (volSma20.isStable) {
+      avgVol20Arr[i] = Math.max(1, Number(volSma20.getResult()));
+    }
+    if (Number.isFinite(v)) volSma20.add(v);
+
+    if (Number.isFinite(c) && c > 0) {
+      sma5.add(c);
+      sma20.add(c);
+      sma60.add(c);
+      rsi14.add(c);
+      atr14.add({ high: h, low: l, close: c });
+      adx14.add({ high: h, low: l, close: c });
+
+      if (sma5.isStable) ma5Arr[i] = Number(sma5.getResult());
+      if (sma20.isStable) ma20Arr[i] = Number(sma20.getResult());
+      if (sma60.isStable) ma60Arr[i] = Number(sma60.getResult());
+      if (rsi14.isStable) rsiArr[i] = Number(rsi14.getResult());
+      if (atr14.isStable) atrPctArr[i] = (Number(atr14.getResult()) / c) * 100;
+      if (adx14.isStable) adxArr[i] = Number(adx14.getResult());
+    }
   }
-  if (losses === 0) return 100;
-  const rs = (gains / period) / (losses / period);
-  return 100 - (100 / (1 + rs));
+
+  return { ma5Arr, ma20Arr, ma60Arr, rsiArr, atrPctArr, adxArr, avgVol20Arr };
 }
 
-/** 단일 종목 1년치 일봉 백테스트 시뮬레이션 */
-function simulateSingleStock(stockMeta, bars, st) {
+/**
+ * 단일 종목 백테스트 시뮬레이션 (v9.0: 기본 모드 + 5대 퀀트 업그레이드 필터 선택 적용 + Walk-Forward 구간 분할 지원)
+ */
+export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
   const trades = [];
   if (!Array.isArray(bars) || bars.length < 40) return trades;
 
-  const closes = bars.map((b) => Number(b.close));
-  const vols = bars.map((b) => Number(b.vol ?? b.volume ?? 0));
+  const series = opts.series || precomputeIndicatorSeries(bars);
+  const { ma5Arr, ma20Arr, ma60Arr, rsiArr, atrPctArr, adxArr, avgVol20Arr } = series;
+
   const maRule = String(st.maRule || 'PRICE_NEAR_MA20').toUpperCase();
   const rsiMin = Number(st.rsiMin) || 35;
   const rsiMax = Number(st.rsiMax) || 68;
   const volReq = Math.max(0.5, Number(st.volumeRatio) || 1.1);
-  const stopPct = Math.max(1, Number(st.stopLossPct) || 4.5);
-  const tp1Pct = Math.max(2, Number(st.sellTargetPct) || 8.5);
-  const tpFinalPct = Math.max(tp1Pct, Number(st.takeProfitPct) || 15);
+  const baseStopPct = Math.max(1, Number(st.stopLossPct) || 4.5);
+  const baseTp1Pct = Math.max(2, Number(st.sellTargetPct) || 8.5);
+  const baseTpFinalPct = Math.max(baseTp1Pct, Number(st.takeProfitPct) || 15);
 
-  let i = 25;
-  while (i < bars.length - 2) {
-    const c = closes[i];
-    const ma5 = calcSma(closes, i, 5);
-    const ma20 = calcSma(closes, i, 20);
-    const prevMa5 = calcSma(closes, i - 1, 5);
-    const prevMa20 = calcSma(closes, i - 1, 20);
-    const avgVol20 = calcSma(vols, i - 1, 20) || 1;
-    const volRatio = vols[i] / Math.max(1, avgVol20);
-    const rsi = calcRsiAt(closes, i, 14);
+  const qf = (st.quantFilters && typeof st.quantFilters === 'object') ? st.quantFilters : {};
+  const useRegime60 = Boolean(qf.regime60);
+  const useBullCandle = Boolean(qf.bullCandle);
+  const minAdx = Number(qf.minAdx) > 0 ? Number(qf.minAdx) : 0;
+  const useAtrDynamic = Boolean(qf.atrDynamic);
+  const atrStopMult = Number(qf.atrStopMult) || 2.3;
+  const atrTp1Mult = Number(qf.atrTp1Mult) || 1.6;
+  const atrTp2Mult = Number(qf.atrTp2Mult) || 3.8;
+  const useSplitBreakeven = Boolean(qf.splitBreakeven);
+  const trailPct = Number(qf.trailPct) > 0 ? Number(qf.trailPct) : 0;
+  const useCloseStop = Boolean(qf.closeStop);
+  const maxHoldDays = Math.max(5, Math.min(40, Number(qf.maxHoldDays) || DEFAULT_MAX_HOLD_DAYS));
+
+  const n = bars.length;
+  const minWarmup = useRegime60 ? 62 : 25;
+  const startIdx = Math.max(minWarmup, Number.isFinite(opts.startIdx) ? opts.startIdx : minWarmup);
+  const endIdx = Math.min(n - 2, Number.isFinite(opts.endIdx) ? opts.endIdx : (n - 2));
+
+  let i = startIdx;
+  while (i < endIdx) {
+    const b = bars[i];
+    const c = Number(b.close);
+    const o = Number(b.open) > 0 ? Number(b.open) : c;
+    const prevC = Number(bars[i - 1]?.close) || c;
+    const ma5 = ma5Arr[i];
+    const ma20 = ma20Arr[i];
+    const ma60 = ma60Arr[i];
+    const prevMa5 = ma5Arr[i - 1];
+    const prevMa20 = ma20Arr[i - 1];
+    const ma20Prev5 = i >= 5 ? ma20Arr[i - 5] : null;
+    const volRatio = Number(b.vol ?? b.volume ?? 0) / Math.max(1, avgVol20Arr[i]);
+    const rsi = rsiArr[i];
+    const atrPct = atrPctArr[i];
+    const adx = adxArr[i];
 
     let maPass = false;
     if (ma5 && ma20) {
       if (maRule === 'GOLDEN_CROSS') {
-        maPass = prevMa5 && prevMa20 && prevMa5 <= prevMa20 && ma5 > ma20;
+        maPass = Boolean(prevMa5 && prevMa20 && prevMa5 <= prevMa20 && ma5 > ma20);
       } else if (maRule === 'MA5_ABOVE_MA20') {
         maPass = ma5 > ma20 && c >= ma5 * 0.99;
       } else {
-        // PRICE_NEAR_MA20: 20일선 부근 눌림목 (±4.5%)
         const dist = Math.abs((c - ma20) / ma20) * 100;
         maPass = dist <= 4.5 && c >= ma20 * 0.96;
       }
     }
 
-    const rsiPass = rsi >= rsiMin && rsi <= rsiMax;
-    const volPass = volRatio >= volReq;
+    // 5대 퀀트 업그레이드 진입 필터
+    let filterPass = maPass && rsi >= rsiMin && rsi <= rsiMax && volRatio >= volReq;
+    if (filterPass && useRegime60) {
+      filterPass = Boolean(ma60 && c > ma60 && ma20 && ma20Prev5 && ma20 > ma20Prev5);
+    }
+    if (filterPass && useBullCandle) {
+      filterPass = (c > o) && (c >= prevC);
+    }
+    if (filterPass && minAdx > 0) {
+      filterPass = adx >= minAdx;
+    }
 
-    if (maPass && rsiPass && volPass) {
-      // 다음 거래일 시가(또는 종가) 진입
+    if (filterPass) {
       const entryIdx = i + 1;
       const entryBar = bars[entryIdx];
       const entryPrice = Number(entryBar.open) > 0 ? Number(entryBar.open) : Number(entryBar.close);
-      const stopPrice = entryPrice * (1 - stopPct / 100);
+      const isDowntrendEntry = Boolean(ma60 && c < ma60);
+
+      let stopPct = baseStopPct;
+      let tp1Pct = baseTp1Pct;
+      let tpFinalPct = baseTpFinalPct;
+
+      if (useAtrDynamic) {
+        stopPct = Math.max(4.2, Math.min(10.5, atrPct * atrStopMult));
+        tp1Pct = Math.max(4.0, Math.min(12.0, atrPct * atrTp1Mult));
+        tpFinalPct = Math.max(tp1Pct * 1.75, Math.min(24.0, atrPct * atrTp2Mult));
+      }
+
+      let curStopPrice = entryPrice * (1 - stopPct / 100);
       const targetPrice = entryPrice * (1 + tp1Pct / 100);
       const finalPrice = entryPrice * (1 + tpFinalPct / 100);
 
-      let exitIdx = Math.min(bars.length - 1, entryIdx + MAX_HOLD_DAYS);
-      let exitPrice = Number(bars[exitIdx].close);
-      let exitReason = '기간만료(20일)';
+      let exitIdx = Math.min(n - 1, entryIdx + maxHoldDays);
+      let exitReason = `기간만료(${maxHoldDays}일)`;
+      let partialDone = false;
+      let realizedPct = 0;
+      let remainWeight = 1.0;
+      let peakPrice = entryPrice;
+      let finalExitPrice = Number(bars[exitIdx].close);
 
-      for (let d = entryIdx + 1; d <= Math.min(bars.length - 1, entryIdx + MAX_HOLD_DAYS); d++) {
+      for (let d = entryIdx + 1; d <= Math.min(n - 1, entryIdx + maxHoldDays); d++) {
         const lo = Number(bars[d].low);
         const hi = Number(bars[d].high);
-        if (lo > 0 && lo <= stopPrice) {
+        const cl = Number(bars[d].close);
+        if (hi > peakPrice) peakPrice = hi;
+
+        const stopHit = useCloseStop ? (cl > 0 && cl <= curStopPrice) : (lo > 0 && lo <= curStopPrice);
+        if (stopHit) {
+          const hitPrice = useCloseStop ? cl : curStopPrice;
+          realizedPct += remainWeight * (((hitPrice - entryPrice) / entryPrice) * 100);
+          remainWeight = 0;
           exitIdx = d;
-          exitPrice = stopPrice;
-          exitReason = '손절 도달';
+          finalExitPrice = hitPrice;
+          exitReason = partialDone ? '분할익절 후 본절/트레일링 청산' : '손절 도달';
           break;
         }
-        if (hi >= finalPrice) {
-          exitIdx = d;
-          exitPrice = finalPrice;
-          exitReason = '최종 익절';
-          break;
-        }
-        if (hi >= targetPrice) {
-          exitIdx = d;
-          exitPrice = targetPrice;
-          exitReason = '1차 익절';
-          break;
+
+        if (useSplitBreakeven) {
+          if (!partialDone && hi >= targetPrice) {
+            realizedPct += 0.5 * tp1Pct;
+            remainWeight = 0.5;
+            partialDone = true;
+            curStopPrice = entryPrice * 1.005; // 잔여 50% 본절(+0.5%) 보호!
+          }
+          if (partialDone && hi >= finalPrice) {
+            realizedPct += remainWeight * tpFinalPct;
+            remainWeight = 0;
+            exitIdx = d;
+            finalExitPrice = finalPrice;
+            exitReason = '분할+최종 익절';
+            break;
+          }
+          if (partialDone && trailPct > 0) {
+            curStopPrice = Math.max(curStopPrice, peakPrice * (1 - trailPct / 100));
+          }
+        } else {
+          if (hi >= finalPrice) {
+            realizedPct = tpFinalPct;
+            remainWeight = 0;
+            exitIdx = d;
+            finalExitPrice = finalPrice;
+            exitReason = '최종 익절';
+            break;
+          }
+          if (hi >= targetPrice) {
+            realizedPct = tp1Pct;
+            remainWeight = 0;
+            exitIdx = d;
+            finalExitPrice = targetPrice;
+            exitReason = '1차 익절';
+            break;
+          }
         }
       }
 
-      const rawRetPct = ((exitPrice - entryPrice) / entryPrice) * 100;
-      const netRetPct = Math.round((rawRetPct - FEE_SLIPPAGE_PCT) * 100) / 100;
+      if (remainWeight > 0) {
+        finalExitPrice = Number(bars[exitIdx].close);
+        realizedPct += remainWeight * (((finalExitPrice - entryPrice) / entryPrice) * 100);
+        if (partialDone) exitReason = '1차 분할익절 + 기간만료';
+      }
+
+      const netRetPct = Math.round((realizedPct - FEE_SLIPPAGE_PCT) * 100) / 100;
       trades.push({
         code: stockMeta.code,
         name: stockMeta.name,
@@ -187,18 +308,108 @@ function simulateSingleStock(stockMeta, bars, st) {
         entryDate: entryBar.date,
         exitDate: bars[exitIdx].date,
         entryPrice: Math.round(entryPrice * 100) / 100,
-        exitPrice: Math.round(exitPrice * 100) / 100,
+        exitPrice: Math.round(finalExitPrice * 100) / 100,
         holdDays: exitIdx - entryIdx,
         netRetPct,
         exitReason,
+        isDowntrendEntry,
       });
 
-      i = exitIdx + 1; // 포지션 청산 이후 다음 시그널 탐색
+      i = exitIdx + 1;
     } else {
       i++;
     }
   }
   return trades;
+}
+
+/** 거래 목록에서 고정밀 성과 지표(승률·PF·기대값·MDD·샤프지수·자산곡선) 계산 */
+export function evaluateTradeMetrics(allTrades) {
+  const sorted = [...allTrades].sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
+  let equity = new Decimal(100);
+  let peak = new Decimal(100);
+  let maxDd = new Decimal(0);
+  let grossProfit = new Decimal(0);
+  let grossLoss = new Decimal(0);
+  let wins = 0;
+  let losses = 0;
+  let stopLossCount = 0;
+  let downtrendEntryCount = 0;
+
+  const equityCurve = [{ tradeNo: 0, date: '시작', equity: 100 }];
+  const retSeries = [];
+
+  sorted.forEach((tr, idx) => {
+    const rDec = new Decimal(tr.netRetPct);
+    retSeries.push(tr.netRetPct);
+    if (tr.exitReason === '손절 도달') stopLossCount++;
+    if (tr.isDowntrendEntry) downtrendEntryCount++;
+
+    if (rDec.gt(0)) {
+      wins++;
+      grossProfit = grossProfit.plus(rDec);
+    } else {
+      losses++;
+      grossLoss = grossLoss.plus(rDec.abs());
+    }
+    const portfolioImpact = rDec.mul(0.3).div(100);
+    equity = equity.mul(new Decimal(1).plus(portfolioImpact));
+    if (equity.gt(peak)) peak = equity;
+    const dd = peak.gt(0) ? equity.minus(peak).div(peak).mul(100) : new Decimal(0);
+    if (dd.lt(maxDd)) maxDd = dd;
+
+    equityCurve.push({
+      tradeNo: idx + 1,
+      date: tr.exitDate,
+      equity: equity.toDecimalPlaces(2).toNumber(),
+    });
+  });
+
+  const totalTrades = sorted.length;
+  const winRatePct = totalTrades > 0 ? Math.round((wins / totalTrades) * 1000) / 10 : 0;
+  const totalReturnPct = equity.minus(100).toDecimalPlaces(2).toNumber();
+  const maxDrawdownPct = maxDd.toDecimalPlaces(2).toNumber();
+  const avgReturnPct = retSeries.length > 0 ? Math.round(ss.mean(retSeries) * 100) / 100 : 0;
+  const stdDev = retSeries.length >= 2 ? ss.sampleStandardDeviation(retSeries) : 0;
+  const sharpeRatio = stdDev > 0 ? Math.round(((avgReturnPct / stdDev) * Math.sqrt(Math.min(52, totalTrades))) * 100) / 100 : 0;
+  const profitFactor = grossLoss.gt(0)
+    ? grossProfit.div(grossLoss).toDecimalPlaces(2).toNumber()
+    : (grossProfit.gt(0) ? 9.99 : 0);
+  const stopLossRatePct = totalTrades > 0 ? Math.round((stopLossCount / totalTrades) * 1000) / 10 : 0;
+  const downtrendEntryRatePct = totalTrades > 0 ? Math.round((downtrendEntryCount / totalTrades) * 1000) / 10 : 0;
+
+  let grade = 'C';
+  let verdict = '시그널 부족 또는 수익성 보완 필요 — 아래 [승률 50%+ 자동 업그레이드 연구하기]로 필터를 최적화해 보세요.';
+  if (totalTrades >= 5 && totalReturnPct >= 8 && winRatePct >= 55 && profitFactor >= 1.3 && maxDrawdownPct > -12) {
+    grade = 'S';
+    verdict = '우수한 실전 검증 전략! 최근 1년 실일봉에서 55%+ 승률과 안정적인 손익비·낙폭(MDD)을 기록했습니다.';
+  } else if (totalTrades >= 3 && totalReturnPct > 2 && winRatePct >= 50 && profitFactor >= 1.2) {
+    grade = 'A';
+    verdict = '승률 50% 이상 + 흑자 수익 구조의 전략입니다. 분할 매수 및 2% 리스크 룰과 병행하면 더욱 안정적입니다.';
+  } else if (totalTrades >= 1 && totalReturnPct >= -3) {
+    grade = 'B';
+    verdict = '보합권 성과입니다. [승률 50%+ 자동 업그레이드 연구]로 상승장 레짐·ATR 손절·본절 트레일링을 적용해 보세요.';
+  }
+
+  return {
+    metrics: {
+      totalTrades,
+      wins,
+      losses,
+      winRatePct,
+      totalReturnPct,
+      avgReturnPct,
+      maxDrawdownPct,
+      profitFactor,
+      sharpeRatio,
+      stopLossRatePct,
+      downtrendEntryRatePct,
+      grade,
+      verdict,
+    },
+    equityCurve: equityCurve.slice(-60),
+    recentTrades: sorted.slice(-15).reverse(),
+  };
 }
 
 /** 1년 과거 수익률 종합 백테스트 실행 */
@@ -221,89 +432,26 @@ export async function runStrategyBacktest({ targets, strategy, fetchYahooChart, 
     }
   });
 
-  // 청산일 순으로 정렬해 포트폴리오 복리 자산곡선 산출
-  allTrades.sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
-
-  let equity = new Decimal(100);
-  let peak = new Decimal(100);
-  let maxDd = new Decimal(0);
-  let grossProfit = new Decimal(0);
-  let grossLoss = new Decimal(0);
-  let wins = 0;
-  let losses = 0;
-
-  const equityCurve = [{ tradeNo: 0, date: '시작', equity: 100 }];
-  const retSeries = [];
-
-  allTrades.forEach((tr, idx) => {
-    const rDec = new Decimal(tr.netRetPct);
-    retSeries.push(tr.netRetPct);
-    if (rDec.gt(0)) {
-      wins++;
-      grossProfit = grossProfit.plus(rDec);
-    } else {
-      losses++;
-      grossLoss = grossLoss.plus(rDec.abs());
-    }
-    // 1회 거래당 시드의 30% 비중 투입 기준 복리 자산곡선 (현실적 분할 운용 반영)
-    const portfolioImpact = rDec.mul(0.3).div(100);
-    equity = equity.mul(new Decimal(1).plus(portfolioImpact));
-    if (equity.gt(peak)) peak = equity;
-    const dd = peak.gt(0) ? equity.minus(peak).div(peak).mul(100) : new Decimal(0);
-    if (dd.lt(maxDd)) maxDd = dd;
-
-    equityCurve.push({
-      tradeNo: idx + 1,
-      date: tr.exitDate,
-      equity: equity.toDecimalPlaces(2).toNumber(),
-    });
-  });
-
-  const totalTrades = allTrades.length;
-  const winRatePct = totalTrades > 0 ? Math.round((wins / totalTrades) * 1000) / 10 : 0;
-  const totalReturnPct = equity.minus(100).toDecimalPlaces(2).toNumber();
-  const maxDrawdownPct = maxDd.toDecimalPlaces(2).toNumber();
-  const avgReturnPct = retSeries.length > 0 ? Math.round(ss.mean(retSeries) * 100) / 100 : 0;
-  const stdDev = retSeries.length >= 2 ? ss.sampleStandardDeviation(retSeries) : 0;
-  const sharpeRatio = stdDev > 0 ? Math.round(((avgReturnPct / stdDev) * Math.sqrt(Math.min(52, totalTrades))) * 100) / 100 : 0;
-  const profitFactor = grossLoss.gt(0)
-    ? grossProfit.div(grossLoss).toDecimalPlaces(2).toNumber()
-    : (grossProfit.gt(0) ? 9.99 : 0);
-
-  let grade = 'C';
-  let verdict = '시그널 부족 또는 수익성 보완 필요 — RSI/거래량 조건을 완화하거나 손익비를 재조정해 보세요.';
-  if (totalTrades >= 5 && totalReturnPct >= 12 && winRatePct >= 55 && maxDrawdownPct > -12) {
-    grade = 'S';
-    verdict = '우수한 실전 검증 전략! 최근 1년 실일봉에서 높은 승률과 안정적인 낙폭(MDD)을 기록했습니다.';
-  } else if (totalTrades >= 3 && totalReturnPct > 3 && profitFactor >= 1.2) {
-    grade = 'A';
-    verdict = '양호한 수익 구조의 전략입니다. 분할 매수 및 2% 리스크 룰과 병행하면 더욱 안정적입니다.';
-  } else if (totalTrades >= 1 && totalReturnPct >= -3) {
-    grade = 'B';
-    verdict = '보합권 성과입니다. 손절 폭이나 거래량 배율을 미세 조정한 뒤 재검증해 보세요.';
-  }
+  const evaluated = evaluateTradeMetrics(allTrades);
+  const qf = strategy.quantFilters || {};
+  const activeFilters = [];
+  if (qf.regime60) activeFilters.push('60일선 상승 레짐');
+  if (qf.bullCandle) activeFilters.push('양봉 확인 진입');
+  if (qf.atrDynamic) activeFilters.push('ATR 동적 손절/익절');
+  if (qf.splitBreakeven) activeFilters.push('50% 분할익절+본절 보호');
+  if (qf.closeStop) activeFilters.push('종가 기준 손절');
+  if (Number(qf.minAdx) > 0) activeFilters.push(`ADX≥${qf.minAdx}`);
 
   return {
     ok: true,
-    engine: 'simple-statistics@8.0.1 + MikeMcl/decimal.js@10.6.0',
+    engine: 'bennycode/trading-signals@8.4.1 + simple-statistics@8.0.1 + MikeMcl/decimal.js@10.6.0',
     period: '최근 1년 (약 250거래일 · 왕복 수수료/슬리피지 0.25% 반영)',
     strategyName: strategy.name || '사용자 조건 매매법',
+    activeQuantFilters: activeFilters,
     testedStocksCount: testedStocks.length,
     testedStocks,
-    metrics: {
-      totalTrades,
-      wins,
-      losses,
-      winRatePct,
-      totalReturnPct,
-      avgReturnPct,
-      maxDrawdownPct,
-      profitFactor,
-      sharpeRatio,
-      grade,
-      verdict,
-    },
-    equityCurve: equityCurve.slice(-60),
-    recentTrades: allTrades.slice(-15).reverse(),
+    metrics: evaluated.metrics,
+    equityCurve: evaluated.equityCurve,
+    recentTrades: evaluated.recentTrades,
   };
 }
