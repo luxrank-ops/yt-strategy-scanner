@@ -27,7 +27,13 @@
 ## 5. Offline Acceleration & Async Storage — `sw.js`, `index.html`
 - **Patterns**: [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) (MIT) `Stale-While-Revalidate` CDN 캐싱 + [jakearchibald/idb-keyval](https://github.com/jakearchibald/idb-keyval) 경량 IndexedDB 비동기 백업 패턴.
 
-## 6. Backend Worker Open Source Integrations
+## 6. Macro Sensitivity, Portfolio Charts, Market Clock & PDF Export (v10.0)
+- **Macro Correlation & Volatility**: [simple-statistics/simple-statistics](https://github.com/simple-statistics/simple-statistics) (`v8.0.1`, ISC) — 미 10년 국채금리·VIX·나스닥·환율 상관계수·Beta·충격폭 실측 (`workers/toss-strategy-scanner`)
+- **Korean A4 PDF Generator**: [eKoopmans/html2pdf.js](https://github.com/eKoopmans/html2pdf.js) (MIT, `parallax/jsPDF` + `niklasvh/html2canvas` 내장) — 장마감 업그레이드 매매전략 한글 PDF 원클릭 다운로드 (`index.html`)
+- **Interactive Analytics Charts**: [chartjs/Chart.js](https://github.com/chartjs/Chart.js) (MIT) — 거시 민감도 상관계수 차트 & 보유 포트폴리오 수익률 시각화 (`index.html`)
+- **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
+
+## 7. Backend Worker Open Source Integrations
 - **Advanced Technical Signals**: [bennycode/trading-signals](https://github.com/bennycode/trading-signals) (`v8.4.1`) — ADX(14), CCI(20), Stochastic(14,3) 정밀 기술적 지표 계산 (`workers/toss-strategy-scanner`)
 - **Fast Indicators**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`v1.0.1`) — SMA/EMA/RSI/MACD/Bollinger/ATR (`workers/toss-strategy-scanner`)
 - **YouTube Transcript**: [ericmmartin/youtube-transcript-plus](https://github.com/ericmmartin/youtube-transcript-plus) (`workers/yt-strategy-extractor`)
