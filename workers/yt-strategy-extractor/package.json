@@ -1,0 +1,15 @@
+{
+  "name": "yt-strategy-extractor",
+  "version": "7.0.0",
+  "private": true,
+  "type": "module",
+  "description": "YouTube trading strategy extractor Worker (v5.0) with youtube-transcript-plus adapter & self-improving LEARNING_KV loop",
+  "main": "src/index.js",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "check": "node --input-type=module --check < src/index.js"
+  },
+  "dependencies": {
+    "youtube-transcript-plus": "^1.1.0"
+  }
+}

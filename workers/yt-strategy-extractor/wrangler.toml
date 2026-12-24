@@ -1,0 +1,14 @@
+name = "yt-strategy-extractor"
+main = "index.js"
+compatibility_date = "2024-11-01"
+
+# 누적 학습 저장소 (선택 사항 — 미바인딩 시에도 에러 없이 무상태 폴백)
+# 생성: npx wrangler kv namespace create LEARNING_KV
+# 생성 후 출력된 id를 아래 <YOUR_LEARNING_KV_ID> 자리에 넣으세요.
+[[kv_namespaces]]
+binding = "LEARNING_KV"
+id = "<YOUR_LEARNING_KV_ID>"
+
+# Secrets (코드에 직접 적지 말고 대시보드 또는 wrangler secret put 으로 등록):
+# - GEMINI_API_KEY (필수)
+# - YOUTUBE_API_KEY (선택)

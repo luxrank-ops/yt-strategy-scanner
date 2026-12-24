@@ -1,0 +1,1988 @@
+// yt-strategy-extractor — YouTube 매매법 자가 개선 정밀 분석 Worker (v4.0.0)
+// Cloudflare Worker (ES Module).
+// Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택)
+// KV Binding: LEARNING_KV (선택 — 미바인딩 시 에러 없이 무상태 폴백)
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '86400',
+};
+
+const VERSION = '7.0.0';
+const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+const PRIMARY_MODEL = MODELS[0];
+const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
+const MAX_TRANSCRIPT_CHARS = 16000;
+const MAX_LESSONS = 15;
+const KEYWORDS_RE = /(매수|매도|손절|익절|RSI|이평|이동평균|거래량|돌파|눌림|분할|조건|비중|골든크로스|정배열|지지|저항)/gi;
+
+const MA_CANON = {
+  PRICE_NEAR_MA20: 'PRICE_NEAR_MA20',
+  MA5_ABOVE_MA20: 'MA5_ABOVE_MA20',
+  GOLDEN_CROSS: 'GOLDEN_CROSS',
+  pullback: 'PRICE_NEAR_MA20',
+  PULLBACK: 'PRICE_NEAR_MA20',
+  BREAKOUT: 'MA5_ABOVE_MA20',
+  breakout: 'MA5_ABOVE_MA20',
+  golden: 'GOLDEN_CROSS',
+  GOLD: 'GOLDEN_CROSS',
+};
+const MA_ALIAS = {
+  PRICE_NEAR_MA20: 'pullback',
+  MA5_ABOVE_MA20: 'breakout',
+  GOLDEN_CROSS: 'golden',
+};
+
+async function readJsonLimited(request, maxBytes = 65536) {
+  const cl = Number(request.headers.get('content-length') || 0);
+  if (cl > maxBytes) {
+    const err = new Error('payload_too_large');
+    err.status = 413;
+    throw err;
+  }
+  const text = await request.text();
+  if (text.length > maxBytes) {
+    const err = new Error('payload_too_large');
+    err.status = 413;
+    throw err;
+  }
+  try { return JSON.parse(text); } catch {
+    const err = new Error('invalid_json');
+    err.status = 400;
+    throw err;
+  }
+}
+
+function jsonResponse(obj, status = 200) {
+  return new Response(JSON.stringify(obj), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS },
+  });
+}
+
+const MAX_PDF_FILES = 2;
+const MAX_PDF_TEXT_CHARS = 20000;
+const MAX_PDF_RAW_BYTES = 6 * 1024 * 1024; // 6MB raw (≈8MB base64)
+const PDF_MAGIC_B64_PREFIX = 'JVBERi0'; // "%PDF-" in Base64
+
+function sanitizePdfName(raw) {
+  return String(raw || 'document.pdf')
+    .replace(/[\r\n<>:"/\\|?*]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120) || 'document.pdf';
+}
+
+function validatePdfInputs(body) {
+  const rawPdfText = String(body?.pdfText || '').trim().slice(0, MAX_PDF_TEXT_CHARS);
+  const pdfNames = [];
+  if (Array.isArray(body?.pdfName)) {
+    body.pdfName.slice(0, MAX_PDF_FILES).forEach((n) => {
+      const sn = sanitizePdfName(n);
+      if (sn) pdfNames.push(sn);
+    });
+  } else if (body?.pdfName) {
+    pdfNames.push(sanitizePdfName(body.pdfName));
+  }
+
+  const validPdfFiles = [];
+  if (Array.isArray(body?.pdfFiles)) {
+    if (body.pdfFiles.length > MAX_PDF_FILES) {
+      return { error: 'too_many_pdfs', status: 400, message: `PDF 파일은 최대 ${MAX_PDF_FILES}개까지 첨부할 수 있습니다.` };
+    }
+    for (const f of body.pdfFiles) {
+      if (!f || typeof f !== 'object') continue;
+      const name = sanitizePdfName(f.name || 'document.pdf');
+      let b64 = String(f.base64 || '').trim();
+      if (b64.includes(',')) {
+        const prefix = b64.slice(0, b64.indexOf(',')).toLowerCase();
+        if (prefix && !prefix.includes('application/pdf')) {
+          return { error: 'invalid_pdf', status: 400, message: `'${name}' 파일의 MIME 형식이 PDF(application/pdf)가 아닙니다.` };
+        }
+        b64 = b64.slice(b64.indexOf(',') + 1).trim();
+      }
+      b64 = b64.replace(/\s+/g, '');
+      if (!b64) continue;
+      // %PDF- magic bytes check (JVBERi0)
+      if (!b64.startsWith(PDF_MAGIC_B64_PREFIX)) {
+        return { error: 'invalid_pdf', status: 400, message: `'${name}' 파일이 유효한 PDF(%PDF-) 형식이 아닙니다.` };
+      }
+      const approxBytes = Math.floor((b64.length * 3) / 4);
+      if (approxBytes > MAX_PDF_RAW_BYTES) {
+        return { error: 'payload_too_large', status: 413, message: `'${name}' 파일이 너무 큽니다(원본 기준 최대 6MB).` };
+      }
+      validPdfFiles.push({ name, base64: b64, size: approxBytes });
+      if (!pdfNames.includes(name)) pdfNames.push(name);
+    }
+  }
+  return { pdfText: rawPdfText, pdfNames, pdfFiles: validPdfFiles };
+}
+
+function clampNum(v, min, max, fallback) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+function round2(n) { return Math.round(n * 100) / 100; }
+function round1(n) { return Math.round(n * 10) / 10; }
+
+function normalizeAuthorKey(author) {
+  return String(author || '')
+    .toLowerCase()
+    .replace(/\s+/g, '_')
+    .replace(/[^a-z0-9가-힣_-]/g, '')
+    .slice(0, 60);
+}
+
+function parseYouTubeId(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return null;
+  try {
+    const u = new URL(s);
+    const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
+    if (host === 'youtu.be') {
+      const id = u.pathname.split('/').filter(Boolean)[0];
+      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+    }
+    if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
+      const v = u.searchParams.get('v');
+      if (v && /^[A-Za-z0-9_-]{6,20}$/.test(v)) return v;
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (parts.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) {
+        return /^[A-Za-z0-9_-]{6,20}$/.test(parts[1]) ? parts[1] : null;
+      }
+    }
+  } catch { /* not a URL */ }
+  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+  return null;
+}
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)));
+}
+
+function extractBalanced(str, start) {
+  const open = str[start];
+  const close = open === '[' ? ']' : '}';
+  let depth = 0, inStr = false, esc = false;
+  for (let i = start; i < str.length; i++) {
+    const ch = str[i];
+    if (inStr) {
+      if (esc) esc = false;
+      else if (ch === '\\') esc = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === open) depth++;
+    else if (ch === close) {
+      depth--;
+      if (depth === 0) return str.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+// ── LEARNING_KV 헬퍼 (미바인딩 시 안전한 무상태 폴백) ──
+function hasKv(env) {
+  return Boolean(env && env.LEARNING_KV && typeof env.LEARNING_KV.get === 'function' && typeof env.LEARNING_KV.put === 'function');
+}
+
+async function kvGetJson(kv, key, fallback = null) {
+  if (!kv) return fallback;
+  try {
+    const raw = await kv.get(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+
+async function kvPutJson(kv, key, value) {
+  if (!kv) return false;
+  try {
+    await kv.put(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function mergeLessons(existing, newItems, maxItems = MAX_LESSONS) {
+  const out = [];
+  const seen = new Set();
+  const candidates = [...(Array.isArray(newItems) ? newItems : []), ...(Array.isArray(existing) ? existing : [])];
+  for (const raw of candidates) {
+    const text = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!text) continue;
+    const norm = text.toLowerCase();
+    if (seen.has(norm)) continue;
+    seen.add(norm);
+    out.push(text);
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function topKeyOfMap(obj) {
+  if (!obj || typeof obj !== 'object') return '';
+  let bestK = '', bestV = -1;
+  for (const [k, v] of Object.entries(obj)) {
+    const n = Number(v) || 0;
+    if (n > bestV) { bestV = n; bestK = k; }
+  }
+  return bestK;
+}
+
+async function loadLearningContext(env, videoId, author) {
+  const kv = hasKv(env) ? env.LEARNING_KV : null;
+  if (!kv) {
+    return {
+      hasLearningKv: false,
+      lessons: [],
+      channelProfile: null,
+      videoCache: null,
+      stats: null,
+    };
+  }
+  const authorKey = normalizeAuthorKey(author);
+  const [lessons, channelProfile, videoCache, stats] = await Promise.all([
+    kvGetJson(kv, 'global_lessons', []),
+    authorKey ? kvGetJson(kv, `channel_profile:${authorKey}`, null) : Promise.resolve(null),
+    videoId ? kvGetJson(kv, `video_cache:${videoId}`, null) : Promise.resolve(null),
+    kvGetJson(kv, 'stats', null),
+  ]);
+  return {
+    hasLearningKv: true,
+    lessons: Array.isArray(lessons) ? lessons.slice(0, MAX_LESSONS) : [],
+    channelProfile: channelProfile && typeof channelProfile === 'object' ? channelProfile : null,
+    videoCache: videoCache && typeof videoCache === 'object' ? videoCache : null,
+    stats: stats && typeof stats === 'object' ? stats : null,
+  };
+}
+
+async function saveLearningUpdate(env, { videoId, author, strategy, hasTranscript, qualityAudit }) {
+  if (!hasKv(env)) return false;
+  const kv = env.LEARNING_KV;
+  const now = new Date().toISOString();
+
+  // 1. stats 업데이트
+  const prevStats = (await kvGetJson(kv, 'stats', null)) || {
+    totalRuns: 0,
+    transcriptHits: 0,
+    transcriptRate: 0,
+    avgConfidence: 0,
+    missingCounts: {},
+    lastRunAt: '',
+  };
+  const totalRuns = (Number(prevStats.totalRuns) || 0) + 1;
+  const transcriptHits = (Number(prevStats.transcriptHits) || 0) + (hasTranscript ? 1 : 0);
+  const prevAvg = Number(prevStats.avgConfidence) || 0;
+  const avgConfidence = round1(((prevAvg * (totalRuns - 1)) + Number(strategy.confidenceScore || 0)) / totalRuns);
+  const missingCounts = prevStats.missingCounts && typeof prevStats.missingCounts === 'object' ? { ...prevStats.missingCounts } : {};
+  for (const item of (strategy.missingInfo || [])) {
+    const key = String(item || '').trim().slice(0, 60);
+    if (!key) continue;
+    missingCounts[key] = (Number(missingCounts[key]) || 0) + 1;
+  }
+  const newStats = {
+    totalRuns,
+    transcriptHits,
+    transcriptRate: round1((transcriptHits / totalRuns) * 100),
+    avgConfidence,
+    missingCounts,
+    lastRunAt: now,
+  };
+
+  // 2. global_lessons 업데이트 (자주 놓치는 항목 + 검수 교훈 누적, 최대 15개)
+  const prevLessons = await kvGetJson(kv, 'global_lessons', []);
+  const freshLessons = [];
+  if (qualityAudit && Array.isArray(qualityAudit.refinementNotes)) {
+    for (const n of qualityAudit.refinementNotes.slice(0, 3)) freshLessons.push(n);
+  }
+  for (const m of Object.entries(missingCounts).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+    if (m[1] >= 2) freshLessons.push(`자주 누락되는 항목 점검: ${m[0]}`);
+  }
+  const nextLessons = mergeLessons(prevLessons, freshLessons, MAX_LESSONS);
+
+  const tasks = [
+    kvPutJson(kv, 'stats', newStats),
+    kvPutJson(kv, 'global_lessons', nextLessons),
+  ];
+
+  // 3. channel_profile 업데이트
+  const authorKey = normalizeAuthorKey(author);
+  if (authorKey) {
+    const prevProf = (await kvGetJson(kv, `channel_profile:${authorKey}`, null)) || {
+      author: String(author || '').slice(0, 120),
+      runs: 0,
+      avgConfidence: 0,
+      timeframes: {},
+      maRules: {},
+      notes: [],
+      lastRunAt: '',
+    };
+    const runs = (Number(prevProf.runs) || 0) + 1;
+    const profAvg = round1((((Number(prevProf.avgConfidence) || 0) * (runs - 1)) + Number(strategy.confidenceScore || 0)) / runs);
+    const timeframes = { ...(prevProf.timeframes || {}) };
+    if (strategy.timeframe) timeframes[strategy.timeframe] = (Number(timeframes[strategy.timeframe]) || 0) + 1;
+    const maRules = { ...(prevProf.maRules || {}) };
+    if (strategy.maRule) maRules[strategy.maRule] = (Number(maRules[strategy.maRule]) || 0) + 1;
+    tasks.push(kvPutJson(kv, `channel_profile:${authorKey}`, {
+      author: String(author || prevProf.author || '').slice(0, 120),
+      runs,
+      avgConfidence: profAvg,
+      primaryTimeframe: topKeyOfMap(timeframes),
+      primaryMaRule: topKeyOfMap(maRules),
+      timeframes,
+      maRules,
+      notes: Array.isArray(prevProf.notes) ? prevProf.notes.slice(0, 6) : [],
+      lastRunAt: now,
+    }));
+  }
+
+  // 4. video_cache 업데이트
+  if (videoId) {
+    tasks.push(kvPutJson(kv, `video_cache:${videoId}`, {
+      version: VERSION,
+      confidenceScore: Number(strategy.confidenceScore || 0),
+      strategyName: strategy.name,
+      updatedAt: now,
+    }));
+  }
+
+  await Promise.all(tasks);
+  return true;
+}
+
+// 긴 자막 스마트 샘플링: 도입부 + 핵심 키워드 주변 구간 + 마무리 요약 (최대 16,000자)
+function sampleTranscript(rawText, maxChars = MAX_TRANSCRIPT_CHARS) {
+  const text = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  if (text.length <= maxChars) return text;
+
+  const introLen = 2500;
+  const outroLen = 2500;
+  const ranges = [[0, introLen], [Math.max(0, text.length - outroLen), text.length]];
+
+  const kwRanges = [];
+  KEYWORDS_RE.lastIndex = 0;
+  let m;
+  while ((m = KEYWORDS_RE.exec(text)) !== null) {
+    const s = Math.max(0, m.index - 220);
+    const e = Math.min(text.length, m.index + m[0].length + 280);
+    kwRanges.push([s, e]);
+    if (kwRanges.length >= 60) break;
+  }
+
+  const all = ranges.concat(kwRanges).sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const r of all) {
+    if (!merged.length || r[0] > merged[merged.length - 1][1] + 40) {
+      merged.push([r[0], r[1]]);
+    } else {
+      merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], r[1]);
+    }
+  }
+
+  const intro = merged.shift();
+  const outro = merged.length ? merged.pop() : null;
+  let total = intro[1] - intro[0] + (outro ? outro[1] - outro[0] : 0);
+  const picked = [intro];
+  for (const seg of merged) {
+    const len = seg[1] - seg[0];
+    if (total + len + 7 <= maxChars) {
+      picked.push(seg);
+      total += len + 7;
+    }
+  }
+  if (outro) picked.push(outro);
+  picked.sort((a, b) => a[0] - b[0]);
+
+  return picked.map(([s, e]) => text.slice(s, e).trim()).filter(Boolean).join('\n...\n').slice(0, maxChars);
+}
+
+function pickBestCaptionTrack(tracks) {
+  if (!Array.isArray(tracks) || !tracks.length) return null;
+  const norm = (t) => String(t?.languageCode || '').toLowerCase();
+  const isAsr = (t) => String(t?.kind || '').toLowerCase() === 'asr';
+  return (
+    tracks.find((t) => norm(t).startsWith('ko') && !isAsr(t)) ||
+    tracks.find((t) => norm(t).startsWith('ko')) ||
+    tracks.find((t) => norm(t).startsWith('en') && !isAsr(t)) ||
+    tracks.find((t) => norm(t).startsWith('en')) ||
+    tracks[0]
+  );
+}
+
+async function fetchWithTimeout(url, opts = {}, ms = 9000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: ctrl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+  'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
+};
+
+async function fetchOEmbed(videoId) {
+  try {
+    const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+    const res = await fetchWithTimeout(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+      { headers: { ...BROWSER_HEADERS, Accept: 'application/json' } },
+      6000
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      title: String(data.title || '').slice(0, 200),
+      author: String(data.author_name || '').slice(0, 120),
+      thumbnailUrl: String(data.thumbnail_url || ''),
+    };
+  } catch { return null; }
+}
+
+async function fetchCaptionText(baseUrl) {
+  try {
+    const url = baseUrl + (baseUrl.includes('fmt=') ? '' : '&fmt=json3');
+    const res = await fetchWithTimeout(url, { headers: { ...BROWSER_HEADERS, Accept: '*/*' } }, 7500);
+    if (!res.ok) return '';
+    const text = await res.text();
+    if (!text) return '';
+    if (text.trim().startsWith('{')) {
+      try {
+        const d = JSON.parse(text);
+        const events = Array.isArray(d.events) ? d.events : [];
+        let out = '';
+        for (const ev of events) {
+          if (!Array.isArray(ev.segs)) continue;
+          out += ev.segs.map((seg) => seg.utf8 || '').join('');
+          out += ' ';
+        }
+        return out.replace(/\s+/g, ' ').trim();
+      } catch { /* fall through */ }
+    }
+    const matches = [...text.matchAll(/<text[^>]*>([\s\S]*?)<\/text>/g)];
+    if (matches.length) {
+      return matches.map((m) => decodeHtmlEntities(m[1])).join(' ').replace(/\s+/g, ' ').trim();
+    }
+    return '';
+  } catch { return ''; }
+}
+
+async function fetchYouTubeDataApi(videoId, apiKey) {
+  if (!apiKey) return null;
+  try {
+    const u = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(apiKey)}`;
+    const res = await fetchWithTimeout(u, { headers: { Accept: 'application/json' } }, 6500);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const snip = data?.items?.[0]?.snippet;
+    if (!snip) return null;
+    const thumb = snip.thumbnails?.high?.url || snip.thumbnails?.medium?.url || snip.thumbnails?.default?.url || '';
+    return {
+      title: String(snip.title || '').slice(0, 200),
+      author: String(snip.channelTitle || '').slice(0, 120),
+      description: String(snip.description || '').trim(),
+      thumbnailUrl: String(thumb),
+    };
+  } catch { return null; }
+}
+
+async function fetchInnertubePlayer(videoId) {
+  const clients = [
+    { clientName: 'ANDROID', clientVersion: '19.44.38', androidSdkVersion: 34, hl: 'ko', gl: 'KR' },
+    { clientName: 'WEB', clientVersion: '2.20241001.01.00', hl: 'ko', gl: 'KR' },
+  ];
+  for (const client of clients) {
+    try {
+      const res = await fetchWithTimeout(
+        'https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': client.clientName === 'ANDROID'
+              ? 'com.google.android.youtube/19.44.38 (Linux; U; Android 14) gzip'
+              : BROWSER_HEADERS['User-Agent'],
+            'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8',
+          },
+          body: JSON.stringify({ videoId, context: { client } }),
+        },
+        7500
+      );
+      if (!res.ok) continue;
+      const data = await res.json();
+      const vd = data?.videoDetails || {};
+      const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+      if (vd.shortDescription || vd.title || (Array.isArray(tracks) && tracks.length)) {
+        return {
+          title: String(vd.title || '').slice(0, 200),
+          author: String(vd.author || '').slice(0, 120),
+          description: String(vd.shortDescription || '').trim(),
+          tracks: Array.isArray(tracks) ? tracks : [],
+          source: `innertube-${client.clientName.toLowerCase()}`,
+        };
+      }
+    } catch { /* next client */ }
+  }
+  return null;
+}
+
+// youtube-transcript-plus 어댑터 (videoFetch/playerFetch/transcriptFetch 커스텀 fetch + 캐싱/재시도)
+let cachedYtp = undefined;
+async function loadTranscriptPlus() {
+  if (cachedYtp !== undefined) return cachedYtp;
+  try {
+    const mod = await import('youtube-transcript-plus');
+    cachedYtp = mod?.default || mod || null;
+  } catch {
+    cachedYtp = null;
+  }
+  return cachedYtp;
+}
+
+async function fetchViaTranscriptPlus(videoId) {
+  const lib = await loadTranscriptPlus();
+  if (!lib || typeof lib.fetchTranscript !== 'function') return null;
+  const customFetch = async (input, init) => fetchWithTimeout(input, {
+    ...(init || {}),
+    headers: { ...BROWSER_HEADERS, ...(init?.headers || {}) },
+  }, 7500);
+  for (const lang of ['ko', 'en']) {
+    try {
+      const items = await lib.fetchTranscript(videoId, {
+        lang,
+        videoFetch: customFetch,
+        playerFetch: customFetch,
+        transcriptFetch: customFetch,
+      });
+      if (Array.isArray(items) && items.length) {
+        const text = items.map((x) => decodeHtmlEntities(x?.text || '')).join(' ').replace(/\s+/g, ' ').trim();
+        if (text.length > 40) return { text, lang, source: 'youtube-transcript-plus' };
+      }
+    } catch { /* next lang or fallback */ }
+  }
+  return null;
+}
+
+async function fetchYouTubeMeta(videoId, env) {
+  const result = {
+    title: '', author: '', description: '', hasTranscript: false,
+    transcriptSource: 'none', transcript: '', captionLang: '', captionKind: '',
+    thumbnailUrl: '', watchStatus: null, metaSource: 'none',
+  };
+  if (!videoId) return result;
+
+  // 0순위: youtube-transcript-plus 어댑터 (패키지 설치 시 우선 시도, 실패 시 자동 폴백)
+  const ytp = await fetchViaTranscriptPlus(videoId);
+  if (ytp && ytp.text) {
+    result.transcript = ytp.text;
+    result.hasTranscript = true;
+    result.transcriptSource = 'caption';
+    result.captionLang = ytp.lang;
+    result.captionKind = 'manual-or-auto';
+    result.metaSource = ytp.source;
+  }
+
+  if (env?.YOUTUBE_API_KEY) {
+    const apiMeta = await fetchYouTubeDataApi(videoId, env.YOUTUBE_API_KEY);
+    if (apiMeta) {
+      result.title = apiMeta.title;
+      result.author = apiMeta.author;
+      result.description = apiMeta.description;
+      result.thumbnailUrl = apiMeta.thumbnailUrl;
+      result.metaSource = 'youtube-data-api-v3';
+    }
+  }
+
+  const innertube = await fetchInnertubePlayer(videoId);
+  if (innertube) {
+    if (!result.title && innertube.title) result.title = innertube.title;
+    if (!result.author && innertube.author) result.author = innertube.author;
+    if (!result.description && innertube.description) result.description = innertube.description;
+    if (result.metaSource === 'none') result.metaSource = innertube.source;
+    const pick = pickBestCaptionTrack(innertube.tracks);
+    if (pick?.baseUrl) {
+      const cap = await fetchCaptionText(pick.baseUrl);
+      if (cap && cap.length > 40) {
+        result.transcript = cap;
+        result.hasTranscript = true;
+        result.transcriptSource = 'caption';
+        result.captionLang = String(pick.languageCode || '');
+        result.captionKind = String(pick.kind || 'manual');
+      }
+    }
+  }
+
+  if (!result.title || !result.thumbnailUrl) {
+    const oembed = await fetchOEmbed(videoId);
+    if (oembed) {
+      if (!result.title) result.title = oembed.title;
+      if (!result.author) result.author = oembed.author;
+      if (!result.thumbnailUrl) result.thumbnailUrl = oembed.thumbnailUrl;
+    }
+  }
+
+  if (!result.hasTranscript || !result.description) {
+    const fetchWatch = async (u) => {
+      try {
+        const res = await fetchWithTimeout(
+          u,
+          { headers: { ...BROWSER_HEADERS, Accept: 'text/html,application/xhtml+xml' } },
+          7500
+        );
+        if (result.watchStatus == null) result.watchStatus = res.status;
+        if (!res.ok) return '';
+        return await res.text();
+      } catch { return ''; }
+    };
+    let watch = await fetchWatch(`https://www.youtube.com/watch?v=${videoId}&hl=ko&bpctr=9999999999&has_verified=1`);
+    if (!watch || !/(attributedDescription|shortDescription)/.test(watch)) {
+      const alt = await fetchWatch(`https://m.youtube.com/watch?v=${videoId}&hl=ko`);
+      if (alt && /(attributedDescription|shortDescription)/.test(alt)) watch = alt;
+      else if (!watch && alt) watch = alt;
+    }
+    if (watch) {
+      try {
+        if (!result.description) {
+          let m = watch.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);
+          if (!m) m = watch.match(/"attributedDescription":\{"content":"((?:[^"\\]|\\.)*)"/);
+          if (m) { try { result.description = JSON.parse(`"${m[1]}"`).trim(); } catch { result.description = m[1]; } }
+        }
+        if (!result.title) {
+          const tm = watch.match(/<meta name="title" content="([^"]*)"/);
+          if (tm) result.title = decodeHtmlEntities(tm[1]);
+        }
+        if (!result.author) {
+          const am = watch.match(/"ownerChannelName":"((?:[^"\\]|\\.)*)"/);
+          if (am) { try { result.author = JSON.parse(`"${am[1]}"`); } catch { /* ignore */ } }
+        }
+        if (!result.hasTranscript) {
+          const ctIdx = watch.indexOf('"captionTracks":');
+          if (ctIdx >= 0) {
+            const arrStart = watch.indexOf('[', ctIdx);
+            if (arrStart >= 0) {
+              const arrStr = extractBalanced(watch, arrStart);
+              if (arrStr) {
+                try {
+                  const pick = pickBestCaptionTrack(JSON.parse(arrStr));
+                  if (pick?.baseUrl) {
+                    const cap = await fetchCaptionText(pick.baseUrl);
+                    if (cap && cap.length > 40) {
+                      result.transcript = cap;
+                      result.hasTranscript = true;
+                      result.transcriptSource = 'caption';
+                      result.captionLang = String(pick.languageCode || '');
+                      result.captionKind = String(pick.kind || 'manual');
+                    }
+                  }
+                } catch { /* ignore */ }
+              }
+            }
+          }
+        }
+      } catch { /* ignore */ }
+    }
+  }
+
+  if (!result.hasTranscript && result.description && result.description.length > 30) {
+    result.transcriptSource = 'description';
+  }
+  return result;
+}
+
+function normalizeMaRule(v) {
+  const s = String(v || '').trim();
+  if (MA_CANON[s]) return MA_CANON[s];
+  const up = s.toUpperCase();
+  if (MA_CANON[up]) return MA_CANON[up];
+  if (/NEAR|PULL|눌림/.test(up + s)) return 'PRICE_NEAR_MA20';
+  if (/CROSS|GOLDEN|골든/.test(up + s)) return 'GOLDEN_CROSS';
+  if (/ABOVE|BREAK|정배열|돌파/.test(up + s)) return 'MA5_ABOVE_MA20';
+  return 'PRICE_NEAR_MA20';
+}
+
+function normalizeNoteLevel(v) {
+  const s = String(v || '').trim();
+  if (s.includes('확정')) return '확정';
+  if (s.includes('미확인') || /unknown|unverified/i.test(s)) return '미확인';
+  return '추정';
+}
+
+// Pass 1 프롬프트: 누적 교훈(global_lessons) + 채널 프로필(channel_profile) 주입
+function buildPrompt({ video, manualTranscript, learning }) {
+  const parts = [];
+  parts.push('당신은 한국/미국 주식 단타·스윙 매매법을 정밀 구조화하는 퀀트 애널리스트입니다 (v4.0 Pass 1 추출).');
+  parts.push('아래 유튜브 영상 정보와 자막/설명/직접입력 텍스트만 근거로, 종목 스캐너용 조건과 상세 매매 시나리오를 JSON으로 정리하세요.');
+
+  if (learning && Array.isArray(learning.activeRules) && learning.activeRules.length) {
+    parts.push('');
+    parts.push(`[활성 진화 규칙 ${learning.activePromptVersion || 'p1'}]`);
+    learning.activeRules.slice(0, 10).forEach((r, i) => parts.push(`${i + 1}. ${r}`));
+  }
+
+  if (learning && Array.isArray(learning.lessons) && learning.lessons.length) {
+    parts.push('');
+    parts.push('[누적 학습 교훈 — 이번 분석에서 반드시 점검]');
+    learning.lessons.slice(0, MAX_LESSONS).forEach((l, i) => parts.push(`${i + 1}. ${l}`));
+  }
+
+  if (learning && learning.channelProfile) {
+    const cp = learning.channelProfile;
+    parts.push('');
+    parts.push('[채널 프로필 참고]');
+    parts.push(`채널: ${cp.author || video.author || '(알 수 없음)'} (누적 ${cp.runs || 0}회 분석, 평균 신뢰도 ${cp.avgConfidence || 0}점)`);
+    if (cp.primaryTimeframe) parts.push(`주력 타임프레임: ${cp.primaryTimeframe}`);
+    if (cp.primaryMaRule) parts.push(`자주 쓰는 이평 규칙: ${cp.primaryMaRule}`);
+    if (Array.isArray(cp.notes) && cp.notes.length) {
+      parts.push(`사용자 교정 메모: ${cp.notes.slice(0, 4).join(' / ')}`);
+    }
+  }
+
+  parts.push('');
+  parts.push('[영상 정보]');
+  parts.push(`제목: ${video.title || '(없음)'}`);
+  parts.push(`채널: ${video.author || '(없음)'}`);
+  parts.push(`URL: ${video.url || '(없음)'}`);
+  if (video.description) parts.push(`영상 설명(description):\n${String(video.description).slice(0, 4500)}`);
+  if (video.transcript) parts.push(`영상 자막(스마트 샘플링):\n${sampleTranscript(video.transcript, MAX_TRANSCRIPT_CHARS)}`);
+  if (video.description || video.transcript || manualTranscript) {
+    parts.push('[유튜브 원문]');
+  }
+  if (manualTranscript) parts.push(`사용자 직접 입력 텍스트:\n${sampleTranscript(manualTranscript, MAX_TRANSCRIPT_CHARS)}`);
+  if (video.pdfText) {
+    const label = (video.pdfNames && video.pdfNames.length) ? video.pdfNames.join(', ') : '첨부문서.pdf';
+    parts.push('');
+    parts.push(`[첨부 PDF: ${label}]`);
+    parts.push(sampleTranscript(video.pdfText, MAX_TRANSCRIPT_CHARS));
+  }
+  if (video.hasPdfBinary) {
+    parts.push('');
+    parts.push(`[첨부 PDF 원본: ${(video.pdfNames || []).join(', ')}] 함께 전달된 PDF 파일을 직접 읽어 전략과 수치를 추출하세요.`);
+  }
+  parts.push('');
+  parts.push('[출력 규칙 — 반드시 아래 JSON 객체 하나만 반환]');
+  parts.push(`{
+  "name": "전략 이름(한국어 30자 이내)",
+  "summary": "핵심 매매 규칙 요약(한국어 140자 이내)",
+  "market": "ALL | KR | KOSPI | KOSDAQ | US 중 하나",
+  "maRule": "PRICE_NEAR_MA20 | MA5_ABOVE_MA20 | GOLDEN_CROSS 중 하나",
+  "rsiMin": 정수 5~90,
+  "rsiMax": 정수 10~95,
+  "volumeRatio": 숫자 0.5~10,
+  "buyBandPct": 숫자 0.5~10,
+  "stopLossPct": 숫자 1~30,
+  "sellTargetPct": 숫자 1~60,
+  "takeProfitPct": 숫자 2~120,
+  "timeframe": "일봉 스윙 | 단타(분봉) | 중장기 등",
+  "coreLogic": "영상이 전달하려는 핵심 매매 철학·원리 (한국어 2~3문장)",
+  "entryConditions": ["구체적 진입 체크리스트(최대 5개)"],
+  "exitConditions": ["구체적 매도/익절/손절 규칙(최대 5개)"],
+  "avoidConditions": ["영상에서 경고한 진입 금지·주의 상황(최대 4개)"],
+  "positionSizing": "분할 매수·비중 관리 힌트(한국어 1~2문장)",
+  "confidenceScore": 정수 0~100,
+  "conflicts": ["유튜브와 PDF 사이 상충되는 수치/조건 (없으면 빈 배열)"],
+  "missingInfo": ["영상/PDF에서 확인되지 않은 항목 목록"],
+  "notes": [{"level": "확정 | 추정 | 미확인", "text": "근거 한 줄"}]
+}`);
+  parts.push('');
+  parts.push('반-환각 및 출처 구분 규칙: 원문에 직접 등장한 수치만 "확정"으로 적고, PDF 수치를 영상에서 말한 것처럼 섞지 말고 출처(영상/PDF/미확인)를 구분하세요. 두 소스가 다르면 conflicts 배열에 기록하세요.');
+  return parts.join('\n');
+}
+
+// Pass 2 프롬프트: 자체 검수·보강
+function buildAuditPrompt({ pass1, video, manualTranscript }) {
+  const sourceText = [
+    video.description ? `[설명]\n${String(video.description).slice(0, 3000)}` : '',
+    video.transcript ? `[자막]\n${sampleTranscript(video.transcript, 9000)}` : '',
+    manualTranscript ? `[직접입력]\n${sampleTranscript(manualTranscript, 9000)}` : '',
+  ].filter(Boolean).join('\n\n');
+
+  return [
+    '당신은 엄격한 주식 매매 전략 검수관입니다 (v4.0 Pass 2 자체 검수·보강).',
+    '아래 [Pass 1 추출 결과]와 [원문]을 대조해 오류를 수정하고 빠진 디테일을 보강하세요.',
+    '',
+    '[Pass 1 추출 결과]',
+    JSON.stringify(pass1),
+    '',
+    '[원문]',
+    sourceText,
+    '',
+    '[검수 체크리스트]',
+    '1. 원문 근거 없는 수치가 notes에 "확정"으로 잘못 표기됐으면 "추정" 또는 "미확인"으로 하향 조정하세요.',
+    '2. 진입 트리거, 분할 매수/매도 비중, 손절·익절 조건, 진입 금지 조건 중 빠진 핵심 디테일이 원문에 있으면 보강하세요.',
+    '3. 아래 JSON 형식 하나만 반환하세요.',
+    `{
+  "refinedStrategy": { ...Pass 1과 동일한 필드 구조... },
+  "qualityAudit": {
+    "checkedItems": ["검수한 항목(최대 5개)"],
+    "downgradedClaims": ["확정→추정/미확인 하향 조정한 항목(최대 4개)"],
+    "filledGaps": ["보강한 핵심 디테일(최대 4개)"],
+    "refinementNotes": ["다음 분석에 반영할 교훈 1~2줄(최대 3개)"]
+  }
+}`,
+  ].join('\n');
+}
+
+function runLocalAudit(strategy, notes, ctx) {
+  const checkedItems = ['RSI 범위 및 손절/익절 순서 검증', '반-환각 신뢰도 상한 점검', '필수 매매 시나리오 필드 점검'];
+  const downgradedClaims = [];
+  const filledGaps = [];
+  const refinementNotes = [];
+
+  if (!ctx.hasTranscript && !ctx.manualTranscript) {
+    for (const n of notes) {
+      if (n.level === '확정' && !n.text.includes('사용자 직접 입력') && !n.text.includes('영상 자막')) {
+        n.level = ctx.transcriptSource === 'description' ? '추정' : '미확인';
+        downgradedClaims.push(n.text.slice(0, 60));
+      }
+    }
+    if (!strategy.missingInfo.length) {
+      strategy.missingInfo.push('자막 원문 미확보로 세부 진입·손절 수치 검증 불가');
+      filledGaps.push('missingInfo에 자막 미확보 안내 추가');
+    }
+    refinementNotes.push('자막 미확보 영상은 원문 수치 확정 표기를 피하고 추정/미확인으로 분리할 것');
+  }
+  if (!strategy.positionSizing) {
+    strategy.positionSizing = '분할 매수 비중이 영상에 명시되지 않아 리스크 분산(예: 2~3회 분할)을 권장합니다.';
+    filledGaps.push('분할 매수·비중 관리 기본 안내 보강');
+  }
+  return {
+    mode: 'local',
+    checkedItems,
+    downgradedClaims: downgradedClaims.slice(0, 4),
+    filledGaps: filledGaps.slice(0, 4),
+    refinementNotes: refinementNotes.slice(0, 3),
+  };
+}
+
+async function callGemini(model, apiKey, prompt, timeoutMs = 20000, extraParts = []) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const parts = [{ text: prompt }, ...(Array.isArray(extraParts) ? extraParts : [])];
+  const body = {
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      maxOutputTokens: 3072,
+    },
+  };
+  const res = await fetchWithTimeout(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify(body),
+  }, timeoutMs);
+  if (!res.ok) {
+    const txt = await res.text().catch(() => '');
+    const err = new Error(`Gemini ${model} HTTP ${res.status}: ${txt.slice(0, 300)}`);
+    err.status = res.status;
+    throw err;
+  }
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  if (!text) throw new Error(`Gemini ${model} empty response`);
+  return text;
+}
+
+function parseJsonLoose(text) {
+  let t = String(text || '').trim();
+  t = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  try { return JSON.parse(t); } catch { /* continue */ }
+  const start = t.indexOf('{');
+  if (start >= 0) {
+    const bal = extractBalanced(t, start);
+    if (bal) {
+      try { return JSON.parse(bal); } catch { /* continue */ }
+    }
+  }
+  return null;
+}
+
+function sanitizeStringList(arr, maxItems, maxLenEach) {
+  if (!Array.isArray(arr)) return [];
+  const out = [];
+  for (const item of arr) {
+    if (out.length >= maxItems) break;
+    const s = String(item == null ? '' : item).replace(/\s+/g, ' ').trim().slice(0, maxLenEach);
+    if (s) out.push(s);
+  }
+  return out;
+}
+
+function sanitizeStrategy(raw, ctx) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const maRule = normalizeMaRule(r.maRule || r.maRuleType || r.maRuleAlias);
+  const maxLen = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+
+  let rsiMin = Math.round(clampNum(r.rsiMin, 5, 90, 40));
+  let rsiMax = Math.round(clampNum(r.rsiMax, 10, 95, 62));
+  if (rsiMin >= rsiMax) {
+    if (rsiMax - 1 >= 5) rsiMin = Math.max(5, rsiMax - 10);
+    else rsiMax = Math.min(95, rsiMin + 10);
+  }
+  let sellTargetPct = round1(clampNum(r.sellTargetPct, 1, 60, 8.5));
+  let takeProfitPct = round1(clampNum(r.takeProfitPct, 2, 120, 16));
+  if (takeProfitPct < sellTargetPct) takeProfitPct = Math.min(120, round1(sellTargetPct + 4));
+
+  const marketRaw = String(r.market || '').trim().toUpperCase();
+  const market = VALID_MARKETS.includes(marketRaw) ? marketRaw : 'ALL';
+
+  const hasRichSource = ctx.manualTranscript || ctx.hasTranscript;
+  let confidenceScore = Math.round(clampNum(
+    r.confidenceScore,
+    0,
+    100,
+    hasRichSource ? 72 : (ctx.transcriptSource === 'description' ? 50 : 25)
+  ));
+  if (!hasRichSource && ctx.transcriptSource === 'description') confidenceScore = Math.min(confidenceScore, 65);
+  if (!hasRichSource && ctx.transcriptSource !== 'description') confidenceScore = Math.min(confidenceScore, 40);
+
+  const strategy = {
+    name: maxLen(r.name, 30) || '유튜브 추출 전략',
+    summary: maxLen(r.summary, 180) || '영상에서 추출한 매매 조건',
+    market,
+    maRule,
+    maRuleAlias: MA_ALIAS[maRule] || 'any',
+    rsiMin,
+    rsiMax,
+    volumeRatio: round2(clampNum(r.volumeRatio, 0.5, 10, 1.2)),
+    buyBandPct: round2(clampNum(r.buyBandPct, 0.5, 10, 2.0)),
+    stopLossPct: round1(clampNum(r.stopLossPct, 1, 30, 5.0)),
+    sellTargetPct,
+    takeProfitPct,
+    timeframe: maxLen(r.timeframe, 30) || '일봉 스윙',
+    coreLogic: maxLen(r.coreLogic, 420),
+    entryConditions: sanitizeStringList(r.entryConditions, 5, 140),
+    exitConditions: sanitizeStringList(r.exitConditions, 5, 140),
+    avoidConditions: sanitizeStringList(r.avoidConditions, 4, 140),
+    positionSizing: maxLen(r.positionSizing, 240),
+    confidenceScore,
+    missingInfo: sanitizeStringList(r.missingInfo, 6, 120),
+  };
+
+  const rawNotes = Array.isArray(r.notes) ? r.notes
+    : (Array.isArray(r.analysis_status?.notes) ? r.analysis_status.notes : []);
+  const notes = [];
+  if (ctx.hasPdfText || ctx.hasPdfBinary) {
+    notes.push({ level: '확정', text: ctx.hasPdfBinary ? '첨부 PDF 원본(멀티모달)을 분석에 포함했습니다.' : '첨부 PDF 텍스트를 추출해 분석에 포함했습니다.' });
+  }
+  if (ctx.manualTranscript) {
+    notes.push({ level: '확정', text: '사용자 직접 입력 텍스트를 기반으로 정밀 분석했습니다.' });
+  } else if (ctx.hasTranscript) {
+    notes.push({ level: '확정', text: `영상 자막(${ctx.captionKind === 'asr' ? '자동' : '수동'} · ${ctx.captionLang || '언어'})을 확보해 분석했습니다.` });
+  } else if (ctx.transcriptSource === 'description') {
+    notes.push({ level: '추정', text: '영상 자막 미확보 — 영상 설명란(제목·챕터·요약)만 참고해 추정했습니다.' });
+  } else if (ctx.videoId) {
+    notes.push({ level: '미확인', text: '영상 자막·설명을 확보하지 못해 제목/채널 정보만으로 추정했습니다.' });
+  } else {
+    notes.push({ level: '미확인', text: '영상 정보 없이 최소 입력만으로 추정했습니다.' });
+  }
+  for (const n of rawNotes) {
+    if (notes.length >= 8) break;
+    let level = '추정', text = '';
+    if (typeof n === 'string') {
+      if (n.includes('확정')) level = '확정';
+      else if (n.includes('미확인')) level = '미확인';
+      text = n;
+    } else if (n && typeof n === 'object') {
+      level = normalizeNoteLevel(n.level ?? n.status);
+      text = String(n.text ?? n.message ?? n.label ?? '');
+    }
+    text = text.replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (!text) continue;
+    notes.push({ level, text });
+  }
+  return { strategy, notes };
+}
+
+async function handleExtract(request, env) {
+  const startedAt = Date.now();
+  const TOTAL_BUDGET_MS = 23000;
+
+  let body;
+  try { body = await readJsonLimited(request, 10 * 1024 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 10MB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  const url = String(body?.url || '').trim();
+  const manualTranscript = String(body?.manualTranscript || '').trim();
+  const pdfCheck = validatePdfInputs(body);
+  if (pdfCheck.error) {
+    return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
+  }
+  const { pdfText, pdfNames, pdfFiles } = pdfCheck;
+  const hasPdfText = Boolean(pdfText);
+  const hasPdfBinary = pdfFiles.length > 0;
+  if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary) {
+    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 또는 PDF 파일 중 하나는 필요합니다.' }, 400);
+  }
+  if (!env.GEMINI_API_KEY) {
+    return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
+  }
+
+  const videoId = parseYouTubeId(url);
+  const meta = videoId ? await fetchYouTubeMeta(videoId, env) : {
+    title: '', author: '', description: '', hasTranscript: false, transcriptSource: 'none',
+    transcript: '', captionLang: '', captionKind: '', thumbnailUrl: '', watchStatus: null, metaSource: 'none',
+  };
+
+  const learning = await loadLearningContext(env, videoId, meta.author);
+  const evoState = await loadEvolutionState(env);
+  const activeVerEntry = getActiveVersionEntry(evoState.registry);
+  learning.activePromptVersion = evoState.registry.activePromptVersion;
+  learning.activeRules = activeVerEntry && Array.isArray(activeVerEntry.rules) ? activeVerEntry.rules : [];
+
+  const video = {
+    title: meta.title,
+    author: meta.author,
+    url: videoId ? `https://www.youtube.com/watch?v=${videoId}` : (url || ''),
+    videoId: videoId || null,
+    thumbnailUrl: meta.thumbnailUrl || null,
+    hasTranscript: Boolean(meta.hasTranscript),
+    transcriptSource: manualTranscript ? 'manual' : meta.transcriptSource,
+    captionLang: meta.captionLang || null,
+    captionKind: meta.captionKind || null,
+    hasDescription: Boolean(meta.description),
+    metaSource: meta.metaSource,
+    watchStatus: meta.watchStatus,
+  };
+
+  // Pass 1: 추출
+  const pass1Prompt = buildPrompt({
+    video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, pdfNames, hasPdfBinary },
+    manualTranscript,
+    learning,
+  });
+
+  let rawText = '', usedModel = '', errors = [];
+  for (const model of MODELS) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const pdfParts = pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
+        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, pdfParts);
+        usedModel = model;
+        break;
+      } catch (e) {
+        errors.push(`${model}#${attempt}: ${e.message}`);
+        const retryable = e.status === 503 || e.status === 429 || e.status === 500;
+        if (!retryable || attempt === 2) break;
+        await new Promise((r) => setTimeout(r, 350));
+      }
+    }
+    if (rawText) break;
+  }
+  if (!rawText) {
+    const joined = errors.join(' | ');
+    let reason = 'upstream_error';
+    let lastStatus = null;
+    if (/HTTP 429|RESOURCE_EXHAUSTED|quota/i.test(joined)) { reason = 'quota_exceeded_429'; lastStatus = 429; }
+    else if (/HTTP 401|HTTP 403|API_KEY_INVALID|PERMISSION_DENIED/i.test(joined)) { reason = 'invalid_api_key_403'; lastStatus = 403; }
+    else if (/HTTP 404|NOT_FOUND/i.test(joined)) { reason = 'model_not_found_404'; lastStatus = 404; }
+    else if (/HTTP 400|INVALID_ARGUMENT/i.test(joined)) { reason = 'bad_request_400'; lastStatus = 400; }
+    else if (/AbortError|timeout|timed out/i.test(joined)) { reason = 'timeout'; lastStatus = 504; }
+    else if (/HTTP 5\d\d/i.test(joined)) { reason = 'upstream_5xx'; lastStatus = 503; }
+    const suggestionMap = {
+      quota_exceeded_429: 'Gemini API 호출 한도(429)에 도달했습니다. 잠시 후 다시 시도하거나 키 할당량을 확인해 주세요.',
+      invalid_api_key_403: 'Worker의 GEMINI_API_KEY 설정 또는 권한을 확인해 주세요.',
+      model_not_found_404: '사용 중인 Gemini 모델명이 유효하지 않습니다. Worker를 최신 버전으로 재배포해 주세요.',
+      bad_request_400: hasPdfBinary ? 'PDF 바이너리 요청이 거부되었습니다. 텍스트 추출(PDF.js) 결과나 수동 메모로 다시 시도해 주세요.' : '요청 형식이 거부되었습니다. 입력 내용을 줄이거나 수동 메모로 다시 시도해 주세요.',
+      timeout: '분석 제한 시간을 초과했습니다. 긴 텍스트·대용량 PDF는 핵심 페이지만 나누어 시도해 주세요.',
+      upstream_5xx: 'Gemini 서버 일시 장애입니다. 잠시 후 다시 시도해 주세요.',
+      upstream_error: 'Gemini API 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    };
+    return jsonResponse({
+      error: 'gemini_failed',
+      reason,
+      lastStatus,
+      hasPdfBinary,
+      message: suggestionMap[reason] || 'Gemini API 호출에 실패했습니다.',
+      details: errors.map((e) => e.slice(0, 200)),
+    }, 502);
+  }
+
+  let parsed = parseJsonLoose(rawText);
+  if (!parsed) {
+    await recordEvolutionAfterRun(env, { qualityReport: null, strategy: null, ctx: { hasTranscript: meta.hasTranscript, manualTranscript: Boolean(manualTranscript) }, parseFailed: true, usedFallback: false });
+    return jsonResponse({ error: 'parse_failed', message: 'Gemini 응답을 JSON으로 해석하지 못했습니다.', raw: rawText.slice(0, 500) }, 502);
+  }
+
+  const ctx = {
+    manualTranscript: Boolean(manualTranscript),
+    hasTranscript: meta.hasTranscript,
+    hasPdfText,
+    hasPdfBinary,
+    transcriptSource: meta.transcriptSource,
+    captionLang: meta.captionLang,
+    captionKind: meta.captionKind,
+    videoId: videoId || '',
+  };
+
+  let { strategy, notes } = sanitizeStrategy(parsed, ctx);
+  let qualityAudit;
+
+  // Pass 2: 자체 검수·보강 (자막/설명/수동입력 확보 & 시간 예산 여유가 있을 때만 LLM 호출)
+  const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
+  const canRunLlmPass2 = (ctx.hasTranscript || ctx.manualTranscript || (meta.description && meta.description.length > 80)) && remainingMs >= 5500;
+
+  if (canRunLlmPass2) {
+    try {
+      const auditPrompt = buildAuditPrompt({
+        pass1: { ...strategy, notes },
+        video: { ...video, description: meta.description, transcript: meta.transcript },
+        manualTranscript,
+      });
+      const pass2Raw = await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs));
+      const pass2Parsed = parseJsonLoose(pass2Raw);
+      if (pass2Parsed && pass2Parsed.refinedStrategy && typeof pass2Parsed.refinedStrategy === 'object') {
+        const refined = sanitizeStrategy(pass2Parsed.refinedStrategy, ctx);
+        strategy = refined.strategy;
+        notes = refined.notes;
+      }
+      const qa = pass2Parsed && pass2Parsed.qualityAudit && typeof pass2Parsed.qualityAudit === 'object' ? pass2Parsed.qualityAudit : {};
+      qualityAudit = {
+        mode: 'llm',
+        checkedItems: sanitizeStringList(qa.checkedItems, 5, 120),
+        downgradedClaims: sanitizeStringList(qa.downgradedClaims, 4, 120),
+        filledGaps: sanitizeStringList(qa.filledGaps, 4, 120),
+        refinementNotes: sanitizeStringList(qa.refinementNotes, 3, 140),
+      };
+    } catch {
+      qualityAudit = runLocalAudit(strategy, notes, ctx);
+    }
+  } else {
+    qualityAudit = runLocalAudit(strategy, notes, ctx);
+  }
+
+  // 이전 캐시 비교 (신뢰도 개선 폭 & 업그레이드 여부)
+  const prevConfidence = learning.videoCache && Number.isFinite(Number(learning.videoCache.confidenceScore))
+    ? Number(learning.videoCache.confidenceScore)
+    : null;
+  const confidenceDelta = prevConfidence !== null ? Math.round(strategy.confidenceScore - prevConfidence) : null;
+  const upgradedFromVersion = learning.videoCache && learning.videoCache.version ? String(learning.videoCache.version) : null;
+
+  // 학습 데이터 자동 저장 (실패해도 응답은 정상 반환)
+  const savedToKv = await saveLearningUpdate(env, {
+    videoId: videoId || '',
+    author: meta.author,
+    strategy,
+    hasTranscript: Boolean(ctx.hasTranscript || ctx.manualTranscript),
+    qualityAudit,
+  });
+
+  const qualityReport = evaluateStrategyQuality(strategy, notes, ctx, learning.channelProfile);
+  const evoResult = await recordEvolutionAfterRun(env, {
+    qualityReport,
+    strategy,
+    ctx,
+    parseFailed: false,
+    usedFallback: qualityAudit?.mode === 'local',
+  });
+
+  const sourceBreakdown = {
+    hasYoutube: Boolean(videoId || meta.hasTranscript || meta.description || manualTranscript),
+    hasPdfText,
+    hasPdfBinary,
+    pdfNames,
+    conflicts: sanitizeStringList(parsed.conflicts, 5, 140),
+  };
+
+  return jsonResponse({
+    version: VERSION,
+    sourceBreakdown,
+    activePromptVersion: evoResult.activePromptVersion,
+    autoRolledBack: evoResult.autoRolledBack,
+    rolledBackTo: evoResult.rolledBackTo || null,
+    qualityReport,
+    strategy,
+    analysis_status: { notes },
+    qualityAudit,
+    confidenceDelta,
+    prevConfidence,
+    upgradedFromVersion,
+    learning: {
+      hasLearningKv: learning.hasLearningKv,
+      appliedLessonsCount: learning.lessons.length,
+      usedChannelProfile: Boolean(learning.channelProfile),
+      savedToKv,
+    },
+    video,
+    model: usedModel,
+    extractedAt: new Date().toISOString(),
+  });
+}
+
+async function handleFeedback(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 32768); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 32KB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  const correction = String(body?.correction || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!correction) {
+    return jsonResponse({ error: 'missing_correction', message: '교정 내용(correction)을 입력해 주세요.' }, 400);
+  }
+  const url = String(body?.url || '').trim();
+  const videoId = String(body?.videoId || parseYouTubeId(url) || '').trim();
+  const channel = String(body?.channel || '').trim().slice(0, 120);
+  const correctedFields = body?.correctedFields && typeof body.correctedFields === 'object' ? body.correctedFields : null;
+
+  if (!hasKv(env)) {
+    return jsonResponse({
+      ok: true,
+      storedInKv: false,
+      message: 'LEARNING_KV가 바인딩되지 않아 임시 확인만 완료했습니다. wrangler.toml에 LEARNING_KV를 연결하면 다음 분석부터 자동 반영됩니다.',
+      correction,
+    });
+  }
+
+  const kv = env.LEARNING_KV;
+  const lessonLine = channel ? `[교정·${channel}] ${correction}` : `[교정] ${correction}`;
+  const prevLessons = await kvGetJson(kv, 'global_lessons', []);
+  const nextLessons = mergeLessons(prevLessons, [lessonLine], MAX_LESSONS);
+  await kvPutJson(kv, 'global_lessons', nextLessons);
+
+  const authorKey = normalizeAuthorKey(channel);
+  if (authorKey) {
+    const prevProf = (await kvGetJson(kv, `channel_profile:${authorKey}`, null)) || {
+      author: channel,
+      runs: 0,
+      avgConfidence: 0,
+      timeframes: {},
+      maRules: {},
+      notes: [],
+      lastRunAt: '',
+    };
+    const nextNotes = mergeLessons(prevProf.notes || [], [correction], 6);
+    await kvPutJson(kv, `channel_profile:${authorKey}`, {
+      ...prevProf,
+      author: channel || prevProf.author,
+      notes: nextNotes,
+      lastRunAt: new Date().toISOString(),
+    });
+  }
+
+  const fbCandidates = await kvGetJson(kv, 'rule_candidates', []);
+  const cList = Array.isArray(fbCandidates) ? fbCandidates : [];
+  const pat = correction.slice(0, 80);
+  const existingCand = cList.find((c) => c && c.pattern === pat);
+  if (existingCand) {
+    existingCand.count = (Number(existingCand.count) || 0) + 1;
+    existingCand.updatedAt = new Date().toISOString();
+  } else {
+    cList.unshift({
+      id: `rc_fb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      pattern: pat,
+      count: 2, // 사용자 직접 교정은 즉시 후보 승격 가능
+      ruleText: channel ? `[${channel}] ${correction}` : correction,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+  }
+  await kvPutJson(kv, 'rule_candidates', cList.slice(0, MAX_CANDIDATES));
+
+  return jsonResponse({
+    ok: true,
+    storedInKv: true,
+    videoId: videoId || null,
+    channel: channel || null,
+    appliedLessonsCount: nextLessons.length,
+    message: '교정 내용이 누적 학습 교훈에 저장됐습니다. 다음 전략 분석부터 자동 반영됩니다.',
+    hasCorrectedFields: Boolean(correctedFields),
+  });
+}
+
+async function handleLearningStats(env) {
+  if (!hasKv(env)) {
+    return jsonResponse({
+      version: VERSION,
+      hasLearningKv: false,
+      totalRuns: 0,
+      avgConfidence: 0,
+      transcriptRate: 0,
+      topMissingItems: [],
+      activeLessons: [],
+      lastRunAt: null,
+    });
+  }
+  const kv = env.LEARNING_KV;
+  const [stats, lessons] = await Promise.all([
+    kvGetJson(kv, 'stats', {}),
+    kvGetJson(kv, 'global_lessons', []),
+  ]);
+  const missingCounts = stats && stats.missingCounts && typeof stats.missingCounts === 'object' ? stats.missingCounts : {};
+  const topMissingItems = Object.entries(missingCounts)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, 5)
+    .map(([item, count]) => ({ item, count: Number(count) || 0 }));
+
+  return jsonResponse({
+    version: VERSION,
+    hasLearningKv: true,
+    totalRuns: Number(stats?.totalRuns) || 0,
+    avgConfidence: Number(stats?.avgConfidence) || 0,
+    transcriptRate: Number(stats?.transcriptRate) || 0,
+    topMissingItems,
+    activeLessons: Array.isArray(lessons) ? lessons.slice(0, MAX_LESSONS) : [],
+    lastRunAt: stats?.lastRunAt || null,
+  });
+}
+
+
+
+// ── v6.0 자체 성장형 엔진 (Quality Scoreboard + Evolution Registry + Auto-Rollback) ──
+const MAX_GOLDEN_CASES = 20;
+const MAX_CANDIDATES = 20;
+const ROLLBACK_SCORE_DROP = 5;
+
+function defaultEvolutionRegistry() {
+  return {
+    activePromptVersion: 'p1',
+    history: [
+      {
+        version: 'p1',
+        rules: ['원문 근거 없는 수치는 확정 표기 금지', '진입/청산/손절/익절 및 분할 비중을 구체적으로 구분'],
+        avgScore: 0,
+        sampleCount: 0,
+        createdAt: new Date().toISOString(),
+        status: 'active',
+      },
+    ],
+  };
+}
+
+function defaultStabilityLog() {
+  return {
+    totalAttempts: 0,
+    parseFailures: 0,
+    fallbackCount: 0,
+    transcriptHits: 0,
+    autoRollbacks: [],
+    recentEvents: [],
+  };
+}
+
+function evaluateStrategyQuality(strategy, notes, ctx, channelProfile) {
+  const s = strategy && typeof strategy === 'object' ? strategy : {};
+  const nList = Array.isArray(notes) ? notes : [];
+  const weakPoints = [];
+  const hasRich = Boolean(ctx?.hasTranscript || ctx?.manualTranscript || ctx?.hasPdfText || ctx?.hasPdfBinary);
+  const hasDesc = ctx?.transcriptSource === 'description';
+
+  // 1. 근거 명확성 (0..25)
+  let evidenceClarity = hasRich ? 25 : (hasDesc ? 14 : 4);
+  if (!hasRich) weakPoints.push(hasDesc ? '자막 미확보(설명란 기반)' : '자막·설명 미확보');
+
+  // 2. 반-환각 준수 (0..25)
+  let antiHallucination = 25;
+  if (!hasRich) {
+    const badConfirmed = nList.filter((n) => n && n.level === '확정' && !String(n.text || '').includes('사용자 직접 입력') && !String(n.text || '').includes('영상 자막')).length;
+    if (badConfirmed > 0) {
+      antiHallucination = Math.max(0, 25 - badConfirmed * 8);
+      weakPoints.push('근거 부족 상태에서 확정 표기 감지');
+    }
+    if (Number(s.confidenceScore) > 70) {
+      antiHallucination = Math.max(0, antiHallucination - 5);
+      weakPoints.push('원문 부족 대비 신뢰도 과대 추정');
+    }
+  }
+
+  // 3. 규칙 구체성 (0..25)
+  let ruleSpecificity = 0;
+  if (Array.isArray(s.entryConditions) && s.entryConditions.length >= 2) ruleSpecificity += 5;
+  else weakPoints.push('진입 조건 2개 미만');
+  if (Array.isArray(s.exitConditions) && s.exitConditions.length >= 2) ruleSpecificity += 5;
+  else weakPoints.push('청산/손절 조건 2개 미만');
+  if (Array.isArray(s.avoidConditions) && s.avoidConditions.length >= 1) ruleSpecificity += 5;
+  else weakPoints.push('진입 금지/주의 조건 누락');
+  if (String(s.positionSizing || '').trim().length >= 5) ruleSpecificity += 5;
+  else weakPoints.push('분할 매수/비중 관리 누락');
+  if (String(s.coreLogic || '').trim().length >= 10) ruleSpecificity += 5;
+  else weakPoints.push('핵심 원리 설명 부족');
+
+  // 4. 수치 안전성 (0..15)
+  let numericSafety = 15;
+  const numsValid = [s.rsiMin, s.rsiMax, s.volumeRatio, s.buyBandPct, s.stopLossPct, s.sellTargetPct, s.takeProfitPct].every((v) => Number.isFinite(Number(v)));
+  if (!numsValid) { numericSafety -= 8; weakPoints.push('비정상 수치(NaN/Infinity) 감지'); }
+  if (!(Number(s.rsiMin) < Number(s.rsiMax))) { numericSafety -= 4; weakPoints.push('RSI 최소≥최대 역전'); }
+  if (!(Number(s.stopLossPct) > 0 && Number(s.buyBandPct) > 0)) { numericSafety -= 4; weakPoints.push('손절/매수밴드 0 이하'); }
+  if (Number(s.sellTargetPct) > Number(s.takeProfitPct)) { numericSafety -= 3; weakPoints.push('1차 매도>최종 익절 역전'); }
+  numericSafety = Math.max(0, numericSafety);
+
+  // 5. 채널 일관성 (0..10)
+  let channelConsistency = 6;
+  if (channelProfile && typeof channelProfile === 'object' && channelProfile.runs >= 1) {
+    let matches = 0;
+    if (channelProfile.primaryTimeframe && s.timeframe === channelProfile.primaryTimeframe) matches++;
+    if (channelProfile.primaryMaRule && s.maRule === channelProfile.primaryMaRule) matches++;
+    channelConsistency = matches === 2 ? 10 : (matches === 1 ? 8 : 5);
+  }
+
+  const totalScore = Math.min(100, Math.max(0, evidenceClarity + antiHallucination + ruleSpecificity + numericSafety + channelConsistency));
+  const suggestedRulePatch = weakPoints.length
+    ? `다음 분석에서 보완 필수: ${weakPoints.slice(0, 2).join(', ')}`
+    : '';
+
+  return {
+    totalScore,
+    breakdown: {
+      evidenceClarity,
+      antiHallucination,
+      ruleSpecificity,
+      numericSafety,
+      channelConsistency,
+    },
+    weakPoints,
+    suggestedRulePatch,
+    evaluatedAt: new Date().toISOString(),
+  };
+}
+
+async function loadEvolutionState(env) {
+  if (!hasKv(env)) {
+    return {
+      hasLearningKv: false,
+      registry: defaultEvolutionRegistry(),
+      candidates: [],
+      goldenCases: [],
+      stabilityLog: defaultStabilityLog(),
+    };
+  }
+  const kv = env.LEARNING_KV;
+  const [registry, candidates, goldenCases, stabilityLog] = await Promise.all([
+    kvGetJson(kv, 'evolution_registry', null),
+    kvGetJson(kv, 'rule_candidates', []),
+    kvGetJson(kv, 'golden_cases', []),
+    kvGetJson(kv, 'stability_log', null),
+  ]);
+  return {
+    hasLearningKv: true,
+    registry: registry && Array.isArray(registry.history) && registry.history.length ? registry : defaultEvolutionRegistry(),
+    candidates: Array.isArray(candidates) ? candidates : [],
+    goldenCases: Array.isArray(goldenCases) ? goldenCases : [],
+    stabilityLog: stabilityLog && typeof stabilityLog === 'object' ? { ...defaultStabilityLog(), ...stabilityLog } : defaultStabilityLog(),
+  };
+}
+
+function getActiveVersionEntry(registry) {
+  const hist = Array.isArray(registry?.history) ? registry.history : [];
+  return hist.find((h) => h.version === registry.activePromptVersion) || hist.find((h) => h.status === 'active') || hist[0];
+}
+
+async function recordEvolutionAfterRun(env, { qualityReport, strategy, ctx, parseFailed, usedFallback }) {
+  if (!hasKv(env)) return { autoRolledBack: false, activePromptVersion: 'p1', candidatesCreated: 0 };
+  const kv = env.LEARNING_KV;
+  const now = new Date().toISOString();
+  const state = await loadEvolutionState(env);
+  const registry = state.registry;
+  const stability = state.stabilityLog;
+  const candidates = state.candidates;
+  const golden = state.goldenCases;
+
+  stability.totalAttempts = (Number(stability.totalAttempts) || 0) + 1;
+  if (parseFailed) stability.parseFailures = (Number(stability.parseFailures) || 0) + 1;
+  if (usedFallback) stability.fallbackCount = (Number(stability.fallbackCount) || 0) + 1;
+  if (ctx?.hasTranscript || ctx?.manualTranscript) stability.transcriptHits = (Number(stability.transcriptHits) || 0) + 1;
+
+  // Update active version rolling average score
+  const activeEntry = getActiveVersionEntry(registry);
+  let autoRolledBack = false;
+  let rolledBackTo = null;
+  if (activeEntry && qualityReport && !parseFailed) {
+    const prevN = Number(activeEntry.sampleCount) || 0;
+    const prevAvg = Number(activeEntry.avgScore) || 0;
+    activeEntry.sampleCount = prevN + 1;
+    activeEntry.avgScore = round1(((prevAvg * prevN) + Number(qualityReport.totalScore || 0)) / (prevN + 1));
+  }
+
+  // Auto-rollback check: if non-baseline version has >=2 samples and avgScore drops >=5 below previous stable version
+  if (activeEntry && registry.history.length >= 2 && activeEntry.version !== 'p1') {
+    const prevStable = [...registry.history].reverse().find((h) => h.version !== activeEntry.version && h.status !== 'rolled_back' && Number(h.sampleCount) >= 1);
+    const shouldRollbackByScore = prevStable && Number(activeEntry.sampleCount) >= 2 && (Number(activeEntry.avgScore) <= Number(prevStable.avgScore) - ROLLBACK_SCORE_DROP);
+    const shouldRollbackByParse = Boolean(parseFailed && activeEntry.sampleCount >= 1);
+    if ((shouldRollbackByScore || shouldRollbackByParse) && prevStable) {
+      activeEntry.status = 'rolled_back';
+      prevStable.status = 'active';
+      registry.activePromptVersion = prevStable.version;
+      autoRolledBack = true;
+      rolledBackTo = prevStable.version;
+      stability.autoRollbacks = [
+        { from: activeEntry.version, to: prevStable.version, reason: shouldRollbackByParse ? 'parse_failure' : 'score_drop', at: now },
+        ...(Array.isArray(stability.autoRollbacks) ? stability.autoRollbacks : []),
+      ].slice(0, 10);
+    }
+  }
+
+  // Rule candidate generation (weakPoints/missingInfo >= 2 occurrences)
+  let candidatesCreated = 0;
+  const patterns = [
+    ...(Array.isArray(qualityReport?.weakPoints) ? qualityReport.weakPoints : []),
+    ...(Array.isArray(strategy?.missingInfo) ? strategy.missingInfo : []),
+  ];
+  for (const rawP of patterns) {
+    const pat = String(rawP || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!pat) continue;
+    let found = candidates.find((c) => c && c.pattern === pat);
+    if (found) {
+      found.count = (Number(found.count) || 0) + 1;
+      found.updatedAt = now;
+    } else {
+      found = {
+        id: `rc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        pattern: pat,
+        count: 1,
+        ruleText: `반복 약점 보완: ‘${pat}’ 항목을 원문 근거 기준으로 명확히 점검·기재하세요.`,
+        status: 'pending',
+        createdAt: now,
+        updatedAt: now,
+      };
+      candidates.unshift(found);
+      candidatesCreated++;
+    }
+  }
+  const trimmedCandidates = candidates.slice(0, MAX_CANDIDATES);
+
+  // Golden case accumulation (totalScore >= 80, no secrets/PII)
+  if (qualityReport && Number(qualityReport.totalScore) >= 80 && strategy) {
+    golden.unshift({
+      id: `gc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      strategyName: String(strategy.name || '').slice(0, 60),
+      timeframe: String(strategy.timeframe || '').slice(0, 30),
+      maRule: String(strategy.maRule || 'PRICE_NEAR_MA20'),
+      rsiMin: Number(strategy.rsiMin) || 40,
+      rsiMax: Number(strategy.rsiMax) || 62,
+      volumeRatio: Number(strategy.volumeRatio) || 1.2,
+      buyBandPct: Number(strategy.buyBandPct) || 1.5,
+      stopLossPct: Number(strategy.stopLossPct) || 4.5,
+      sellTargetPct: Number(strategy.sellTargetPct) || 8.5,
+      takeProfitPct: Number(strategy.takeProfitPct) || 16,
+      entryConditions: Array.isArray(strategy.entryConditions) ? strategy.entryConditions.slice(0, 5) : [],
+      exitConditions: Array.isArray(strategy.exitConditions) ? strategy.exitConditions.slice(0, 5) : [],
+      avoidConditions: Array.isArray(strategy.avoidConditions) ? strategy.avoidConditions.slice(0, 4) : [],
+      positionSizing: String(strategy.positionSizing || '').slice(0, 200),
+      coreLogic: String(strategy.coreLogic || '').slice(0, 300),
+      score: Number(qualityReport.totalScore),
+      sourceType: ctx?.manualTranscript ? 'manual' : (ctx?.hasTranscript ? 'caption' : 'description'),
+      createdAt: now,
+    });
+  }
+  const trimmedGolden = golden.slice(0, MAX_GOLDEN_CASES);
+
+  stability.recentEvents = [
+    { at: now, version: registry.activePromptVersion, score: qualityReport?.totalScore ?? null, autoRolledBack, parseFailed: Boolean(parseFailed) },
+    ...(Array.isArray(stability.recentEvents) ? stability.recentEvents : []),
+  ].slice(0, 15);
+
+  await Promise.all([
+    kvPutJson(kv, 'evolution_registry', registry),
+    kvPutJson(kv, 'rule_candidates', trimmedCandidates),
+    kvPutJson(kv, 'golden_cases', trimmedGolden),
+    kvPutJson(kv, 'stability_log', stability),
+  ]);
+
+  return {
+    autoRolledBack,
+    rolledBackTo,
+    activePromptVersion: registry.activePromptVersion,
+    candidatesCreated,
+  };
+}
+
+const DEFAULT_CATEGORIES = ['눌림목/스윙', '단타/돌파', 'RSI/과매도', '추세/이평선', '기타'];
+const MAX_SAVED_STRATEGIES = 100;
+
+function sanitizeSavedItem(body) {
+  const name = String(body?.name || body?.strategy?.name || '저장된 매매법').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const category = String(body?.category || '기타').replace(/\s+/g, ' ').trim().slice(0, 30) || '기타';
+  const memo = String(body?.memo || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const now = new Date().toISOString();
+  const id = String(body?.id || (`st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+  const strategy = body?.strategy && typeof body.strategy === 'object' ? body.strategy : {};
+  const analysis_status = body?.analysis_status && typeof body.analysis_status === 'object' ? body.analysis_status : null;
+  const video = body?.video && typeof body.video === 'object' ? body.video : null;
+  return { id, name, category, memo, strategy, analysis_status, video, updatedAt: now };
+}
+
+function buildCategoriesSummary(list) {
+  const counts = {};
+  DEFAULT_CATEGORIES.forEach((c) => { counts[c] = 0; });
+  for (const item of list) {
+    const c = String(item?.category || '기타');
+    counts[c] = (counts[c] || 0) + 1;
+  }
+  return Object.entries(counts).map(([name, count]) => ({ name, count }));
+}
+
+async function handleGetStrategies(request, env) {
+  const reqUrl = new URL(request.url);
+  const categoryFilter = String(reqUrl.searchParams.get('category') || '').trim();
+  if (!hasKv(env)) {
+    return jsonResponse({
+      ok: true,
+      hasLearningKv: false,
+      persisted: false,
+      categories: DEFAULT_CATEGORIES.map((name) => ({ name, count: 0 })),
+      strategies: [],
+      message: 'LEARNING_KV가 미바인딩 상태입니다. 브라우저 보관함(localStorage)을 사용하세요.',
+    });
+  }
+  const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+  const list = Array.isArray(all) ? all : [];
+  const filtered = categoryFilter && categoryFilter !== 'ALL'
+    ? list.filter((x) => String(x?.category || '') === categoryFilter)
+    : list;
+  return jsonResponse({
+    ok: true,
+    hasLearningKv: true,
+    persisted: true,
+    categories: buildCategoriesSummary(list),
+    strategies: filtered,
+  });
+}
+
+async function handleSaveStrategy(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 65536); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 64KB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  if (!body || typeof body !== 'object' || !body.strategy || typeof body.strategy !== 'object') {
+    return jsonResponse({ error: 'missing_strategy', message: '저장할 전략(strategy) 데이터가 없습니다.' }, 400);
+  }
+  const item = sanitizeSavedItem(body);
+  if (!hasKv(env)) {
+    return jsonResponse({
+      ok: true,
+      hasLearningKv: false,
+      persisted: false,
+      item,
+      message: 'LEARNING_KV가 미바인딩 상태여서 서버 대신 브라우저 보관함에 저장됩니다.',
+    });
+  }
+  const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+  const list = Array.isArray(all) ? all : [];
+  const idx = list.findIndex((x) => x && x.id === item.id);
+  if (idx >= 0) {
+    item.createdAt = list[idx].createdAt || item.updatedAt;
+    list[idx] = item;
+  } else {
+    item.createdAt = item.updatedAt;
+    list.unshift(item);
+  }
+  const trimmed = list.slice(0, MAX_SAVED_STRATEGIES);
+  await kvPutJson(env.LEARNING_KV, 'saved_strategies', trimmed);
+  return jsonResponse({
+    ok: true,
+    hasLearningKv: true,
+    persisted: true,
+    item,
+    categories: buildCategoriesSummary(trimmed),
+    count: trimmed.length,
+  });
+}
+
+async function handleDeleteStrategy(id, env) {
+  let decodedId = '';
+  try { decodedId = decodeURIComponent(String(id || '')); } catch { return jsonResponse({ error: 'invalid_id', message: '잘못된 전략 ID 형식입니다.' }, 400); }
+  const cleanId = decodedId.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+  if (!cleanId) return jsonResponse({ error: 'missing_id', message: '삭제할 전략 ID가 없습니다.' }, 400);
+  if (!hasKv(env)) {
+    return jsonResponse({
+      ok: true,
+      hasLearningKv: false,
+      persisted: false,
+      deleted: false,
+      id: cleanId,
+      message: 'LEARNING_KV가 미바인딩 상태여서 브라우저 보관함에서만 삭제됩니다.',
+    });
+  }
+  const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+  const list = Array.isArray(all) ? all : [];
+  const next = list.filter((x) => x && x.id !== cleanId);
+  const deleted = next.length !== list.length;
+  await kvPutJson(env.LEARNING_KV, 'saved_strategies', next);
+  return jsonResponse({
+    ok: true,
+    hasLearningKv: true,
+    persisted: true,
+    deleted,
+    id: cleanId,
+    categories: buildCategoriesSummary(next),
+    count: next.length,
+  });
+}
+
+
+async function handleGetEvolution(env) {
+  const st = await loadEvolutionState(env);
+  const attempts = Number(st.stabilityLog.totalAttempts) || 0;
+  const parseFailRate = attempts > 0 ? round1(((Number(st.stabilityLog.parseFailures) || 0) / attempts) * 100) : 0;
+  const fallbackRate = attempts > 0 ? round1(((Number(st.stabilityLog.fallbackCount) || 0) / attempts) * 100) : 0;
+  const transcriptRate = attempts > 0 ? round1(((Number(st.stabilityLog.transcriptHits) || 0) / attempts) * 100) : 0;
+  const qualifiedCandidates = st.candidates.filter((c) => c && c.status !== 'promoted' && Number(c.count) >= 2);
+  return jsonResponse({
+    ok: true,
+    version: VERSION,
+    hasLearningKv: st.hasLearningKv,
+    activePromptVersion: st.registry.activePromptVersion,
+    registry: st.registry,
+    ruleCandidates: qualifiedCandidates.length ? qualifiedCandidates : st.candidates.slice(0, 10),
+    goldenCasesCount: st.goldenCases.length,
+    stability: {
+      totalAttempts: attempts,
+      parseSuccessRate: round1(100 - parseFailRate),
+      parseFailRate,
+      fallbackRate,
+      transcriptRate,
+      autoRollbacks: Array.isArray(st.stabilityLog.autoRollbacks) ? st.stabilityLog.autoRollbacks : [],
+      recentEvents: Array.isArray(st.stabilityLog.recentEvents) ? st.stabilityLog.recentEvents.slice(0, 8) : [],
+    },
+  });
+}
+
+async function handlePromoteEvolution(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 32768); } catch (e) {
+    return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json' }, e.status || 400);
+  }
+  if (!hasKv(env)) {
+    return jsonResponse({ ok: true, persisted: false, activePromptVersion: 'p1', message: 'LEARNING_KV 미바인딩 상태입니다.' });
+  }
+  const st = await loadEvolutionState(env);
+  const candidateId = String(body?.candidateId || '').trim();
+  const customRule = String(body?.ruleText || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  let targetCand = candidateId
+    ? st.candidates.find((c) => c && c.id === candidateId)
+    : st.candidates.find((c) => c && c.status === 'pending' && Number(c.count) >= 2);
+
+  const ruleToAdd = customRule || (targetCand ? targetCand.ruleText : '');
+  if (!ruleToAdd) {
+    return jsonResponse({ error: 'no_candidate', message: '승격할 개선 규칙 후보가 없습니다.' }, 400);
+  }
+
+  const prevActive = getActiveVersionEntry(st.registry);
+  if (prevActive) prevActive.status = 'candidate';
+  const nextVerNum = st.registry.history.length + 1;
+  const nextVer = `p${nextVerNum}`;
+  const nextRules = mergeLessons(prevActive?.rules || [], [ruleToAdd], 12);
+  st.registry.history.push({
+    version: nextVer,
+    rules: nextRules,
+    avgScore: 0,
+    sampleCount: 0,
+    createdAt: new Date().toISOString(),
+    status: 'active',
+  });
+  st.registry.activePromptVersion = nextVer;
+  if (targetCand) targetCand.status = 'promoted';
+
+  await Promise.all([
+    kvPutJson(env.LEARNING_KV, 'evolution_registry', st.registry),
+    kvPutJson(env.LEARNING_KV, 'rule_candidates', st.candidates),
+  ]);
+  return jsonResponse({
+    ok: true,
+    persisted: true,
+    activePromptVersion: nextVer,
+    addedRule: ruleToAdd,
+    registry: st.registry,
+  });
+}
+
+async function handleRollbackEvolution(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 16384); } catch (e) {
+    return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json' }, e.status || 400);
+  }
+  if (!hasKv(env)) {
+    return jsonResponse({ ok: true, persisted: false, activePromptVersion: 'p1', message: 'LEARNING_KV 미바인딩 상태입니다.' });
+  }
+  const st = await loadEvolutionState(env);
+  const current = getActiveVersionEntry(st.registry);
+  const requested = String(body?.targetVersion || '').trim();
+  const target = requested
+    ? st.registry.history.find((h) => h.version === requested)
+    : [...st.registry.history].reverse().find((h) => h.version !== st.registry.activePromptVersion && h.status !== 'rolled_back');
+
+  if (!target) {
+    return jsonResponse({ error: 'no_target_version', message: '롤백할 이전 안정 버전이 없습니다.' }, 400);
+  }
+  if (current) current.status = 'rolled_back';
+  target.status = 'active';
+  st.registry.activePromptVersion = target.version;
+  st.stabilityLog.autoRollbacks = [
+    { from: current?.version || '', to: target.version, reason: 'manual_rollback', at: new Date().toISOString() },
+    ...(Array.isArray(st.stabilityLog.autoRollbacks) ? st.stabilityLog.autoRollbacks : []),
+  ].slice(0, 10);
+
+  await Promise.all([
+    kvPutJson(env.LEARNING_KV, 'evolution_registry', st.registry),
+    kvPutJson(env.LEARNING_KV, 'stability_log', st.stabilityLog),
+  ]);
+  return jsonResponse({
+    ok: true,
+    persisted: true,
+    activePromptVersion: target.version,
+    rolledBackFrom: current?.version || null,
+    registry: st.registry,
+  });
+}
+
+async function handleSelfTestEvolution(env) {
+  const st = await loadEvolutionState(env);
+  const cases = st.goldenCases.length ? st.goldenCases : [
+    {
+      strategyName: '기준 눌림목 회귀 케이스',
+      timeframe: '일봉 스윙',
+      maRule: 'PRICE_NEAR_MA20',
+      rsiMin: 40,
+      rsiMax: 62,
+      volumeRatio: 1.5,
+      buyBandPct: 1.5,
+      stopLossPct: 4.5,
+      sellTargetPct: 8.5,
+      takeProfitPct: 16,
+      entryConditions: ['20일선 지지 확인', '거래량 1.5배 이상'],
+      exitConditions: ['+8.5% 1차 매도', '-4.5% 손절'],
+      avoidConditions: ['과열 구간 추격 매수'],
+      positionSizing: '3회 분할 매수',
+      coreLogic: '20일선 눌림목 지지와 거래량 재유입을 확인하는 표준 스윙 전략',
+      sourceType: 'manual',
+    },
+  ];
+
+  const results = cases.map((gc, idx) => {
+    const ctx = { hasTranscript: gc.sourceType === 'caption', manualTranscript: gc.sourceType === 'manual', transcriptSource: gc.sourceType };
+    const san = sanitizeStrategy({
+      name: gc.strategyName,
+      timeframe: gc.timeframe,
+      maRule: gc.maRule,
+      rsiMin: gc.rsiMin,
+      rsiMax: gc.rsiMax,
+      volumeRatio: gc.volumeRatio,
+      buyBandPct: gc.buyBandPct,
+      stopLossPct: gc.stopLossPct,
+      sellTargetPct: gc.sellTargetPct,
+      takeProfitPct: gc.takeProfitPct,
+      entryConditions: gc.entryConditions,
+      exitConditions: gc.exitConditions,
+      avoidConditions: gc.avoidConditions,
+      positionSizing: gc.positionSizing,
+      coreLogic: gc.coreLogic,
+      confidenceScore: 85,
+    }, ctx);
+    const qr = evaluateStrategyQuality(san.strategy, san.notes, ctx, null);
+    const validNums = san.strategy.rsiMin < san.strategy.rsiMax && san.strategy.stopLossPct > 0 && san.strategy.sellTargetPct <= san.strategy.takeProfitPct;
+    const pass = validNums && qr.totalScore >= 70;
+    return { index: idx + 1, name: san.strategy.name, score: qr.totalScore, validNums, pass };
+  });
+
+  const passed = results.filter((r) => r.pass).length;
+  return jsonResponse({
+    ok: passed === results.length,
+    total: results.length,
+    passed,
+    failed: results.length - passed,
+    results,
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const method = request.method.toUpperCase();
+
+    if (method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (url.pathname === '/' || url.pathname === '') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      return jsonResponse({
+        service: 'yt-strategy-extractor',
+        version: VERSION,
+        status: 'ok',
+        hasGeminiKey: Boolean(env.GEMINI_API_KEY),
+        hasYoutubeApiKey: Boolean(env.YOUTUBE_API_KEY),
+        hasLearningKv: hasKv(env),
+        model: PRIMARY_MODEL,
+        fallbackModels: MODELS.slice(1),
+        endpoints: ['GET /', 'POST /api/extract-strategy', 'POST /api/feedback', 'GET /api/learning-stats', 'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id', 'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test'],
+      });
+    }
+
+    if (url.pathname === '/api/extract-strategy') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleExtract(request, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/feedback') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleFeedback(request, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/learning-stats') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleLearningStats(env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/strategies') {
+      try {
+        if (method === 'GET') return await handleGetStrategies(request, env);
+        if (method === 'POST') return await handleSaveStrategy(request, env);
+        return jsonResponse({ error: 'method_not_allowed' }, 405);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname.startsWith('/api/strategies/')) {
+      if (method !== 'DELETE') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        const sid = url.pathname.slice('/api/strategies/'.length);
+        return await handleDeleteStrategy(sid, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/evolution') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleGetEvolution(env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/evolution/promote') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePromoteEvolution(request, env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/evolution/rollback') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleRollbackEvolution(request, env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/evolution/self-test') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleSelfTestEvolution(env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
+    return jsonResponse({ error: 'not_found' }, 404);
+  },
+};

@@ -1,0 +1,25 @@
+# 유튜브 매매법 주식 종목 스캐너 (PWA 앱)
+
+GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰는 v7.3 PWA 앱**입니다.
+
+## 포함된 기능
+- **100% 캔들 차트(v7.3)**: 양봉 붉은색(`#ef4444`) / 음봉 푸른색(`#2563eb`), 종가만 오는 응답도 자동 OHLC 정규화
+- **유튜브 + PDF 통합 분석 UI** (v7) 및 **자체 성장형 품질 리포트** (v6)
+- **40종목 스캔** (코스피 16 · 코스닥 16 · 미국 8) + 상세 전략 PDF/HTML 리포트 저장
+- **매매법 보관함**: 서버 동기화 + 불러오기 시 **사용설명법 메모 자동 채움** + 초기 시드 백업(`data/strategies-seed-35.json`, 35건)
+- **최신 Worker 소스 포함**: `workers/yt-strategy-extractor` (v7.1 `inlineData` 수정본), `workers/toss-strategy-scanner` (v7)
+
+## 3단계 배포 & 앱 설치
+1. **GitHub 저장소 업로드**: 새 저장소(예: `yt-strategy-scanner`)를 만들고 이 폴더의 모든 파일을 `main` 브랜치에 push / 업로드합니다.
+2. **Pages 켜기**: GitHub 저장소 **Settings → Pages → Source**에서 **GitHub Actions**를 선택하면 자동 배포(`.github/workflows/deploy-pages.yml`)가 실행됩니다.
+3. **휴대폰·PC 앱 설치**: 배포된 주소(`https://<아이디>.github.io/<저장소명>/`)를 Chrome/Safari로 열고 **“홈 화면에 추가”** 또는 **“앱 설치”**를 누릅니다.
+
+## (선택) Cloudflare Worker v7.1 재배포
+PDF 단독 분석·멀티모달 분석까지 완전히 켜려면 아래 명령으로 Worker를 재배포하세요(키는 `wrangler secret put`으로만 등록):
+```bash
+cd workers/yt-strategy-extractor
+npx wrangler deploy
+```
+
+## 시드 데이터 복원
+앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
