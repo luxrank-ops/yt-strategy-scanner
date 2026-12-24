@@ -1,7 +1,7 @@
 # ==========================================================================
-# app.py — Hugging Face Gradio SDK (ZeroGPU / CPU basic 공용) Chronos-Bolt 서버
-# 1. 브라우저 접속 시: 간단한 Chronos 주가 예측 테스트 웹 화면(Gradio) 표시
-# 2. 우리 앱 호출 시: POST /predict 로 P10 / P50 / P90 JSON 즉시 반환
+# app.py — Hugging Face ZeroGPU & CPU basic 100% 공식 호환 Chronos-Bolt 서버
+# - ZeroGPU 필수 규칙 준수: @spaces.GPU 데코레이터 + 플랫폼 내장 torch/gradio 사용
+# - 우리 앱 호출 엔드포인트: POST /predict (P10 / P50 / P90 JSON 반환)
 # ==========================================================================
 
 import os
@@ -14,6 +14,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from chronos import BaseChronosPipeline
 
+# ZeroGPU 공식 spaces 모듈 로드 (CPU basic 환경에서는 자동 폴백)
+try:
+    import spaces
+except ImportError:
+    class _SpacesShim:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+    spaces = _SpacesShim()
+
 MODEL_ID = os.getenv("CHRONOS_MODEL_ID", "amazon/chronos-bolt-tiny")
 REQUIRED_API_KEY = os.getenv("SPACE_API_KEY", "").strip()
 
@@ -21,10 +31,9 @@ _pipeline = None
 
 
 def get_pipeline() -> BaseChronosPipeline:
-    """amazon/chronos-bolt-tiny 모델을 메모리에 1회만 로드합니다 (CPU/GPU 자동 호환)."""
+    """amazon/chronos-bolt-tiny 모델을 메모리에 1회 로드하고 재사용합니다."""
     global _pipeline
     if _pipeline is None:
-        # ZeroGPU 환경에서는 초기 부팅 시 CPU로 안전하게 로드 (chronos-bolt-tiny는 CPU에서도 0.3초 고속 추론)
         _pipeline = BaseChronosPipeline.from_pretrained(
             MODEL_ID,
             device_map="cpu",
@@ -34,7 +43,7 @@ def get_pipeline() -> BaseChronosPipeline:
 
 
 def run_chronos_quantiles(values: List[float], prediction_length: int = 10):
-    """과거 종가 리스트에서 향후 N거래일 P10 / P50 / P90 확률 밴드를 계산합니다."""
+    """과거 종가 리스트에서 향후 N거래일 P10(보수)·P50(중앙)·P90(낙관) 확률 밴드를 계산합니다."""
     clean_values = [float(v) for v in values if isinstance(v, (int, float)) and v > 0]
     if len(clean_values) < 10:
         raise ValueError("최소 10개 이상의 유효한 종가 데이터가 필요합니다.")
@@ -53,7 +62,7 @@ def run_chronos_quantiles(values: List[float], prediction_length: int = 10):
 
 
 # ── 1. FastAPI 서버 (우리 앱의 POST /predict 호출 전담) ──
-app = FastAPI(title="YT Scanner Chronos-Bolt API", version="2.0.0")
+app = FastAPI(title="YT Scanner Chronos-Bolt API", version="2.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -71,7 +80,7 @@ class ForecastRequest(BaseModel):
 def health_check():
     return {
         "ok": True,
-        "service": "yt-scanner-chronos-gradio-api",
+        "service": "yt-scanner-chronos-zerogpu-api",
         "model": MODEL_ID,
         "loaded": _pipeline is not None,
         "endpoint": "POST /predict",
@@ -106,7 +115,8 @@ def predict_stock_band(
         raise HTTPException(status_code=500, detail=f"Chronos 추론 오류: {str(e)[:180]}")
 
 
-# ── 2. Gradio UI (Hugging Face Space 상태 확인 & 브라우저 테스트 화면) ──
+# ── 2. Gradio UI (ZeroGPU @spaces.GPU 훅 충족 + 브라우저 테스트 화면) ──
+@spaces.GPU(duration=30)
 def gradio_test_fn(prices_csv: str, horizon: int):
     try:
         nums = [float(x.strip()) for x in str(prices_csv).replace("\n", ",").split(",") if x.strip()]
@@ -126,7 +136,7 @@ with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
         """
         # 📈 YT Scanner — Amazon Chronos-Bolt 시계열 예측 서버
         **유튜브 매매법 주식 종목 스캐너** 전용 `amazon/chronos-bolt-tiny` 서버가 정상 실행 중입니다!
-        - 앱 연동 주소: **`이 Space의 Direct URL + /predict`**
+        - 앱 연동 주소: **`https://hakdory75-yt-scanner-chronos.hf.space/predict`**
         """
     )
     with gr.Row():
