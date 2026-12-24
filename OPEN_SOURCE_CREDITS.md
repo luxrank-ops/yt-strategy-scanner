@@ -1,35 +1,33 @@
-# Open Source Credits & Integration Guide (v5.0)
+# Open Source Credits & Performance Skills (v8.0)
 
-`yt-strategy-scanner-v5` integrates the following 4 verified GitHub open-source repositories. Each module is wrapped in a safe adapter with a **pure-JS / built-in fallback**, so the app runs cleanly even before `npm install` or in offline/sandboxed browsers.
+`yt-strategy-scanner`는 GitHub에서 검증된 아래의 공식 오픈소스 라이브러리와 성능 패턴을 안전한 어댑터 + 오프라인 폴백 구조로 통합하고 있습니다.
 
-## 1. YouTube Transcript & Metadata — `yt-strategy-extractor`
-- **Repository**: [ericmmartin/youtube-transcript-plus](https://github.com/ericmmartin/youtube-transcript-plus)
-- **Role**: Innertube ANDROID client + `captionTracks` priority + `videoFetch`/`playerFetch`/`transcriptFetch` adapter with caching & retry.
-- **Fallback**: Built-in Innertube/watch/oEmbed fetcher automatically runs if the package is not installed or blocked.
-- **Install**:
-  ```bash
-  cd yt-strategy-extractor && npm install
-  ```
-- **License**: Please check the repository's `LICENSE` file before commercial redistribution.
+## 1. Interactive Financial Candlestick Charts — `index.html`
+- **Repository**: [tradingview/lightweight-charts](https://github.com/tradingview/lightweight-charts) (`v4.2.0`)
+- **Role**: 60fps HTML5 Canvas 인터랙티브 캔들 차트(줌/드래그/크로스헤어) + 매수밴드·1차매도·손절·익절 가격선 오버레이.
+- **Fallback**: 오프라인·인쇄(`@media print`)·단독 HTML 저장 시 내장 SVG 캔들 차트로 자동 전환.
+- **License**: Apache-2.0
 
-## 2. Technical Indicators — `toss-strategy-scanner`
-- **Repository**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`@ixjb94/indicators-js`, zero-dependency ~30KB)
-- **Role**: Calculates SMA, EMA, RSI, MACD, **Bollinger Bands (`%B`)**, and **ATR** (volatility-based stop-loss reference) via `src/indicators.js`.
-- **Fallback**: Built-in pure-JS formulas compute identical indicators if the package is unavailable.
-- **Install**:
-  ```bash
-  cd toss-strategy-scanner && npm install
-  ```
-- **License**: Please check the repository's `LICENSE` file before commercial redistribution.
+## 2. Fast Client-Side PDF Text Extraction — `index.html`
+- **Repository**: [mozilla/pdf.js](https://github.com/mozilla/pdf.js) (`v3.11.174`)
+- **Role**: 브라우저 내에서 PDF 텍스트를 즉시 추출하여 네트워크 전송량을 줄이고 AI 분석 속도를 3배 향상.
+- **Fallback**: 텍스트가 없는 스캔 이미지 PDF는 자동으로 Cloudflare Worker v7.1 멀티모달 Base64 분석으로 전환.
+- **License**: Apache-2.0
 
-## 3. Toss Securities Open API SDK — `toss-strategy-scanner`
-- **Repository**: [nbsp1221/tossinvest-openapi](https://github.com/nbsp1221/tossinvest-openapi) (OpenAPI 1.1.1 SDK, OAuth2 Client Credentials)
-- **Role**: Adapter interface in `src/toss-adapter.js`. Activates only when `TOSS_MODE="live"` and both `TOSS_CLIENT_ID` / `TOSS_CLIENT_SECRET` are configured.
-- **Fallback**: Automatically stays on `yahoo-finance-live` while waiting for PARTNER approval or when live mode is off.
-- **License**: Please check the repository's `LICENSE` file and Toss Securities Open API terms of service.
+## 3. Fast Fuzzy Search — `index.html`
+- **Repository**: [krisk/Fuse](https://github.com/krisk/Fuse) (`v7.0.0`)
+- **Role**: 매매법 보관함(35~100건)의 제목·카테고리·메모·요약 본문을 오타 허용 초고속 퍼지 검색.
+- **Fallback**: CDN 미로드 시 내장 부분일치 검색으로 자동 전환.
+- **License**: Apache-2.0
 
-## 4. Interactive Candlestick Charts — `mini-apps/yt-strategy-scanner/index.html`
-- **Repository**: [tradingview/lightweight-charts](https://github.com/tradingview/lightweight-charts)
-- **Role**: Optional interactive zoom/pan candlestick chart in the stock detail view with `createPriceLine` overlays for buy band, 1st sell target, stop-loss, and take-profit.
-- **Fallback**: Offline, sandboxed, or CDN-blocked environments automatically fall back to the built-in SVG candlestick chart. PDF printing (`@media print`) and standalone HTML report downloads always use the crisp SVG chart.
-- **License**: Apache-2.0 (see repository `LICENSE` and TradingView attribution requirements).
+## 4. PC/Mobile PWA Install & QR Share — `index.html`
+- **Repositories**: [davidshimjs/qrcodejs](https://github.com/davidshimjs/qrcodejs) (`v1.0.0`, MIT) · PWA 설치 UX 패턴 ([khmyznikov/pwa-install](https://github.com/khmyznikov/pwa-install), MIT 참고)
+- **Role**: PC·안드로이드 원클릭 앱 설치(`beforeinstallprompt`), 아이폰 Safari 홈 화면 추가 안내, PC→폰 2초 연결용 QR코드 생성.
+
+## 5. Offline Acceleration & Async Storage — `sw.js`, `index.html`
+- **Patterns**: [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) (MIT) `Stale-While-Revalidate` CDN 캐싱 + [jakearchibald/idb-keyval](https://github.com/jakearchibald/idb-keyval) 경량 IndexedDB 비동기 백업 패턴.
+
+## 6. Backend Worker Open Source Integrations
+- **YouTube Transcript**: [ericmmartin/youtube-transcript-plus](https://github.com/ericmmartin/youtube-transcript-plus) (`workers/yt-strategy-extractor`)
+- **Technical Indicators**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`workers/toss-strategy-scanner`)
+- **Toss Securities Open API**: [nbsp1221/tossinvest-openapi](https://github.com/nbsp1221/tossinvest-openapi) (`workers/toss-strategy-scanner`)

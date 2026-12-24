@@ -946,6 +946,102 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition: none !important; }
     }
+
+    /* ── v8.0 PC/폰 원클릭 앱 설치 버튼 & QR 모달 ── */
+    .install-btn {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(56, 189, 248, 0.22)) !important;
+      border-color: rgba(52, 211, 153, 0.65) !important;
+      color: #ecfdf5 !important;
+      font-weight: 800 !important;
+    }
+    .install-btn:hover {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.36), rgba(56, 189, 248, 0.32)) !important;
+      transform: translateY(-1px);
+    }
+    .install-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .install-modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--bg-1);
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      color: var(--text-0);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .install-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .install-modal-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-0);
+    }
+    .install-qr-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--line);
+      margin: 12px 0;
+    }
+    .install-qr-box {
+      width: 168px;
+      height: 168px;
+      padding: 8px;
+      border-radius: 12px;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .install-qr-box img, .install-qr-box canvas {
+      width: 152px !important;
+      height: 152px !important;
+      display: block;
+    }
+    .install-steps {
+      margin: 10px 0 0;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(7, 11, 20, 0.72);
+      border: 1px solid var(--line);
+      font-size: 12.5px;
+      color: var(--text-1);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .install-steps strong { color: var(--accent-bright); }
+    .install-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .install-actions .btn { flex: 1 1 auto; }
+    @media print {
+      .install-btn, .install-modal-backdrop { display: none !important; }
+    }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -981,6 +1077,10 @@
           <span class="dot" aria-hidden="true"></span>
           <span class="h-name">3단계 시세 스캐너</span>
           <span class="h-state">확인 중</span>
+        </button>
+        <button type="button" class="health-badge install-btn" id="btnAppInstall" title="PC 또는 휴대폰에 앱으로 설치하기">
+          <span aria-hidden="true">📲</span>
+          <span class="h-name">PC·폰 앱 설치</span>
         </button>
       </div>
     </div>
@@ -2898,11 +2998,31 @@
         });
 
         var q = String(state.libSearch || '').toLowerCase().trim();
-        var filtered = state.savedStrategies.filter(function (item) {
-          var catOk = state.libCategory === 'ALL' || String(item.category || '기타') === state.libCategory;
-          var qOk = !q || String(item.name || '').toLowerCase().indexOf(q) >= 0 || String(item.memo || '').toLowerCase().indexOf(q) >= 0;
-          return catOk && qOk;
+        var catFiltered = state.savedStrategies.filter(function (item) {
+          return state.libCategory === 'ALL' || String(item.category || '기타') === state.libCategory;
         });
+        var filtered;
+        if (!q) {
+          filtered = catFiltered;
+        } else if (window.Fuse && typeof window.Fuse === 'function' && catFiltered.length > 0) {
+          /* GitHub 검증 스킬(krisk/Fuse): 오타 허용·요약 본문 포함 초고속 퍼지 검색 */
+          try {
+            var fuse = new window.Fuse(catFiltered, {
+              keys: ['name', 'title', 'category', 'memo', 'strategy.summary', 'strategy.coreLogic'],
+              threshold: 0.35,
+              ignoreLocation: true
+            });
+            filtered = fuse.search(q).map(function (r) { return r.item; });
+          } catch (e) {
+            filtered = catFiltered.filter(function (item) {
+              return String(item.name || '').toLowerCase().indexOf(q) >= 0 || String(item.memo || '').toLowerCase().indexOf(q) >= 0;
+            });
+          }
+        } else {
+          filtered = catFiltered.filter(function (item) {
+            return String(item.name || '').toLowerCase().indexOf(q) >= 0 || String(item.memo || '').toLowerCase().indexOf(q) >= 0;
+          });
+        }
 
         listEl.innerHTML = '';
         filtered.forEach(function (item) {
@@ -2954,7 +3074,8 @@
         activeTvChart = null;
       }
       function tryLoadLightweightCharts(cb) {
-        if (USE_DIRECT_WORKER) { cb(null); return; }
+        /* v8.0 성능 봉인 해제: HTTPS/로컬 웹 환경에서 TradingView 60fps 캔들 차트 활성화 (오프라인 시 SVG 자동 폴백) */
+        if (typeof location !== 'undefined' && location.protocol === 'file:') { cb(null); return; }
         if (window.LightweightCharts && typeof window.LightweightCharts.createChart === 'function') {
           cb(window.LightweightCharts);
           return;
@@ -3158,7 +3279,8 @@
       var MAX_PDF_BIN_BYTES = 6 * 1024 * 1024;
 
       function tryLoadPdfJs(cb) {
-        if (USE_DIRECT_WORKER) { cb(null); return; }
+        /* v8.0 성능 봉인 해제: 브라우저 내 Mozilla PDF.js 고속 텍스트 추출 활성화 (스캔 PDF는 Base64 자동 폴백) */
+        if (typeof location !== 'undefined' && location.protocol === 'file:') { cb(null); return; }
         if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === 'function') {
           cb(window.pdfjsLib);
           return;
@@ -3436,13 +3558,218 @@
       try { boot(); } catch (e) { setNotice('scanStatus', 'warn', '화면을 초기화하는 중 문제가 발생했습니다. 새로고침해 주세요.'); }
     })();
   </script>
+<div id="installModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
+  <div class="install-modal">
+    <div class="install-modal-head">
+      <h3 class="install-modal-title" id="installModalTitle">📲 PC · 휴대폰 앱으로 설치하기</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseInstallModal">닫기</button>
+    </div>
+    <p class="field-hint" id="installStatusMsg">이 웹앱을 PC 바탕화면이나 휴대폰 홈 화면에 설치하면 일반 앱처럼 아이콘으로 바로 실행되고, 업데이트도 자동 반영됩니다.</p>
+
+    <div class="install-actions">
+      <button type="button" class="btn btn-primary" id="btnNativeInstall">⚡ 지금 바로 이 기기에 설치</button>
+      <button type="button" class="btn btn-ghost" id="btnCopyAppUrl">🔗 앱 주소 복사</button>
+    </div>
+
+    <div class="install-qr-card">
+      <div class="install-qr-box" id="installQrBox" aria-label="모바일 접속용 QR 코드">
+        <span style="color:#475569;font-size:12px;">QR 생성 중…</span>
+      </div>
+      <div class="field-hint" style="text-align:center;">
+        <strong>휴대폰 카메라로 위 QR코드를 스캔</strong>하면<br />
+        스마트폰에서 2초 만에 열고 바로 설치할 수 있습니다!
+      </div>
+    </div>
+
+    <div class="install-steps" id="installGuideBox">
+      <div><strong>💻 PC (Chrome · Edge)</strong>: 위 <b>[지금 바로 이 기기에 설치]</b> 버튼 클릭 (또는 주소창 오른쪽 끝 <b>앱 설치 아이콘</b> 클릭)</div>
+      <div><strong>🤖 안드로이드 (Chrome · 삼성 인터넷)</strong>: QR 스캔 후 <b>[지금 바로 이 기기에 설치]</b> 클릭 또는 우측 상단 <b>⋮ → 앱 설치</b></div>
+      <div><strong>🍎 아이폰 (Safari)</strong>: QR 스캔 → 화면 하단 <b>공유(□↑)</b> → <b>「홈 화면에 추가」</b> 터치</div>
+    </div>
+  </div>
+</div>
+
 <script>
   (function () {
+    /* 1. Service Worker 등록 (v8.0 Workbox SWR 고속 오프라인 캐시) */
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
       });
     }
+
+    /* 2. GitHub 검증 스킬 지연 로드: Fuse.js(퍼지 검색) + QRCode.js(모바일 QR 설치) */
+    function loadScriptOnce(id, src, cb) {
+      if (document.getElementById(id)) { if (cb) cb(); return; }
+      try {
+        var s = document.createElement('script');
+        s.id = id;
+        s.src = src;
+        s.async = true;
+        s.onload = function () { if (cb) cb(); };
+        s.onerror = function () { if (cb) cb(); };
+        document.head.appendChild(s);
+      } catch (e) { if (cb) cb(); }
+    }
+
+    window.addEventListener('load', function () {
+      if (location.protocol !== 'file:') {
+        loadScriptOnce('skill-fuse-js', 'https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js');
+      }
+    });
+
+    /* 3. IndexedDB 경량 비동기 백업 (idb-keyval 패턴 — localStorage 용량·속도 보완) */
+    (function setupIdbBackup() {
+      if (!('indexedDB' in window)) return;
+      try {
+        var openReq = indexedDB.open('yt-strategy-scanner-idb', 1);
+        openReq.onupgradeneeded = function () {
+          var db = openReq.result;
+          if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+        };
+        openReq.onsuccess = function () {
+          var db = openReq.result;
+          window.__idbPut = function (key, val) {
+            try {
+              var tx = db.transaction('kv', 'readwrite');
+              tx.objectStore('kv').put(val, key);
+            } catch (e) {}
+          };
+          /* 초기 백업 동기화 */
+          try {
+            var libRaw = localStorage.getItem('yt_scanner_saved_strategies_v4');
+            if (libRaw) window.__idbPut('saved_strategies_backup', libRaw);
+          } catch (e) {}
+        };
+      } catch (e) {}
+    })();
+
+    /* 4. PC·폰 원클릭 PWA 설치 프롬프트 + QR코드 모달 제어 */
+    var deferredPrompt = null;
+    var installBtn = document.getElementById('btnAppInstall');
+    var backdrop = document.getElementById('installModalBackdrop');
+    var closeBtn = document.getElementById('btnCloseInstallModal');
+    var nativeBtn = document.getElementById('btnNativeInstall');
+    var copyBtn = document.getElementById('btnCopyAppUrl');
+    var statusMsg = document.getElementById('installStatusMsg');
+    var qrBox = document.getElementById('installQrBox');
+    var appUrl = (location.protocol === 'https:' || location.protocol === 'http:')
+      ? (location.origin + location.pathname)
+      : 'https://luxrank-ops.github.io/yt-strategy-scanner/';
+    var qrRendered = false;
+
+    function isIosDevice() {
+      return /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    }
+    function isStandaloneMode() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+
+    function updateInstallUiState() {
+      if (!nativeBtn || !statusMsg) return;
+      if (isStandaloneMode()) {
+        nativeBtn.textContent = '✅ 이미 앱으로 설치되어 실행 중입니다';
+        nativeBtn.disabled = true;
+        statusMsg.textContent = '현재 독립 앱(PWA) 모드로 완벽하게 실행 중입니다! 아래 QR로 다른 기기에도 설치할 수 있습니다.';
+        if (installBtn) {
+          var nameSpan = installBtn.querySelector('.h-name');
+          if (nameSpan) nameSpan.textContent = '앱 실행 중';
+        }
+      } else if (deferredPrompt) {
+        nativeBtn.textContent = '⚡ 지금 바로 이 기기에 설치';
+        nativeBtn.disabled = false;
+        statusMsg.textContent = '원클릭 설치가 준비되었습니다! 아래 버튼을 누르면 즉시 앱이 설치됩니다.';
+      } else if (isIosDevice()) {
+        nativeBtn.textContent = '🍎 아이폰: 하단 공유(□↑) → 홈 화면에 추가';
+        nativeBtn.disabled = false;
+        statusMsg.textContent = '아이폰 Safari에서는 화면 아래 공유 버튼(□↑)을 누른 뒤 「홈 화면에 추가」를 선택해 주세요.';
+      } else {
+        nativeBtn.textContent = '💡 브라우저 주소창의 설치 아이콘 안내 보기';
+        nativeBtn.disabled = false;
+        statusMsg.textContent = '이미 설치되었거나 브라우저가 주소창 설치 아이콘(🖥️↓)을 표시 중입니다. 아래 안내를 참고하거나 QR로 폰에 설치해 보세요!';
+      }
+    }
+
+    function renderQrCode() {
+      if (qrRendered || !qrBox) return;
+      loadScriptOnce('skill-qrcode-js', 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js', function () {
+        if (window.QRCode && typeof window.QRCode === 'function') {
+          try {
+            qrBox.innerHTML = '';
+            new window.QRCode(qrBox, {
+              text: appUrl,
+              width: 152,
+              height: 152,
+              colorDark: '#0f172a',
+              colorLight: '#ffffff',
+              correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : 0
+            });
+            qrRendered = true;
+            return;
+          } catch (e) {}
+        }
+        qrBox.innerHTML = '<div style="font-size:11px;color:#0f172a;text-align:center;word-break:break-all;padding:6px;">' + appUrl + '</div>';
+      });
+    }
+
+    function openInstallModal() {
+      if (!backdrop) return;
+      updateInstallUiState();
+      backdrop.classList.remove('hidden');
+      renderQrCode();
+    }
+    function closeInstallModal() {
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      updateInstallUiState();
+    });
+
+    window.addEventListener('appinstalled', function () {
+      deferredPrompt = null;
+      updateInstallUiState();
+      if (statusMsg) statusMsg.textContent = '🎉 앱 설치가 완료되었습니다! 바탕화면 또는 홈 화면 아이콘에서 바로 실행해 보세요.';
+    });
+
+    if (installBtn) installBtn.addEventListener('click', openInstallModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeInstallModal);
+    if (backdrop) {
+      backdrop.addEventListener('click', function (e) {
+        if (e.target === backdrop) closeInstallModal();
+      });
+    }
+    if (nativeBtn) {
+      nativeBtn.addEventListener('click', function () {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function (choice) {
+            if (choice && choice.outcome === 'accepted') {
+              if (statusMsg) statusMsg.textContent = '🎉 설치를 승인하셨습니다! 잠시 후 홈 화면/바탕화면에 앱 아이콘이 생성됩니다.';
+            }
+            deferredPrompt = null;
+            updateInstallUiState();
+          }).catch(function () {});
+        } else {
+          var guide = document.getElementById('installGuideBox');
+          if (guide && guide.scrollIntoView) guide.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+    if (copyBtn) {
+      copyBtn.addEventListener('click', function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(appUrl).then(function () {
+            copyBtn.textContent = '✅ 주소 복사됨!';
+            setTimeout(function () { copyBtn.textContent = '🔗 앱 주소 복사'; }, 2000);
+          }).catch(function () {});
+        }
+      });
+    }
+
+    updateInstallUiState();
   })();
 </script>
 </body>
