@@ -33,6 +33,11 @@
 - **Interactive Analytics Charts**: [chartjs/Chart.js](https://github.com/chartjs/Chart.js) (MIT) — 거시 민감도 상관계수 차트 & 보유 포트폴리오 수익률 시각화 (`index.html`)
 - **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
 
+## 9. Security Auth, Cron Alerts & 1-Year Strategy Backtester (v14.0 ~ v17.0)
+- **Web-Crypto JWT Authentication**: [panva/jose](https://github.com/panva/jose) (`v6.x`, MIT) — Cloudflare Workers 네이티브 HS256 JWT 발급·검증 + WebCrypto PBKDF2-SHA256(100,000회) PIN 해싱 & AES-GCM-256 텔레그램 토큰 암호화 (`workers/yt-strategy-extractor/src/security.js`)
+- **Automated 5-Min Cron & Telegram Alerts**: Cloudflare Workers Cron Triggers (`*/5 * * * 1-5`) + `sindresorhus/p-retry` 재시도 Telegram Bot API 알림 (`workers/yt-strategy-extractor/src/alerts-cron.js`)
+- **1-Year Historical Backtesting & Dynamic Universe**: `simple-statistics` + `MikeMcl/decimal.js` 기반 250거래일 실일봉 복리 수익률·MDD·Sharpe·Profit Factor 백테스터 + 거래대금 상위 동적 종목 풀 (`workers/toss-strategy-scanner/src/backtest.js`, `js/backtest-ui.js`)
+
 ## 8. Commercial-Grade Fintech UI & Design System (v12.0)
 - **Korean & Financial Numeric Webfont**: [orioncactus/pretendard](https://github.com/orioncactus/pretendard) (`v1.3.9` Variable Dynamic Subset, OFL-1.1) — 국내 최상위 상용 금융 앱 표준 가변 폰트 및 `tabular-nums` 숫자 가독성 최적화 (`index.html`)
 - **Vector Icon System**: [lucide-icons/lucide](https://github.com/lucide-icons/lucide) (`v1`, ISC) — 상단·하단 앱 네비게이션, 기능별 구분선, 테마 토글용 초선명 벡터 아이콘 (`index.html`)

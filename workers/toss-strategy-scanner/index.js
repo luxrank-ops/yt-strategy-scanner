@@ -7,12 +7,13 @@ import {
   MACRO_EVENTS,
   MACRO_OUTCOMES,
 } from './src/macro-eod.js';
+import { runStrategyBacktest, fetchDynamicTopStocks } from './src/backtest.js';
 
 // ==========================================
-// toss-strategy-scanner (v6.0.0)
-// 1. POST /api/scan          : 국내(KOSPI/KOSDAQ)·미국 40종목 실시간 일봉 스캔 (기존 기능 100% 유지)
-// 2. POST /api/analyze-stock : 임의 종목(국내·미국 전 종목) 6개월 정밀 기술적 분석 +
-//                              내 보관함 저장 매매법 전체 자동 대조 & Top 3 최적 매매전략 추천
+// toss-strategy-scanner (v8.0.0)
+// 1. POST /api/scan          : 국내(KOSPI/KOSDAQ)·미국 동적 확장 풀(최대 64종목) 실시간 일봉 스캔
+// 2. POST /api/analyze-stock : 임의 종목(국내·미국 전 종목) 6개월 정밀 기술적 분석 + Top 3 매칭
+// 3. POST /api/backtest      : 1년(250거래일) 실일봉 매매법 과거 수익률 백테스터 (승률·MDD·Sharpe·자산곡선)
 // ==========================================
 
 const CORS_HEADERS = {
@@ -22,7 +23,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '7.0.0';
+const VERSION = '8.0.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
@@ -1311,16 +1312,59 @@ async function handleEodReview(request) {
   });
 }
 
+async function handleBacktest(request) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
+  const st = normalizeStrategy(body?.strategy || body || {});
+  const query = String(body?.query || '').trim();
+
+  let targets = [];
+  if (query) {
+    const resolved = await resolveStockQuery(query);
+    if (!resolved) return jsonResponse({ error: 'stock_not_found', message: `‘${query}’ 종목을 찾지 못했습니다.` }, 404);
+    targets = [resolved];
+  } else {
+    const dynamicExtras = await fetchDynamicTopStocks();
+    const seen = new Set();
+    const combined = [...UNIVERSE, ...dynamicExtras].filter((u) => {
+      if (!u || seen.has(u.symbol)) return false;
+      seen.add(u.symbol);
+      return matchesMarket(u, st.market);
+    });
+    // 빠르고 대표성 있는 1년 백테스트를 위해 대표 주도주 8종목 선정
+    const priorityCodes = ['005930', '000660', '012450', '005380', '196170', '277810', 'NVDA', 'TSLA', 'PLTR', 'AAPL'];
+    const prioritized = combined.filter((u) => priorityCodes.includes(u.code));
+    targets = (prioritized.length >= 4 ? prioritized : combined).slice(0, 8);
+  }
+
+  const report = await runStrategyBacktest({
+    targets,
+    strategy: st,
+    fetchYahooChart,
+    parseChart,
+  });
+  return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...report });
+}
+
 async function handleScan(request, env) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
   const st = normalizeStrategy(body?.strategy || body || {});
 
-  const targets = UNIVERSE.filter((u) => matchesMarket(u, st.market));
+  // v8.0 동적 확장 유니버스 (기존 40종목 + 국내 주도주/거래대금 상위 + 미국 AI 주도주, 최대 64종목)
+  const dynamicExtras = await fetchDynamicTopStocks();
+  const seenSyms = new Set();
+  const expandedUniverse = [...UNIVERSE, ...dynamicExtras].filter((u) => {
+    if (!u || !u.symbol || seenSyms.has(u.symbol)) return false;
+    seenSyms.add(u.symbol);
+    return true;
+  });
+
+  const targets = expandedUniverse.filter((u) => matchesMarket(u, st.market)).slice(0, 64);
   const results = [];
   const failed = [];
 
-  const BATCH = 6;
+  const BATCH = 8;
   for (let i = 0; i < targets.length; i += BATCH) {
     const batch = targets.slice(i, i + BATCH);
     const settled = await Promise.allSettled(batch.map(async (item) => {
@@ -1349,7 +1393,7 @@ async function handleScan(request, env) {
   }
 
   results.sort((a, b) => b.score - a.score || b.volRatio - a.volRatio || Math.abs(b.changePct) - Math.abs(a.changePct));
-  const top = results.slice(0, UNIVERSE.length);
+  const top = results.slice(0, targets.length);
 
   return jsonResponse({
     service: 'toss-strategy-scanner',
@@ -1359,6 +1403,7 @@ async function handleScan(request, env) {
     source: DATA_SOURCE,
     count: top.length,
     requestedCount: targets.length,
+    dynamicPoolSize: expandedUniverse.length,
     failedCount: failed.length,
     failedSymbols: failed.map((f) => f.symbol),
     universeBreakdown: UNIVERSE_BREAKDOWN,
@@ -1388,8 +1433,17 @@ export default {
         universeCount: UNIVERSE.length,
         universeBreakdown: UNIVERSE_BREAKDOWN,
         supportedMarkets: VALID_MARKETS,
-        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review'],
+        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review', 'POST /api/backtest'],
       });
+    }
+
+    if (url.pathname === '/api/backtest') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleBacktest(request);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
     }
 
     if (url.pathname === '/api/market-overview') {

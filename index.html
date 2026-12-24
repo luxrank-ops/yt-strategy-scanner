@@ -2873,6 +2873,7 @@
           <p class="field-hint">거래량 배율은 20일 평균 대비, %는 현재가 기준입니다. 바꾼 값은 이 기기에 자동 저장돼요.</p>
 
           <button id="scanBtn" class="btn btn-primary btn-block mt-12" type="button">조건으로 스캔하기</button>
+          <button id="btnOpenBacktest" class="btn btn-ghost btn-block mt-10" type="button" style="border-color:rgba(56,189,248,0.55);color:var(--blue);">📈 이 매매법 1년 과거 수익률 백테스트 검증</button>
           <button id="openSaveBtn" class="btn btn-ghost btn-block mt-10" type="button">현재 조건을 카테고리에 저장</button>
           <div id="savePanel" class="save-panel hidden">
             <div class="field">
@@ -3232,8 +3233,46 @@
     </div>
   </div>
 
-  <!-- v14.0 보안 모듈 (메인 스크립트보다 먼저 로드하여 fetch 인증 인터셉터 즉시 가동!) -->
+  <!-- v16.0 매매법 1년 과거 수익률 백테스트 리포트 모달 -->
+  <div id="backtestModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="btModalTitle">
+    <div class="install-modal trade-hub-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill" id="btGradeBadge">simple-statistics · decimal.js 1년 검증</span>
+          <h3 class="install-modal-title" id="btModalTitle" style="margin-top:4px;">📈 매매법 1년 과거 수익률 백테스터</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseBacktestModal">✕ 닫기</button>
+      </div>
+
+      <div class="sa-search-row" style="margin-top:0;">
+        <input id="btQueryInput" class="input" type="text" placeholder="비워두면 대표 주도주 8종목 종합 검증 / 특정 종목 입력 가능 (예: 삼성전자, NVDA)" />
+        <button type="button" class="btn btn-primary" id="btnRunBacktestExec">📈 1년 백테스트 실행</button>
+      </div>
+
+      <div id="btStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+
+      <div id="btResultWrap" class="hidden" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div class="d-v3-box" id="btVerdictBox" style="border-color:rgba(52,211,153,0.5);font-weight:700;">-</div>
+        <div class="sa-ind-grid">
+          <div class="sa-ind-item"><span class="sa-ind-k">승률 (승/패)</span><span class="sa-ind-v" id="btKpiWin">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">복리 누적 수익률</span><span class="sa-ind-v" id="btKpiRet">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">최대 낙폭 (MDD)</span><span class="sa-ind-v" id="btKpiMdd" style="color:#f87171;">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">손익비 (Profit Factor)</span><span class="sa-ind-v" id="btKpiPf">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">샤프지수 (Sharpe)</span><span class="sa-ind-v" id="btKpiSharpe">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">총 시뮬레이션 거래</span><span class="sa-ind-v" id="btKpiTrades">-</span></div>
+        </div>
+        <div class="chartjs-wrap" style="height:210px;">
+          <canvas id="btEquityCanvas"></canvas>
+        </div>
+        <div class="field-hint" style="font-weight:700;">최근 1년 시뮬레이션 체결 이력 (왕복 수수료·슬리피지 0.25% 반영)</div>
+        <div id="btTradesList" class="pdf-list" style="margin-top:0;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- v14.0 보안·알림 모듈 & v16.0 백테스트·차트 테마 동기화 모듈 -->
   <script src="./js/security-alerts.js"></script>
+  <script src="./js/backtest-ui.js" defer></script>
 
   <script>
     (function () {
@@ -5458,12 +5497,17 @@
               }).filter(Boolean);
               if (candles.length >= 2) {
                 container.innerHTML = '';
+                var isLightNow = document.documentElement.getAttribute('data-theme') === 'light';
                 var chart = LWC.createChart(container, {
                   width: container.clientWidth || 680,
                   height: 250,
-                  layout: { background: { color: 'transparent' }, textColor: '#cbd5e1' },
-                  grid: { vertLines: { color: 'rgba(148,163,184,0.12)' }, horzLines: { color: 'rgba(148,163,184,0.12)' } }
+                  layout: { background: { color: 'transparent' }, textColor: isLightNow ? '#1e293b' : '#cbd5e1' },
+                  grid: {
+                    vertLines: { color: isLightNow ? 'rgba(15,23,42,0.10)' : 'rgba(148,163,184,0.14)' },
+                    horzLines: { color: isLightNow ? 'rgba(15,23,42,0.10)' : 'rgba(148,163,184,0.14)' }
+                  }
                 });
+                window.__saTvChart = chart;
                 var candleOpts = {
                   upColor: '#ef4444', downColor: '#2563eb',
                   borderVisible: true, borderUpColor: '#ef4444', borderDownColor: '#2563eb',
