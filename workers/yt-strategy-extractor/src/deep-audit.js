@@ -93,12 +93,17 @@ async function runCheck(id, name, fn) {
   }
 }
 
-async function fetchJsonTimeout(url, opts = {}, ms = 12000) {
+async function fetchScannerJson(env, path, opts = {}, ms = 14000) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    const r = await fetch(url, { ...opts, signal: ctrl.signal });
-    const d = await r.json();
+    // Cloudflare 공식 Service Binding 우선 호출 (동일 계정 Error 1042 원천 차단, 0ms 내부 직결)
+    const r = (env && env.SCANNER_SERVICE && typeof env.SCANNER_SERVICE.fetch === 'function')
+      ? await env.SCANNER_SERVICE.fetch(`https://scanner.internal${path}`, { ...opts, signal: ctrl.signal })
+      : await fetch(`${SCANNER_BASE}${path}`, { ...opts, signal: ctrl.signal });
+    const text = await r.text();
+    let d;
+    try { d = JSON.parse(text); } catch { throw new Error(`HTTP ${r.status} ${text.slice(0, 120)}`); }
     if (!r.ok) throw new Error(`HTTP ${r.status} ${d?.message || d?.error || ''}`);
     return d;
   } finally {
@@ -136,7 +141,7 @@ export async function handleSystemDeepAudit(request, env, jsonResponse) {
     // 1. KV 저장소 & 핵심 바인딩
     runCheck('kv_storage', '1. 클라우드 KV 저장소 · 환경 바인딩', async () => {
       if (!env?.LEARNING_KV) throw new Error('LEARNING_KV 바인딩 누락');
-      const raw = await env.LEARNING_KV.get('saved_strategies_v4');
+      const raw = await env.LEARNING_KV.get('saved_strategies');
       const arr = raw ? JSON.parse(raw) : [];
       const hasGemini = Boolean(env?.GEMINI_API_KEY);
       if (!hasGemini) return { status: 'warn', detail: `KV 정상(보관함 ${arr.length}건) · GEMINI_API_KEY 미설정` };
@@ -192,21 +197,21 @@ export async function handleSystemDeepAudit(request, env, jsonResponse) {
       };
     }),
 
-    // 6. 시세 스캐너 Worker v8.0 생존 및 엔드포인트 계약
+    // 6. 시세 스캐너 Worker v8.0 생존 및 엔드포인트 계약 (Service Binding 직결)
     runCheck('scanner_health', '6. 시세 스캐너 Worker v8.0 생존 · 계약', async () => {
-      const d = await fetchJsonTimeout(`${SCANNER_BASE}/`, { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
+      const d = await fetchScannerJson(env, '/', { headers: { 'User-Agent': 'Mozilla/5.0' } }, 8000);
       const parsed = ScannerHealthSchema.safeParse(d);
       if (!parsed.success) throw new Error(`Zod 계약 위반: ${parsed.error.issues[0]?.message}`);
-      return { status: 'pass', detail: `v${d.version} 정상 · 엔드포인트 ${d.endpoints.length}종 확인` };
+      return { status: 'pass', detail: `v${d.version} 정상 (Service Binding 직결) · 엔드포인트 ${d.endpoints.length}종 확인` };
     }),
 
     // 7. 임의 종목 정밀진단 + 미국 금융 이벤트 (Zod 검증)
     runCheck('single_stock_analyzer', '7. 임의 종목 정밀진단 · 미국 이벤트 Zod 검증', async () => {
-      const d = await fetchJsonTimeout(`${SCANNER_BASE}/api/analyze-stock`, {
+      const d = await fetchScannerJson(env, '/api/analyze-stock', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
         body: JSON.stringify({ query: '삼성전자', macroEvent: 'fomc', macroOutcome: 'inline', strategies: [] }),
-      }, 12000);
+      }, 14000);
       const parsed = AnalyzeStockSchema.safeParse(d);
       if (!parsed.success) throw new Error(`Zod 계약 위반: ${parsed.error.issues[0]?.message}`);
       return { status: 'pass', detail: `삼성전자 ${Math.round(d.stock.price).toLocaleString('ko-KR')}원 · 최적 매매법 ${d.topMatches.length}건 · FOMC 민감도 정상` };
@@ -214,14 +219,14 @@ export async function handleSystemDeepAudit(request, env, jsonResponse) {
 
     // 8. 1년(250일) 과거 수익률 백테스터 (0건 시그널 버그 재발 원천 차단!)
     runCheck('backtest_1y', '8. 1년 과거 수익률 백테스터 Zod 검증', async () => {
-      const d = await fetchJsonTimeout(`${SCANNER_BASE}/api/backtest`, {
+      const d = await fetchScannerJson(env, '/api/backtest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
         body: JSON.stringify({
           query: '삼성전자',
           strategy: { maRule: 'PRICE_NEAR_MA20', rsiMin: 30, rsiMax: 70, volumeRatio: 0.9, stopLossPct: 5, sellTargetPct: 8, takeProfitPct: 15 },
         }),
-      }, 14000);
+      }, 16000);
       const parsed = BacktestSchema.safeParse(d);
       if (!parsed.success) throw new Error(`Zod 계약 위반(거래수/지표 누락): ${parsed.error.issues[0]?.message}`);
       return { status: 'pass', detail: `삼성전자 1년 ${d.metrics.totalTrades}회 시뮬레이션 정상 (승률 ${d.metrics.winRatePct}% · MDD ${d.metrics.maxDrawdownPct}%)` };

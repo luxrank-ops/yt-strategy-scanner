@@ -96,14 +96,14 @@ async function runViewportAudit(browser, name, viewport) {
 
   // 2. 핵심 모달 열기 & 닫기 검증 (HF AI 모달 + 앱 설치 모달 + 테마 전환)
   await page.click('#btnHfConfig');
-  await page.waitForSelector('#hfModalBackdrop:not(.hidden)', { timeout: 5000 });
+  await page.waitForSelector('#hfModalBackdrop', { state: 'visible', timeout: 5000 });
   await page.click('#btnCloseHfModal');
-  await page.waitForSelector('#hfModalBackdrop.hidden', { timeout: 5000 });
+  await page.waitForSelector('#hfModalBackdrop', { state: 'hidden', timeout: 5000 });
 
   await page.click('#btnAppInstall');
-  await page.waitForSelector('#installModalBackdrop:not(.hidden)', { timeout: 5000 });
-  await page.keyboard.press('Escape');
-  await page.click('#btnCloseInstallModal').catch(() => {});
+  await page.waitForSelector('#installModalBackdrop', { state: 'visible', timeout: 5000 });
+  await page.click('#btnCloseInstallModal');
+  await page.waitForSelector('#installModalBackdrop', { state: 'hidden', timeout: 5000 });
 
   // 3. 다크 <-> 라이트 테마 전환 검증
   const themeBefore = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));

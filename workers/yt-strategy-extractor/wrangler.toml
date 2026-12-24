@@ -12,6 +12,11 @@ id = "5d988fcb80e64c13a049e124315162c7"
 name = "ANALYZER_MEMORY"
 class_name = "AnalyzerMemory"
 
+# v19.0 Cloudflare 공식 Service Binding (동일 계정 Worker 간 Error 1042 없이 0ms 내부 직결)
+[[services]]
+binding = "SCANNER_SERVICE"
+service = "toss-strategy-scanner"
+
 # 평일 장중 5분 자동 감시 Cron Trigger (v15.0: 한국장 09:00~15:35 & 미국장 22:25~05:10 KST)
 [triggers]
 crons = ["*/5 * * * 1-5"]
