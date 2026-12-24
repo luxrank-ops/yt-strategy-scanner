@@ -34,6 +34,8 @@
 - **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
 
 ## 7. Backend Worker Open Source Integrations
+- **Exact Financial Precision Math**: [MikeMcl/decimal.js](https://github.com/MikeMcl/decimal.js) (`v10.6.0`, MIT) — 시드·환율·분할 주수·손익 정밀 연산 (`workers/yt-strategy-extractor`)
+- **Fault-Tolerant Retry Engine**: [sindresorhus/p-retry](https://github.com/sindresorhus/p-retry) (`v9.0.0`, MIT) — 환율·KIS 주문 API 일시 장애 지수 백오프 자동 복구 (`workers/yt-strategy-extractor`)
 - **Advanced Technical Signals**: [bennycode/trading-signals](https://github.com/bennycode/trading-signals) (`v8.4.1`) — ADX(14), CCI(20), Stochastic(14,3) 정밀 기술적 지표 계산 (`workers/toss-strategy-scanner`)
 - **Fast Indicators**: [ixjb94/indicators-js](https://github.com/ixjb94/indicators-js) (`v1.0.1`) — SMA/EMA/RSI/MACD/Bollinger/ATR (`workers/toss-strategy-scanner`)
 - **YouTube Transcript**: [ericmmartin/youtube-transcript-plus](https://github.com/ericmmartin/youtube-transcript-plus) (`workers/yt-strategy-extractor`)

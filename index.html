@@ -1267,6 +1267,92 @@
       background: rgba(7, 11, 20, 0.7);
       border: 1px solid var(--line);
     }
+    /* ── v11.0 A·B·C 매매 실행 버튼 & 통합 모달 · 킬스위치 ── */
+    .trade-abc-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+    .trade-abc-btn {
+      padding: 8px 6px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .trade-abc-btn:hover { transform: translateY(-1px); }
+    .trade-btn-a {
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #a7f3d0;
+    }
+    .trade-btn-b {
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      color: #bae6fd;
+    }
+    .trade-btn-c {
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+    .trade-hub-modal {
+      max-width: 640px !important;
+    }
+    .trade-hub-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+    .trade-hub-tab {
+      padding: 9px 8px;
+      border-radius: 11px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.78);
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .trade-hub-tab.active-a { border-color: #34d399; background: rgba(16, 185, 129, 0.2); color: #ecfdf5; }
+    .trade-hub-tab.active-b { border-color: #38bdf8; background: rgba(56, 189, 248, 0.2); color: #f0f9ff; }
+    .trade-hub-tab.active-c { border-color: #fbbf24; background: rgba(245, 158, 11, 0.2); color: #fffbeb; }
+    .kill-banner {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(248, 113, 113, 0.7);
+      background: rgba(239, 68, 68, 0.18);
+      color: #fecaca;
+      font-size: 12.5px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .kill-btn-danger {
+      background: rgba(239, 68, 68, 0.22) !important;
+      border: 1px solid rgba(248, 113, 113, 0.75) !important;
+      color: #fecaca !important;
+      font-weight: 900 !important;
+    }
+    .kill-btn-safe {
+      background: rgba(16, 185, 129, 0.22) !important;
+      border: 1px solid rgba(52, 211, 153, 0.7) !important;
+      color: #a7f3d0 !important;
+      font-weight: 900 !important;
+    }
+    @media print {
+      .trade-abc-row, .kill-banner { display: none !important; }
+    }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1415,6 +1501,51 @@
 
       <div id="eodStatus" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="eodReportArea" class="sa-result hidden"></div>
+
+      <!-- v11.0 가상 시드 자동매매(B안) & KIS 예약 자동매매 관리함(C안) + 긴급 킬스위치 -->
+      <div class="d-v3-box" style="margin-top:14px;border-color:rgba(245,158,11,0.45);" id="tradeControlCenter">
+        <div class="lib-item-top" style="margin-bottom:8px;">
+          <div>
+            <h4 style="margin:0;">🛡️ A·B·C 자동매매 안전 관제센터 (가상 계좌 · KIS 예약 · 긴급 킬스위치)</h4>
+            <p class="field-hint" id="tradeCenterMeta" style="margin-top:2px;">서버 상태 및 실시간 환율 불러오는 중…</p>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm kill-btn-danger" id="btnGlobalKillSwitch">🔴 전체 자동매매 긴급 정지</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnRefreshTradeCenter">🔄 새로고침</button>
+          </div>
+        </div>
+        <div id="globalKillBanner" class="kill-banner hidden">
+          <span>🚨 긴급 킬스위치가 활성화되어 모든 C안 자동 주문이 서버에서 즉시 차단됩니다.</span>
+          <button type="button" class="btn btn-sm kill-btn-safe" id="btnReleaseKillSwitch">킬스위치 해제</button>
+        </div>
+        <div id="tradeCenterStatus" class="notice hidden" role="status" aria-live="polite"></div>
+
+        <div class="sa-two-col" style="margin-top:10px;">
+          <!-- B안: 가상 시드 자동매매 시뮬레이터 요약 -->
+          <div class="sa-ind-item" style="gap:8px;">
+            <div class="lib-item-top">
+              <strong style="font-size:13px;color:#7dd3fc;">🧪 B안: 가상 시드 자동매매 계좌</strong>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPaperEval">🔄 시세 평가 · 자동 익절/손절</button>
+            </div>
+            <div id="paperSummaryLine" class="field-hint">가상 계좌 불러오는 중…</div>
+            <div class="sa-search-row" style="margin-top:2px;">
+              <input id="paperResetSeedInput" class="input" type="number" value="10000000" step="1000000" style="min-height:34px;font-size:12px;" placeholder="가상 초기 시드(원)" />
+              <button type="button" class="btn btn-ghost btn-sm" id="btnPaperReset">시드 설정/초기화</button>
+            </div>
+            <div id="paperPositionsList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+
+          <!-- C안: KIS 예약 자동매매 규칙 관리함 -->
+          <div class="sa-ind-item" style="gap:8px;">
+            <div class="lib-item-top">
+              <strong style="font-size:13px;color:#fde68a;">🤖 C안: KIS 예약 자동매매 관리함</strong>
+              <span id="kisModePill" class="conf-pill">시뮬레이션</span>
+            </div>
+            <div class="field-hint">스캔 결과 카드 또는 임의 종목 분석에서 [🤖 C안: KIS 자동]으로 예약한 종목을 ON/OFF 관리합니다.</div>
+            <div id="autoRulesList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <div class="layout">
@@ -2542,6 +2673,31 @@
         a.appendChild(arrow);
         actions.appendChild(a);
         card.appendChild(actions);
+
+        /* ★ v11.0 지시 위치: 실종목 스캔 결과 카드 내부 A·B·C 통합 매매 실행 버튼 3종 ★ */
+        var abcRow = h('div', 'trade-abc-row');
+        var btnA = h('button', 'trade-abc-btn trade-btn-a', '⚡ A안: 토스 시드');
+        btnA.type = 'button';
+        btnA.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          openTradeHubFromStock(r, 'A');
+        });
+        var btnB = h('button', 'trade-abc-btn trade-btn-b', '🧪 B안: 가상 자동');
+        btnB.type = 'button';
+        btnB.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          openTradeHubFromStock(r, 'B');
+        });
+        var btnC = h('button', 'trade-abc-btn trade-btn-c', '🤖 C안: KIS 자동');
+        btnC.type = 'button';
+        btnC.addEventListener('click', function (ev) {
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          openTradeHubFromStock(r, 'C');
+        });
+        abcRow.appendChild(btnA);
+        abcRow.appendChild(btnB);
+        abcRow.appendChild(btnC);
+        card.appendChild(abcRow);
 
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
@@ -4141,10 +4297,45 @@
             planCard.appendChild(mpBox);
           }
 
-          /* 원클릭 연동 버튼: 40종목 스캔 + 내 매수 종목에 등록 */
+          /* 원클릭 연동 버튼: A·B·C 통합 매매 실행 + 40종목 스캔 + 포트폴리오 등록 */
           var actRow = h('div', 'lib-item-actions');
           actRow.style.marginTop = '10px';
-          var buyRegBtn = h('button', 'btn btn-primary btn-sm', '💼 이 전략으로 매수 종목 등록');
+
+          function buildSaTradePayload() {
+            var effPlan = activeMatch.macroAdjustedPlan || p;
+            return {
+              code: st.code,
+              symbol: st.symbol,
+              name: st.name,
+              market: mkt,
+              exchange: st.exchange,
+              price: st.price,
+              buyLow: effPlan.buyLow || p.buyLow,
+              buyHigh: effPlan.buyHigh || p.buyHigh,
+              sellTarget: effPlan.sellTarget || p.sellTarget,
+              takeProfit: effPlan.takeProfit || p.takeProfit,
+              stopLoss: effPlan.stopLoss || p.stopLoss,
+              tossUrl: st.tossUrl,
+              strategyName: activeMatch.name
+            };
+          }
+
+          var saBtnA = h('button', 'trade-abc-btn trade-btn-a', '⚡ A안: 토스 시드 매매');
+          saBtnA.type = 'button';
+          saBtnA.addEventListener('click', function () { openTradeHubFromStock(buildSaTradePayload(), 'A'); });
+          actRow.appendChild(saBtnA);
+
+          var saBtnB = h('button', 'trade-abc-btn trade-btn-b', '🧪 B안: 가상 시드 매매');
+          saBtnB.type = 'button';
+          saBtnB.addEventListener('click', function () { openTradeHubFromStock(buildSaTradePayload(), 'B'); });
+          actRow.appendChild(saBtnB);
+
+          var saBtnC = h('button', 'trade-abc-btn trade-btn-c', '🤖 C안: KIS 자동매매');
+          saBtnC.type = 'button';
+          saBtnC.addEventListener('click', function () { openTradeHubFromStock(buildSaTradePayload(), 'C'); });
+          actRow.appendChild(saBtnC);
+
+          var buyRegBtn = h('button', 'btn btn-primary btn-sm', '💼 매수 포트폴리오 등록');
           buyRegBtn.type = 'button';
           buyRegBtn.addEventListener('click', function () {
             var effPlan = activeMatch.macroAdjustedPlan || p;
@@ -4681,6 +4872,303 @@
         }
       }
 
+      /* ── v11.0 A·B·C 통합 매매 실행 모달 + 실시간 환율 + 2% 리스크 + 평단가·수익금 + 6중 킬스위치 ── */
+      var TRADE_SEED_LS = 'yt_scanner_trade_seed_krw_v11';
+      var tradeState = {
+        usdKrw: 1450,
+        usdKrwSource: 'default',
+        kis: { mode: 'simulation', modeLabel: '안전 시뮬레이션 (계좌 미연동)', maskedAccount: '미연동' },
+        killSwitch: { active: false, reason: '' },
+        paperAccount: null,
+        autoRules: [],
+        activeStock: null,
+        activeTab: 'A',
+        calc: null
+      };
+
+      function getSavedSeedKrw() {
+        try {
+          var v = Number(localStorage.getItem(TRADE_SEED_LS));
+          if (Number.isFinite(v) && v >= 100000) return Math.round(v);
+        } catch (e) {}
+        return 10000000;
+      }
+
+      function refreshTradeControlCenter() {
+        safeFetch(EXTRACTOR_URL + '/api/trade/status', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (!d || !d.ok) return;
+            tradeState.usdKrw = Number(d.usdKrw) || 1450;
+            tradeState.usdKrwSource = d.usdKrwSource || 'fallback';
+            tradeState.kis = d.kis || tradeState.kis;
+            tradeState.killSwitch = d.killSwitch || { active: false };
+            renderTradeCenterHeader();
+          })
+          .catch(function () {});
+
+        safeFetch(EXTRACTOR_URL + '/api/paper-trade', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && d.account) {
+              if (d.usdKrw) tradeState.usdKrw = Number(d.usdKrw);
+              tradeState.paperAccount = d.account;
+              renderPaperAccountPanel();
+            }
+          })
+          .catch(function () {});
+
+        safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules', { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && Array.isArray(d.rules)) {
+              tradeState.autoRules = d.rules;
+              if (d.killSwitch) tradeState.killSwitch = d.killSwitch;
+              if (d.kis) tradeState.kis = d.kis;
+              renderTradeCenterHeader();
+              renderAutoRulesPanel();
+            }
+          })
+          .catch(function () {});
+      }
+
+      function renderTradeCenterHeader() {
+        var metaEl = $('tradeCenterMeta');
+        var killBanner = $('globalKillBanner');
+        var killBtn = $('btnGlobalKillSwitch');
+        var kisPill = $('kisModePill');
+        if (metaEl) {
+          metaEl.textContent = '실시간 환율 1$ = ' + tradeState.usdKrw.toLocaleString('ko-KR') + '원 | KIS 상태: ' + tradeState.kis.modeLabel + ' (' + tradeState.kis.maskedAccount + ')';
+        }
+        if (kisPill) kisPill.textContent = tradeState.kis.modeLabel;
+        var active = Boolean(tradeState.killSwitch && tradeState.killSwitch.active);
+        if (killBanner) killBanner.classList.toggle('hidden', !active);
+        if (killBtn) {
+          killBtn.textContent = active ? '✅ 킬스위치 해제 (재가동)' : '🔴 전체 자동매매 긴급 정지';
+          killBtn.className = 'btn btn-sm ' + (active ? 'kill-btn-safe' : 'kill-btn-danger');
+        }
+      }
+
+      function toggleGlobalKillSwitch(forceVal) {
+        var nextActive = typeof forceVal === 'boolean' ? forceVal : !(tradeState.killSwitch && tradeState.killSwitch.active);
+        setNotice('tradeCenterStatus', 'wait', nextActive ? '긴급 킬스위치 가동 중…' : '킬스위치 해제 중…');
+        safeFetch(EXTRACTOR_URL + '/api/trade/kill-switch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ active: nextActive, reason: nextActive ? '사용자 원클릭 긴급 정지' : '사용자 수동 해제' })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (d && d.killSwitch) tradeState.killSwitch = d.killSwitch;
+            renderTradeCenterHeader();
+            setNotice('tradeCenterStatus', nextActive ? 'err' : 'ok', nextActive ? '🔴 전체 자동매매 긴급 정지가 활성화되었습니다. 모든 C안 주문이 차단됩니다.' : '✅ 킬스위치가 해제되었습니다.');
+          })
+          .catch(function () { setNotice('tradeCenterStatus', 'err', '킬스위치 통신 실패'); });
+      }
+
+      function renderPaperAccountPanel() {
+        var sumEl = $('paperSummaryLine');
+        var listEl = $('paperPositionsList');
+        var acc = tradeState.paperAccount;
+        if (!sumEl || !listEl || !acc) return;
+        var positions = Array.isArray(acc.positions) ? acc.positions : [];
+        var winTotal = (acc.wins || 0) + (acc.losses || 0);
+        var winRate = winTotal > 0 ? Math.round(((acc.wins || 0) / winTotal) * 100) : 0;
+        sumEl.textContent = '초기 시드 ' + Math.round(acc.initialSeedKrw || 0).toLocaleString('ko-KR') + '원 · 잔여 현금 ' + Math.round(acc.cashKrw || 0).toLocaleString('ko-KR') + '원 · 실현손익 ' + ((acc.realizedPnlKrw || 0) >= 0 ? '+' : '') + Math.round(acc.realizedPnlKrw || 0).toLocaleString('ko-KR') + '원' + (winTotal ? (' (승률 ' + winRate + '%)') : '');
+        listEl.innerHTML = '';
+        if (!positions.length) {
+          listEl.appendChild(h('p', 'field-hint', '가상 보유 종목이 없습니다. 스캔 카드의 [🧪 B안: 가상 자동]으로 테스트 매수를 해보세요!'));
+          return;
+        }
+        positions.forEach(function (pos) {
+          var row = h('div', 'pdf-item');
+          var left = h('div', 'pdf-item-info');
+          var pnlTxt = pos.pnlPct != null ? (' (' + (pos.pnlPct >= 0 ? '+' : '') + pos.pnlPct + '%)') : '';
+          left.textContent = pos.name + ' ' + pos.quantity + '주 · ' + fmtPrice(pos.avgPrice, pos.market) + pnlTxt + ' [목표 ' + fmtPrice(pos.targetPrice, pos.market) + ' / 손절 ' + fmtPrice(pos.stopLoss, pos.market) + ']';
+          row.appendChild(left);
+          var closeBtn = h('button', 'btn btn-ghost btn-sm', '가상 청산');
+          closeBtn.type = 'button';
+          closeBtn.addEventListener('click', function () {
+            safeFetch(EXTRACTOR_URL + '/api/paper-trade/' + encodeURIComponent(pos.id), { method: 'DELETE' })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
+                setNotice('tradeCenterStatus', 'ok', pos.name + ' 가상 포지션을 청산했습니다.');
+              });
+          });
+          row.appendChild(closeBtn);
+          listEl.appendChild(row);
+        });
+      }
+
+      function renderAutoRulesPanel() {
+        var listEl = $('autoRulesList');
+        if (!listEl) return;
+        listEl.innerHTML = '';
+        var rules = tradeState.autoRules || [];
+        if (!rules.length) {
+          listEl.appendChild(h('p', 'field-hint', '예약된 C안 자동매매 규칙이 없습니다. 스캔 카드의 [🤖 C안: KIS 자동]으로 추가해 보세요.'));
+          return;
+        }
+        rules.forEach(function (rl) {
+          var row = h('div', 'pdf-item');
+          var left = h('div', 'pdf-item-info');
+          left.textContent = (rl.enabled ? '🟢 ' : '⏸️ ') + rl.name + '(' + rl.code + ') · ' + Math.round(rl.budgetKrw || 0).toLocaleString('ko-KR') + '원 · ' + rl.quantity + '주 [' + (rl.mode || 'simulation') + ']';
+          row.appendChild(left);
+          var btnBox = h('div', '');
+          btnBox.style.display = 'flex';
+          btnBox.style.gap = '4px';
+          var tog = h('button', 'btn btn-ghost btn-sm', rl.enabled ? '끄기' : '켜기');
+          tog.type = 'button';
+          tog.addEventListener('click', function () {
+            safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules/' + encodeURIComponent(rl.id), {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ enabled: !rl.enabled })
+            }).then(function () { refreshTradeControlCenter(); });
+          });
+          var del = h('button', 'btn btn-ghost btn-sm', '삭제');
+          del.type = 'button';
+          del.addEventListener('click', function () {
+            safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules/' + encodeURIComponent(rl.id), { method: 'DELETE' })
+              .then(function () { refreshTradeControlCenter(); });
+          });
+          btnBox.appendChild(tog);
+          btnBox.appendChild(del);
+          row.appendChild(btnBox);
+          listEl.appendChild(row);
+        });
+      }
+
+      /** A·B·C 정밀 분할 매수·환율 환산·예상 평단가·수익금 계산 */
+      function computeSplitOrderPlan(stock, seedKrw, allocMode) {
+        var mkt = stock.market === 'US' ? 'US' : 'KR';
+        var fx = mkt === 'US' ? (tradeState.usdKrw || 1450) : 1;
+        var price = Math.max(0.01, Number(stock.price) || 1);
+        var buyLow = Number(stock.buyLow) > 0 ? Number(stock.buyLow) : price * 0.98;
+        var stopLoss = Number(stock.stopLoss) > 0 ? Number(stock.stopLoss) : price * 0.95;
+        var sellTarget = Number(stock.sellTarget) > 0 ? Number(stock.sellTarget) : price * 1.1;
+        var takeProfit = Number(stock.takeProfit) > 0 ? Number(stock.takeProfit) : price * 1.2;
+        var p3 = Math.max(stopLoss * 1.01, buyLow * 0.985);
+        if (mkt === 'KR') {
+          buyLow = Math.round(buyLow);
+          p3 = Math.round(p3);
+          stopLoss = Math.round(stopLoss);
+          sellTarget = Math.round(sellTarget);
+          takeProfit = Math.round(takeProfit);
+        } else {
+          buyLow = Math.round(buyLow * 100) / 100;
+          p3 = Math.round(p3 * 100) / 100;
+          stopLoss = Math.round(stopLoss * 100) / 100;
+          sellTarget = Math.round(sellTarget * 100) / 100;
+          takeProfit = Math.round(takeProfit * 100) / 100;
+        }
+
+        var stopRatio = Math.max(0.015, Math.min(0.25, (price - stopLoss) / price));
+        var budgetKrw = seedKrw;
+        if (allocMode === 'risk2') budgetKrw = Math.min(seedKrw, Math.round((seedKrw * 0.02) / stopRatio));
+        else if (allocMode === 'pct10') budgetKrw = Math.round(seedKrw * 0.1);
+        else if (allocMode === 'pct20') budgetKrw = Math.round(seedKrw * 0.2);
+        else if (allocMode === 'pct30') budgetKrw = Math.round(seedKrw * 0.3);
+        else if (allocMode === 'pct50') budgetKrw = Math.round(seedKrw * 0.5);
+
+        var budgetNative = budgetKrw / fx;
+        var q1 = Math.floor((budgetNative * 0.3) / price);
+        var q2 = Math.floor((budgetNative * 0.4) / buyLow);
+        var q3 = Math.floor((budgetNative * 0.3) / p3);
+        if (q1 + q2 + q3 === 0 && budgetNative >= price) q1 = 1;
+
+        var totalQty = q1 + q2 + q3;
+        var totalNative = q1 * price + q2 * buyLow + q3 * p3;
+        var totalKrw = Math.round(totalNative * fx);
+        var avgEntry = totalQty > 0 ? (totalNative / totalQty) : price;
+        if (mkt === 'KR') avgEntry = Math.round(avgEntry);
+        else avgEntry = Math.round(avgEntry * 100) / 100;
+
+        var maxLossKrw = Math.round(Math.max(0, (avgEntry - stopLoss) * totalQty * fx));
+        var lossSeedPct = seedKrw > 0 ? ((maxLossKrw / seedKrw) * 100).toFixed(2) : '0.00';
+        var profit1Krw = Math.round(Math.max(0, (sellTarget - avgEntry) * totalQty * fx));
+        var profitFinalKrw = Math.round(Math.max(0, (takeProfit - avgEntry) * totalQty * fx));
+
+        return {
+          mkt: mkt, fx: fx, seedKrw: seedKrw, budgetKrw: budgetKrw,
+          p1: price, p2: buyLow, p3: p3,
+          q1: q1, q2: q2, q3: q3,
+          totalQty: totalQty, totalNative: totalNative, totalKrw: totalKrw,
+          avgEntry: avgEntry, stopLoss: stopLoss, sellTarget: sellTarget, takeProfit: takeProfit,
+          maxLossKrw: maxLossKrw, lossSeedPct: lossSeedPct, profit1Krw: profit1Krw, profitFinalKrw: profitFinalKrw
+        };
+      }
+
+      function switchTradeHubTab(tab) {
+        tradeState.activeTab = tab;
+        ['A', 'B', 'C'].forEach(function (t) {
+          var pane = $('thPane' + t);
+          var btn = $('thTab' + t);
+          if (pane) pane.classList.toggle('hidden', t !== tab);
+          if (btn) btn.className = 'trade-hub-tab' + (t === tab ? (' active-' + t.toLowerCase()) : '');
+        });
+        recalcTradeHub();
+      }
+
+      function recalcTradeHub() {
+        var stock = tradeState.activeStock;
+        if (!stock) return;
+        var seedInp = $('thSeedInput');
+        var modeSel = $('thAllocMode');
+        var seedKrw = Math.max(100000, Number(seedInp ? seedInp.value : 10000000) || 10000000);
+        try { localStorage.setItem(TRADE_SEED_LS, String(Math.round(seedKrw))); } catch (e) {}
+        var allocMode = modeSel ? modeSel.value : 'risk2';
+        var c = computeSplitOrderPlan(stock, seedKrw, allocMode);
+        tradeState.calc = c;
+
+        if ($('thFxBadge')) {
+          $('thFxBadge').textContent = c.mkt === 'US'
+            ? ('💱 미국주식 환율 자동 환산 (1$ = ' + c.fx.toLocaleString('ko-KR') + '원 · 배정 약 $' + Math.round(c.budgetKrw / c.fx).toLocaleString('en-US') + ')')
+            : ('🇰🇷 국내주식 원화 정밀 계산 (배정 ' + c.budgetKrw.toLocaleString('ko-KR') + '원)');
+        }
+        if ($('thAllocOut')) $('thAllocOut').textContent = c.totalKrw.toLocaleString('ko-KR') + '원 (총 ' + c.totalQty + '주)';
+        if ($('thAvgOut')) $('thAvgOut').textContent = fmtPrice(c.avgEntry, c.mkt);
+        if ($('thStep1')) $('thStep1').textContent = fmtPrice(c.p1, c.mkt) + ' × ' + c.q1 + '주 (' + Math.round(c.p1 * c.q1 * c.fx).toLocaleString('ko-KR') + '원)';
+        if ($('thStep2')) $('thStep2').textContent = fmtPrice(c.p2, c.mkt) + ' × ' + c.q2 + '주 (' + Math.round(c.p2 * c.q2 * c.fx).toLocaleString('ko-KR') + '원)';
+        if ($('thStep3')) $('thStep3').textContent = fmtPrice(c.p3, c.mkt) + ' × ' + c.q3 + '주 (' + Math.round(c.p3 * c.q3 * c.fx).toLocaleString('ko-KR') + '원)';
+        if ($('thProfitRisk')) {
+          $('thProfitRisk').textContent = '예상 순수익: 1차 익절 +' + c.profit1Krw.toLocaleString('ko-KR') + '원 / 최종 익절 +' + c.profitFinalKrw.toLocaleString('ko-KR') + '원 | 🛡️ 손절 시 최대 손실: -' + c.maxLossKrw.toLocaleString('ko-KR') + '원 (전체 시드의 ' + c.lossSeedPct + '%)';
+        }
+        if ($('thTossLink')) $('thTossLink').href = safeTossUrl(stock.tossUrl, stock.code, c.mkt);
+
+        /* B안 가상 매수 입력 동기화 */
+        if ($('thPaperQty')) $('thPaperQty').value = Math.max(1, c.q1 || c.totalQty || 1);
+        if ($('thPaperInfo')) {
+          var cashTxt = tradeState.paperAccount ? (Math.round(tradeState.paperAccount.cashKrw || 0).toLocaleString('ko-KR') + '원') : '10,000,000원';
+          $('thPaperInfo').textContent = '가상 계좌 잔여 현금: ' + cashTxt + ' · 매수 예정가 ' + fmtPrice(c.p1, c.mkt) + ' (자동 익절 ' + fmtPrice(c.sellTarget, c.mkt) + ' / 자동 손절 ' + fmtPrice(c.stopLoss, c.mkt) + ')';
+        }
+
+        /* C안 KIS 자동매매 입력 동기화 */
+        if ($('thKisBudget')) $('thKisBudget').value = Math.max(100000, c.totalKrw || c.budgetKrw);
+        if ($('thKisQty')) $('thKisQty').value = Math.max(1, c.q1 || c.totalQty || 1);
+        if ($('thKisModeNotice')) {
+          $('thKisModeNotice').textContent = '현재 서버 모드: [' + tradeState.kis.modeLabel + '] · 계좌: ' + tradeState.kis.maskedAccount + (tradeState.kis.mode === 'simulation' ? ' — 실제 돈 출금 없이 6중 안전장치와 주문 흐름을 100% 미리 체험할 수 있습니다.' : '');
+        }
+      }
+
+      function openTradeHubFromStock(stock, tab) {
+        if (!stock) return;
+        tradeState.activeStock = stock;
+        var bd = $('tradeHubBackdrop');
+        if (!bd) return;
+        if ($('thStockTitle')) $('thStockTitle').textContent = (stock.name || stock.code) + ' (' + (stock.code || stock.symbol) + ') · ' + fmtPrice(stock.price, stock.market);
+        if ($('thSeedInput')) $('thSeedInput').value = getSavedSeedKrw();
+        setNotice('thStatus', '', '');
+        bd.classList.remove('hidden');
+        switchTradeHubTab(tab || 'A');
+      }
+
+      function closeTradeHub() {
+        var bd = $('tradeHubBackdrop');
+        if (bd) bd.classList.add('hidden');
+      }
+
       /* ── 초기화 ── */
       function onFormChanged() {
         state.strategy = readForm();
@@ -4688,6 +5176,169 @@
       }
 
       function wireEvents() {
+        /* A·B·C 통합 매매 실행 모달 & 안전 관제센터 이벤트 */
+        refreshTradeControlCenter();
+        if ($('btnCloseTradeHub')) $('btnCloseTradeHub').addEventListener('click', closeTradeHub);
+        if ($('tradeHubBackdrop')) {
+          $('tradeHubBackdrop').addEventListener('click', function (e) { if (e.target === $('tradeHubBackdrop')) closeTradeHub(); });
+        }
+        if ($('thTabA')) $('thTabA').addEventListener('click', function () { switchTradeHubTab('A'); });
+        if ($('thTabB')) $('thTabB').addEventListener('click', function () { switchTradeHubTab('B'); });
+        if ($('thTabC')) $('thTabC').addEventListener('click', function () { switchTradeHubTab('C'); });
+        if ($('thSeedInput')) $('thSeedInput').addEventListener('input', recalcTradeHub);
+        if ($('thAllocMode')) $('thAllocMode').addEventListener('change', recalcTradeHub);
+
+        if ($('thCopyPlanBtn')) {
+          $('thCopyPlanBtn').addEventListener('click', function () {
+            var c = tradeState.calc, st = tradeState.activeStock;
+            if (!c || !st) return;
+            var txt = '[' + st.name + '(' + st.code + ') 분할 매수표]\n'
+              + '• 총 배정: ' + c.totalKrw.toLocaleString('ko-KR') + '원 (총 ' + c.totalQty + '주 / 예상평단 ' + fmtPrice(c.avgEntry, c.mkt) + ')\n'
+              + '• 1차(30%): ' + fmtPrice(c.p1, c.mkt) + ' × ' + c.q1 + '주\n'
+              + '• 2차(40%): ' + fmtPrice(c.p2, c.mkt) + ' × ' + c.q2 + '주\n'
+              + '• 3차(30%): ' + fmtPrice(c.p3, c.mkt) + ' × ' + c.q3 + '주\n'
+              + '• 1차익절: ' + fmtPrice(c.sellTarget, c.mkt) + ' / 최종익절: ' + fmtPrice(c.takeProfit, c.mkt) + ' / 손절: ' + fmtPrice(c.stopLoss, c.mkt);
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () { setNotice('thStatus', 'ok', '📋 1·2·3차 분할 주문표를 클립보드에 복사했습니다!'); });
+            }
+          });
+        }
+
+        if ($('thRegisterPortfolioBtn')) {
+          $('thRegisterPortfolioBtn').addEventListener('click', function () {
+            var c = tradeState.calc, st = tradeState.activeStock;
+            if (!c || !st) return;
+            if ($('pfQuery')) $('pfQuery').value = st.code || st.symbol || st.name;
+            if ($('pfAvgPrice')) $('pfAvgPrice').value = c.avgEntry;
+            if ($('pfQty')) $('pfQty').value = Math.max(1, c.totalQty);
+            if ($('pfTarget')) $('pfTarget').value = c.sellTarget;
+            if ($('pfStop')) $('pfStop').value = c.stopLoss;
+            if ($('pfStrategyName')) $('pfStrategyName').value = st.strategyName || (state.strategy && state.strategy.name) || '스캔 매매법';
+            if ($('pfMemo')) $('pfMemo').value = 'A안 분할계획: 1차 ' + c.q1 + '주 / 2차 ' + c.q2 + '주 / 3차 ' + c.q3 + '주';
+            closeTradeHub();
+            var sec = $('portfolioSection');
+            if (sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            setNotice('pfStatus', 'ok', '‘' + st.name + '’ A안 분할 계획이 매수 등록 폼에 자동 입력되었습니다. [+ 매수 종목 등록]을 눌러 저장하세요!');
+          });
+        }
+
+        if ($('thPaperBuyBtn')) {
+          $('thPaperBuyBtn').addEventListener('click', function () {
+            var c = tradeState.calc, st = tradeState.activeStock;
+            if (!c || !st) return;
+            var qty = Math.max(1, Math.floor(Number($('thPaperQty') ? $('thPaperQty').value : 1) || 1));
+            setNotice('thStatus', 'wait', '🧪 가상 시드 계좌에서 매수 체결 중…');
+            safeFetch(EXTRACTOR_URL + '/api/paper-trade/buy', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                code: st.code, symbol: st.symbol || st.code, name: st.name, market: c.mkt,
+                price: c.p1, quantity: qty, targetPrice: c.sellTarget, stopLoss: c.stopLoss,
+                strategyName: st.strategyName || (state.strategy && state.strategy.name) || '스캔 매매법'
+              })
+            })
+              .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
+              .then(function (d) {
+                if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
+                recalcTradeHub();
+                setNotice('thStatus', 'ok', '✅ [B안 가상 매수 완료] ' + st.name + ' ' + qty + '주가 가상 계좌에 체결되었습니다! 목표가/손절가 도달 시 자동 평가됩니다.');
+              })
+              .catch(function (err) { setNotice('thStatus', 'err', err.message || '가상 매수 실패'); });
+          });
+        }
+
+        if ($('thKisSaveRuleBtn')) {
+          $('thKisSaveRuleBtn').addEventListener('click', function () {
+            var c = tradeState.calc, st = tradeState.activeStock;
+            if (!c || !st) return;
+            var budget = Number($('thKisBudget') ? $('thKisBudget').value : c.totalKrw) || 1000000;
+            var maxOrd = Number($('thKisMaxOrder') ? $('thKisMaxOrder').value : 1500000) || 1500000;
+            var qty = Math.max(1, Math.floor(Number($('thKisQty') ? $('thKisQty').value : 1) || 1));
+            var lossLim = Number($('thKisLossLimit') ? $('thKisLossLimit').value : 3) || 3;
+            setNotice('thStatus', 'wait', '🤖 C안 자동매매 규칙을 클라우드에 예약 중…');
+            safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                code: st.code, symbol: st.symbol || st.code, name: st.name, market: c.mkt,
+                strategyName: st.strategyName || (state.strategy && state.strategy.name) || '스캔 매매법',
+                budgetKrw: budget, maxOrderKrw: maxOrd, dailyLossLimitPct: lossLim,
+                entryPrice: c.p1, quantity: qty, targetPrice: c.sellTarget, stopLoss: c.stopLoss, enabled: true
+              })
+            })
+              .then(function (r) { return r.json(); })
+              .then(function () {
+                refreshTradeControlCenter();
+                setNotice('thStatus', 'ok', '📌 [C안 예약 완료] ' + st.name + ' 자동매매 규칙이 안전 관제센터에 등록되었습니다!');
+              })
+              .catch(function () { setNotice('thStatus', 'err', '규칙 저장 실패'); });
+          });
+        }
+
+        if ($('thKisExecBtn')) {
+          $('thKisExecBtn').addEventListener('click', function () {
+            var c = tradeState.calc, st = tradeState.activeStock;
+            if (!c || !st) return;
+            var maxOrd = Number($('thKisMaxOrder') ? $('thKisMaxOrder').value : 1500000) || 1500000;
+            var qty = Math.max(1, Math.floor(Number($('thKisQty') ? $('thKisQty').value : 1) || 1));
+            var confirmLive = '';
+            if (tradeState.kis.mode === 'live') {
+              var ans = window.prompt('🚨 [실전 KIS 주문 2단계 확인]\n정말로 실전 계좌에서 ' + st.name + ' ' + qty + '주 주문을 전송하시려면 "실전주문"을 입력하세요.');
+              if (ans !== '실전주문') { setNotice('thStatus', 'warn', '실전 주문이 취소되었습니다.'); return; }
+              confirmLive = 'LIVE_ORDER_CONFIRMED';
+            }
+            setNotice('thStatus', 'wait', '🛡️ 6중 안전장치 검증 및 주문 처리 중…');
+            safeFetch(EXTRACTOR_URL + '/api/auto-trade/execute', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                code: st.code, name: st.name, market: c.mkt,
+                price: c.p1, refPrice: c.p1, quantity: qty, maxOrderKrw: maxOrd, confirmLive: confirmLive
+              })
+            })
+              .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
+              .then(function (d) {
+                refreshTradeControlCenter();
+                setNotice('thStatus', 'ok', (d.order && d.order.message) || '주문 검증 및 처리가 완료되었습니다!');
+              })
+              .catch(function (err) { setNotice('thStatus', 'err', err.message || '주문 차단/실패'); });
+          });
+        }
+
+        if ($('btnGlobalKillSwitch')) $('btnGlobalKillSwitch').addEventListener('click', function () { toggleGlobalKillSwitch(); });
+        if ($('btnReleaseKillSwitch')) $('btnReleaseKillSwitch').addEventListener('click', function () { toggleGlobalKillSwitch(false); });
+        if ($('btnRefreshTradeCenter')) $('btnRefreshTradeCenter').addEventListener('click', refreshTradeControlCenter);
+
+        if ($('btnPaperReset')) {
+          $('btnPaperReset').addEventListener('click', function () {
+            var s = Number($('paperResetSeedInput') ? $('paperResetSeedInput').value : 10000000) || 10000000;
+            safeFetch(EXTRACTOR_URL + '/api/paper-trade/config', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ initialSeedKrw: s })
+            })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
+                setNotice('tradeCenterStatus', 'ok', '가상 계좌 시드를 ' + s.toLocaleString('ko-KR') + '원으로 초기화했습니다.');
+              });
+          });
+        }
+
+        if ($('btnPaperEval')) {
+          $('btnPaperEval').addEventListener('click', function () {
+            setNotice('tradeCenterStatus', 'wait', '가상 보유 종목 실시간 시세 조회 및 자동 익절/손절 평가 중…');
+            safeFetch(EXTRACTOR_URL + '/api/paper-trade/evaluate', { method: 'POST' })
+              .then(function (r) { return r.json(); })
+              .then(function (d) {
+                if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
+                var evs = Array.isArray(d.autoExecutedEvents) && d.autoExecutedEvents.length ? (' | ' + d.autoExecutedEvents.join(' / ')) : '';
+                setNotice('tradeCenterStatus', 'ok', '총 가상 평가자산: ' + Math.round(d.totalEquityKrw || 0).toLocaleString('ko-KR') + '원 (' + (d.totalReturnPct >= 0 ? '+' : '') + (d.totalReturnPct || 0) + '%)' + evs);
+              })
+              .catch(function () { setNotice('tradeCenterStatus', 'err', '가상 계좌 평가 실패'); });
+          });
+        }
+
         /* Ctrl+V 클립보드 이미지 자동 붙여넣기 (캡처 이미지 즉시 첨부) */
         document.addEventListener('paste', function (e) {
           var cd = e.clipboardData || window.clipboardData;
@@ -4914,6 +5565,118 @@
       try { boot(); } catch (e) { setNotice('scanStatus', 'warn', '화면을 초기화하는 중 문제가 발생했습니다. 새로고침해 주세요.'); }
     })();
   </script>
+<!-- v11.0 A·B·C 통합 매매 실행 모달 -->
+<div id="tradeHubBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="thStockTitle">
+  <div class="install-modal trade-hub-modal">
+    <div class="install-modal-head">
+      <div>
+        <span class="conf-pill">A · B · C 통합 매매 실행 허브</span>
+        <h3 class="install-modal-title" id="thStockTitle" style="margin-top:4px;">종목 매매 계획</h3>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCloseTradeHub">닫기</button>
+    </div>
+
+    <div class="trade-hub-tabs">
+      <button type="button" class="trade-hub-tab active-a" id="thTabA">⚡ A안: 토스 시드</button>
+      <button type="button" class="trade-hub-tab" id="thTabB">🧪 B안: 가상 자동</button>
+      <button type="button" class="trade-hub-tab" id="thTabC">🤖 C안: KIS 자동</button>
+    </div>
+
+    <!-- 공통 시드 & 배분 계산 바 (A·B·C 공통 연동) -->
+    <div class="pf-form-grid" style="margin-top:0;">
+      <div>
+        <label for="thSeedInput">총 보유 시드 (원화)</label>
+        <input id="thSeedInput" class="input" type="number" value="10000000" step="1000000" />
+      </div>
+      <div>
+        <label for="thAllocMode">시드 배분 방식</label>
+        <select id="thAllocMode" class="select">
+          <option value="risk2" selected>안전형: 계좌 2% 리스크 룰 자동</option>
+          <option value="pct10">시드의 10% 투입</option>
+          <option value="pct20">시드의 20% 투입</option>
+          <option value="pct30">시드의 30% 투입</option>
+          <option value="pct50">시드의 50% 투입</option>
+        </select>
+      </div>
+      <div class="sa-ind-item">
+        <span class="sa-ind-k">자동 배정액 / 총 주수</span>
+        <span class="sa-ind-v" id="thAllocOut" style="color:#34d399;">-</span>
+      </div>
+      <div class="sa-ind-item">
+        <span class="sa-ind-k">3차 분할 예상 평단가</span>
+        <span class="sa-ind-v" id="thAvgOut">-</span>
+      </div>
+    </div>
+    <p class="field-hint" id="thFxBadge" style="margin-top:6px;"></p>
+
+    <!-- A안: 토스증권 시드 반자동 -->
+    <div id="thPaneA" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="sa-split-list" style="margin-top:0;">
+        <div class="sa-ind-item"><span class="sa-ind-k">1차 분할 (30%) · 현재가</span><span class="sa-ind-v" id="thStep1">-</span></div>
+        <div class="sa-ind-item"><span class="sa-ind-k">2차 분할 (40%) · 눌림목</span><span class="sa-ind-v" id="thStep2">-</span></div>
+        <div class="sa-ind-item"><span class="sa-ind-k">3차 분할 (30%) · 지지선</span><span class="sa-ind-v" id="thStep3">-</span></div>
+      </div>
+      <div class="d-v3-box" id="thProfitRisk" style="font-size:12px;">-</div>
+      <div class="install-actions">
+        <a id="thTossLink" href="https://tossinvest.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="text-align:center;">토스증권 주문창 1초 열기 ↗</a>
+        <button type="button" class="btn btn-ghost" id="thCopyPlanBtn">📋 분할 주문표 복사</button>
+        <button type="button" class="btn btn-ghost" id="thRegisterPortfolioBtn">💼 포트폴리오 등록</button>
+      </div>
+    </div>
+
+    <!-- B안: 가상 시드 자동매매 시뮬레이터 -->
+    <div id="thPaneB" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="d-v3-box" id="thPaperInfo" style="border-color:rgba(56,189,248,0.5);">가상 계좌 잔고 확인 중…</div>
+      <div class="sa-search-row" style="margin-top:0;">
+        <input id="thPaperQty" class="input" type="number" min="1" value="1" placeholder="가상 매수 주수" />
+        <button type="button" class="btn btn-primary" id="thPaperBuyBtn">🧪 가상 시드로 즉시 매수 체결 (원금 0원)</button>
+      </div>
+      <p class="field-hint">가상 계좌에 체결된 종목은 아래 [안전 관제센터 → 시세 평가] 버튼으로 실시간 목표가 자동 익절·손절가 자동 손절을 시뮬레이션할 수 있습니다.</p>
+    </div>
+
+    <!-- C안: 한국투자증권(KIS) 자동매매 + 6중 안전장치 -->
+    <div id="thPaneC" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+      <div class="macro-box" id="thKisModeNotice" style="font-size:12px;">현재 서버 모드 확인 중…</div>
+      <div class="pf-form-grid" style="margin-top:0;">
+        <div>
+          <label for="thKisBudget">자동매매 투입 한도 (원)</label>
+          <input id="thKisBudget" class="input" type="number" step="100000" value="2000000" />
+        </div>
+        <div>
+          <label for="thKisMaxOrder">1회 최대 주문 상한 (안전장치)</label>
+          <input id="thKisMaxOrder" class="input" type="number" step="100000" value="1500000" />
+        </div>
+        <div>
+          <label for="thKisQty">주문 수량 (주)</label>
+          <input id="thKisQty" class="input" type="number" min="1" value="1" />
+        </div>
+        <div>
+          <label for="thKisLossLimit">일일 손실 킬스위치 (%)</label>
+          <select id="thKisLossLimit" class="select">
+            <option value="2">-2% 도달 시 전체 정지</option>
+            <option value="3" selected>-3% 도달 시 전체 정지</option>
+            <option value="5">-5% 도달 시 전체 정지</option>
+          </select>
+        </div>
+      </div>
+      <div class="install-actions">
+        <button type="button" class="btn btn-ghost" id="thKisSaveRuleBtn">📌 자동매매 규칙 예약</button>
+        <button type="button" class="btn btn-primary" id="thKisExecBtn">🛡️ 6중 안전 검증 &amp; 주문 실행</button>
+      </div>
+      <details style="margin-top:4px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#fde68a;">📘 추후 한국투자증권 계좌 개설 &amp; 무료 API 연동 방법 (1분 가이드)</summary>
+        <div class="install-steps" style="margin-top:6px;">
+          <div><strong>1단계</strong>: 한국투자증권 앱에서 비대면 계좌 개설 → <b>KIS Developers</b>(apiportal.koreainvestment.com)에서 무료 Open API(모의투자/실전) 신청</div>
+          <div><strong>2단계</strong>: Cloudflare 대시보드(`yt-strategy-extractor` → Settings → Variables and Secrets)에 <b>Secret(암호화)</b>로 <code>KIS_APP_KEY</code>, <code>KIS_APP_SECRET</code>, <code>KIS_ACCOUNT_NO</code>, <code>KIS_MODE=paper</code> 등록</div>
+          <div><strong>3단계</strong>: 등록 즉시 시뮬레이션 모드에서 <b>KIS 모의투자 자동매매</b>로 자동 전환됩니다! (실전 전환 시 <code>KIS_MODE=live</code> + 2단계 확인 필수)</div>
+        </div>
+      </details>
+    </div>
+
+    <div id="thStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+  </div>
+</div>
+
 <div id="installModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installModalTitle">
   <div class="install-modal">
     <div class="install-modal-head">
