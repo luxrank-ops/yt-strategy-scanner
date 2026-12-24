@@ -1,9 +1,9 @@
 {
   "name": "toss-strategy-scanner",
-  "version": "6.0.0",
+  "version": "7.0.0",
   "private": true,
   "type": "module",
-  "description": "KOSPI/KOSDAQ/US stock strategy scanner & single-stock deep analyzer Worker (v6.0) with bennycode/trading-signals, ixjb94/indicators-js & tossinvest-openapi adapters",
+  "description": "KOSPI/KOSDAQ/US stock strategy scanner, macro-event sensitivity analyzer & EOD review Worker (v7.0) with trading-signals, simple-statistics & indicators-js",
   "main": "index.js",
   "scripts": {
     "deploy": "wrangler deploy",
@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ixjb94/indicators-js": "^1.0.1",
+    "simple-statistics": "^8.0.1",
     "trading-signals": "^8.4.1"
   },
   "optionalDependencies": {

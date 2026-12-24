@@ -1,5 +1,12 @@
 import { computeIndicators, smaAt, detectCandlePatterns } from './src/indicators.js';
 import { getTossStatus, fetchBarsViaToss } from './src/toss-adapter.js';
+import {
+  analyzeMacroSensitivity,
+  fetchKoreaSupplyDemand,
+  fetchGlobalMarketOverview,
+  MACRO_EVENTS,
+  MACRO_OUTCOMES,
+} from './src/macro-eod.js';
 
 // ==========================================
 // toss-strategy-scanner (v6.0.0)
@@ -15,7 +22,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '6.0.0';
+const VERSION = '7.0.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
@@ -1009,7 +1016,52 @@ function evaluateStrategyFit(snap, savedItem) {
   };
 }
 
-/** 신규 엔드포인트: 임의 종목 정밀 분석 & 보관함 최적 매매법 매칭 */
+/** 선택된 미국 금융 이벤트 분석 결과를 개별 매매전략 가격표에 자동 대입 */
+function applyMacroAdjustmentToMatch(match, macro, market, currentPrice) {
+  if (!macro || !match || !match.plan) return match;
+  const adj = macro.strategyAdjustments || {};
+  const scale = adj.positionScalePct || 100;
+  const shiftPct = Number(adj.entryShiftPct) || 0;
+  const stopBuf = Number(adj.stopBufferPct) || 0;
+  const targetBoost = Number(adj.targetBoostPct) || 0;
+
+  const basePlan = match.plan;
+  const adjBuyLow = roundPrice(basePlan.buyLow * (1 + shiftPct / 100), market);
+  const adjBuyHigh = roundPrice(basePlan.buyHigh * (1 + shiftPct / 100), market);
+  const adjStopPct = round1(Math.min(25, basePlan.stopLossPct + stopBuf));
+  const adjStopLoss = roundPrice(currentPrice * (1 - adjStopPct / 100), market);
+  const adjSellPct = round1(Math.max(2, basePlan.sellTargetPct + targetBoost));
+  const adjTakePct = round1(Math.max(adjSellPct + 3, basePlan.takeProfitPct + targetBoost * 1.5));
+  const adjSellTarget = roundPrice(currentPrice * (1 + adjSellPct / 100), market);
+  const adjTakeProfit = roundPrice(currentPrice * (1 + adjTakePct / 100), market);
+  const adjRr = adjStopPct > 0 ? Number((adjTakePct / adjStopPct).toFixed(2)) : basePlan.rr;
+
+  return {
+    ...match,
+    macroAdjustedPlan: {
+      eventLabel: macro.event.label,
+      outcomeLabel: macro.outcome.label,
+      impactLevel: macro.impactLevel,
+      positionScalePct: scale,
+      buyLow: adjBuyLow,
+      buyHigh: adjBuyHigh,
+      stopLoss: adjStopLoss,
+      stopLossPct: adjStopPct,
+      sellTarget: adjSellTarget,
+      sellTargetPct: adjSellPct,
+      takeProfit: adjTakeProfit,
+      takeProfitPct: adjTakePct,
+      rr: adjRr,
+      summary: scale <= 55
+        ? `이벤트 부담 반영: 권장 진입 비중 ${scale}%로 축소, 매수밴드 ${shiftPct}% 보수적 하향, 변동성 버퍼 포함 손절 -${adjStopPct}%`
+        : (targetBoost > 0
+          ? `이벤트 우호 반영: 권장 비중 ${scale}%, 목표 수익률 +${adjSellPct}% / +${adjTakePct}% 상향 조정`
+          : `중립 시나리오 반영: 권장 비중 ${scale}%, 발표 직후 30분 흔들림 통과 후 원칙 진입`),
+    },
+  };
+}
+
+/** 신규 엔드포인트: 임의 종목 정밀 분석 + 보관함 최적 매매법 매칭 + 미국 금융 이벤트 시나리오 대입 */
 async function handleAnalyzeStock(request) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
@@ -1026,15 +1078,26 @@ async function handleAnalyzeStock(request) {
     return jsonResponse({ error: 'symbol_not_found', message: String(e?.message || e).slice(0, 220) }, 404);
   }
 
-  const snap = await buildStockSnapshot(resolved.item, resolved.bars, resolved.meta);
+  const macroEventId = String(body?.macroEvent || '').trim();
+  const macroOutcomeId = String(body?.macroOutcome || 'inline').trim();
 
-  // 보관함에서 전달된 매매법 배열 사용 (없으면 내장 4대 표준 전략으로 폴백)
+  const [snap, supplyDemand, macroAnalysis] = await Promise.all([
+    buildStockSnapshot(resolved.item, resolved.bars, resolved.meta),
+    resolved.item.market === 'KR' ? fetchKoreaSupplyDemand(resolved.item.code) : Promise.resolve(null),
+    macroEventId && MACRO_EVENTS[macroEventId]
+      ? analyzeMacroSensitivity(resolved.item, resolved.bars, macroEventId, macroOutcomeId)
+      : Promise.resolve(null),
+  ]);
+
   const incoming = Array.isArray(body?.strategies) && body.strategies.length
     ? body.strategies.slice(0, 100)
     : FALLBACK_STRATEGIES;
   const usedFallbackStrategies = !(Array.isArray(body?.strategies) && body.strategies.length);
 
-  const scored = incoming.map((s) => evaluateStrategyFit(snap, s));
+  const scored = incoming.map((s) => {
+    const base = evaluateStrategyFit(snap, s);
+    return macroAnalysis ? applyMacroAdjustmentToMatch(base, macroAnalysis, snap.item.market, snap.raw.price) : base;
+  });
   scored.sort((a, b) => b.fitScore - a.fitScore || b.matchedReasons.length - a.matchedReasons.length);
 
   const topMatches = scored.slice(0, 3);
@@ -1061,12 +1124,190 @@ async function handleAnalyzeStock(request) {
       candlePatterns: snap.candlePatterns,
       tossUrl: snap.tossUrl,
       indicators: snap.indicators,
+      supplyDemand,
       chart: snap.chart,
     },
+    macroAnalysis,
     evaluatedCount: scored.length,
     usedFallbackStrategies,
     bestMatch: topMatches[0] || null,
     topMatches,
+  });
+}
+
+/** 보유 매수 종목 1건의 장마감 수급·시황·기술적 지표 기반 익일 매매전략 업그레이드 */
+function buildHoldingUpgradedStrategy(holding, snap, supply, macro, marketOverview) {
+  const mkt = snap.item.market;
+  const price = snap.raw.price;
+  const avgPrice = Number(holding.avgPrice) > 0 ? Number(holding.avgPrice) : price;
+  const qty = Math.max(1, Number(holding.quantity) || 1);
+  const pnlPct = avgPrice > 0 ? round2(((price - avgPrice) / avgPrice) * 100) : 0;
+  const pnlAmount = mkt === 'US' ? round2((price - avgPrice) * qty) : Math.round((price - avgPrice) * qty);
+  const evalAmount = mkt === 'US' ? round2(price * qty) : Math.round(price * qty);
+
+  const origStop = Number(holding.stopLoss) > 0 ? Number(holding.stopLoss) : roundPrice(avgPrice * 0.95, mkt);
+  const origTarget = Number(holding.targetPrice) > 0 ? Number(holding.targetPrice) : roundPrice(avgPrice * 1.12, mkt);
+
+  const r = snap.raw;
+  const upgradeReasons = [];
+  let nextAction = '보유 유지 (추세 관찰)';
+  let actionTone = 'neutral';
+  let upgradedStop = origStop;
+  let upgradedTarget1 = origTarget;
+  let upgradedFinalTarget = roundPrice(origTarget * 1.08, mkt);
+  let trailingStop = null;
+  let positionAdvice = '기존 보유 비중 유지';
+
+  // 1) 수익률·목표·손절 상태 점검
+  if (price <= origStop) {
+    nextAction = '🚨 손절선 도달 · 리스크 정리 검토';
+    actionTone = 'bear';
+    positionAdvice = '규칙 손절(전량 또는 50% 이상 비중 축소) 우선 검토';
+    upgradeReasons.push(`현재가(${snap.price})가 기존 손절가(${origStop}) 이하로 이탈했습니다.`);
+  } else if (pnlPct >= 10) {
+    trailingStop = roundPrice(Math.max(avgPrice * 1.03, price - (r.indRes.atr || price * 0.03) * 1.6), mkt);
+    upgradedStop = Math.max(origStop, trailingStop);
+    nextAction = '🎯 수익 구간 · 분할 익절 & 트레일링 스탑 상향';
+    actionTone = 'bull';
+    positionAdvice = '30~50% 1차 분할 익절 후 잔여 물량은 트레일링 스탑으로 수익 보호';
+    upgradeReasons.push(`평가수익률 +${pnlPct}% 달성 → 본전 이상 트레일링 스탑(${upgradedStop})으로 손절선을 상향 업그레이드합니다.`);
+  } else if (pnlPct >= 4) {
+    upgradedStop = roundPrice(Math.max(origStop, avgPrice * 0.995), mkt);
+    nextAction = '✅ 안정 수익 · 본전 보호 스탑 상향 유지';
+    actionTone = 'bull';
+    positionAdvice = '보유 유지 (1차 목표가 도달 시 40% 분할 익절 대기)';
+    upgradeReasons.push(`+${pnlPct}% 수익 진입 → 손절가를 본전 부근(${upgradedStop})으로 끌어올려 하방 리스크를 차단합니다.`);
+  } else if (pnlPct <= -3.5) {
+    nextAction = '⚠️ 손실 구간 · 지지선 및 손절선 엄수';
+    actionTone = 'warn';
+    positionAdvice = '성급한 물타기 금지 · 20일 지지선/손절가 이탈 여부 집중 확인';
+    upgradeReasons.push(`평가손실 ${pnlPct}% 구간입니다. 추가 매수보다 기존 손절가(${origStop}) 준수가 우선입니다.`);
+  }
+
+  // 2) 수급 반영 (국내 외국인·기관 또는 OBV/VWAP)
+  if (supply) {
+    if (supply.foreign5d > 0 && supply.institution5d > 0) {
+      upgradeReasons.push(`수급 강세: 최근 5거래일 외국인·기관 쌍끌이 순매수 → 추세 연장 가능성 우세.`);
+      if (actionTone !== 'bear') upgradedTarget1 = roundPrice(Math.max(origTarget, price * 1.08), mkt);
+    } else if (supply.foreign5d < 0 && supply.institution5d < 0) {
+      upgradeReasons.push(`수급 이탈 주의: 외국인·기관 동반 순매도 → 반등 시 비중 축소 및 보수적 스탑 권장.`);
+      if (actionTone === 'neutral') { nextAction = '⚠️ 수급 약화 · 반등 시 비중 축소 권장'; actionTone = 'warn'; }
+    } else {
+      upgradeReasons.push(`수급 현황: ${supply.verdict}.`);
+    }
+  } else {
+    upgradeReasons.push(`거래량·OBV 수급 진단: ${r.indRes.obvTrend} · 20일 VWAP 대비 ${r.distVwap20 != null ? ((r.distVwap20 >= 0 ? '+' : '') + r.distVwap20 + '%') : '-'}.`);
+  }
+
+  // 3) 기술적 과열/반등 반영
+  if (r.rsi >= 72) {
+    upgradeReasons.push(`단기 과열(RSI ${r.rsi}) → 익일 시초가 강세 시 30~40% 분할 익절 권장.`);
+    if (actionTone === 'bull') nextAction = '🔥 과열권 도달 · 분할 익절 실행 권장';
+  } else if (r.rsi <= 35 && pnlPct > -8) {
+    upgradeReasons.push(`과매도 구간(RSI ${r.rsi}) + 지지선(${snap.indicators.support20}) 근접 → 반등 캔들 확인 시 2차 분할 매수 검토 가능.`);
+  }
+
+  // 4) 거시 이벤트 & 글로벌 시황 반영
+  if (macro) {
+    if (macro.strategyAdjustments.positionScalePct <= 55) {
+      upgradeReasons.push(`미국 이벤트 경계([${macro.event.label}] ${macro.outcome.label}): 민감도 ${macro.impactLevel} → 발표 전 비중 30~50% 축소 또는 헷지 권장.`);
+      positionAdvice = `이벤트 리스크 반영: 비중 ${macro.strategyAdjustments.positionScalePct}% 수준으로 보수적 축소 권장`;
+    } else if (macro.strategyAdjustments.targetBoostPct > 0) {
+      upgradedFinalTarget = roundPrice(upgradedFinalTarget * 1.03, mkt);
+      upgradeReasons.push(`미국 이벤트 우호([${macro.event.label}] ${macro.outcome.label}): 최종 익절 목표(${upgradedFinalTarget}) 상향 유지.`);
+    }
+  }
+  const vixIdx = marketOverview?.indices?.find((x) => x.symbol === '^VIX');
+  if (vixIdx && vixIdx.value >= 24) {
+    upgradeReasons.push(`글로벌 공포지수 VIX(${vixIdx.value}) 상승 → 변동성 장세 대응을 위해 손절선 자동 감시 강화.`);
+  }
+
+  return {
+    holdingId: holding.id || '',
+    code: snap.item.code,
+    symbol: snap.item.symbol,
+    name: snap.item.name,
+    market: mkt,
+    exchange: snap.item.exchange,
+    sector: snap.item.sector,
+    strategyName: holding.strategyName || '사용자 매매법',
+    avgPrice,
+    quantity: qty,
+    currentPrice: snap.price,
+    changePct: snap.changePct,
+    evalAmount,
+    pnlAmount,
+    pnlPct,
+    regime: snap.regime,
+    regimeTone: snap.regimeTone,
+    indicators: snap.indicators,
+    candlePatterns: snap.candlePatterns,
+    supplyDemand: supply,
+    macroAnalysis: macro,
+    originalPlan: { stopLoss: origStop, targetPrice: origTarget },
+    upgradedPlan: {
+      nextAction,
+      actionTone,
+      positionAdvice,
+      stopLoss: upgradedStop,
+      trailingStop,
+      target1: upgradedTarget1,
+      finalTarget: upgradedFinalTarget,
+      atrStopRef: snap.indicators.atrStopRef,
+      upgradeReasons,
+    },
+    memo: holding.memo || '',
+  };
+}
+
+/** 신규 엔드포인트: 정규장 종료 후 매수 종목 수급·시황 정밀 리뷰 & 매매전략 자동 업그레이드 */
+async function handleEodReview(request) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
+
+  const holdings = Array.isArray(body?.holdings) ? body.holdings.slice(0, 20) : [];
+  if (!holdings.length) {
+    return jsonResponse({ error: 'no_holdings', message: '먼저 매수 종목을 1개 이상 등록해 주세요.' }, 400);
+  }
+
+  const macroEventId = String(body?.macroEvent || '').trim();
+  const macroOutcomeId = String(body?.macroOutcome || 'inline').trim();
+
+  const marketOverview = await fetchGlobalMarketOverview();
+  const reviews = [];
+  const failed = [];
+
+  for (const h of holdings) {
+    const q = String(h.symbol || h.code || h.name || '').trim();
+    if (!q) continue;
+    try {
+      const resolved = await resolveStockAndFetchBars(q);
+      const [snap, supply, macro] = await Promise.all([
+        buildStockSnapshot(resolved.item, resolved.bars, resolved.meta),
+        resolved.item.market === 'KR' ? fetchKoreaSupplyDemand(resolved.item.code) : Promise.resolve(null),
+        macroEventId && MACRO_EVENTS[macroEventId]
+          ? analyzeMacroSensitivity(resolved.item, resolved.bars, macroEventId, macroOutcomeId)
+          : Promise.resolve(null),
+      ]);
+      reviews.push(buildHoldingUpgradedStrategy(h, snap, supply, macro, marketOverview));
+    } catch (e) {
+      failed.push({ query: q, reason: String(e?.message || e).slice(0, 100) });
+    }
+  }
+
+  return jsonResponse({
+    ok: true,
+    service: 'toss-strategy-scanner',
+    version: VERSION,
+    reviewedAt: new Date().toISOString(),
+    marketOverview,
+    macroSelection: macroEventId && MACRO_EVENTS[macroEventId]
+      ? { event: MACRO_EVENTS[macroEventId], outcome: MACRO_OUTCOMES[macroOutcomeId] || MACRO_OUTCOMES.inline }
+      : null,
+    count: reviews.length,
+    reviews,
+    failed,
+    note: NOTE,
   });
 }
 
@@ -1147,8 +1388,18 @@ export default {
         universeCount: UNIVERSE.length,
         universeBreakdown: UNIVERSE_BREAKDOWN,
         supportedMarkets: VALID_MARKETS,
-        endpoints: ['GET /', 'POST /api/scan', 'POST /api/analyze-stock'],
+        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review'],
       });
+    }
+
+    if (url.pathname === '/api/market-overview') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        const overview = await fetchGlobalMarketOverview();
+        return jsonResponse({ ok: true, ...overview });
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
     }
 
     if (url.pathname === '/api/scan') {
@@ -1164,6 +1415,15 @@ export default {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try {
         return await handleAnalyzeStock(request);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/eod-review') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleEodReview(request);
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }

@@ -1895,6 +1895,154 @@ async function handleSelfTestEvolution(env) {
   });
 }
 
+// ==========================================
+// [v10.0] 매수 종목 포트폴리오 클라우드 관리(LEARNING_KV) & 장마감 AI 전략 업그레이드
+// ==========================================
+const MAX_PORTFOLIO_HOLDINGS = 50;
+
+function sanitizeHoldingItem(body) {
+  const now = new Date().toISOString();
+  const id = String(body?.id || (`hold_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
+  const code = String(body?.code || body?.symbol || '').replace(/[^A-Za-z0-9.-]/g, '').trim().slice(0, 20);
+  const symbol = String(body?.symbol || code).replace(/[^A-Za-z0-9.-]/g, '').trim().slice(0, 20);
+  const name = String(body?.name || code || '매수 종목').replace(/\s+/g, ' ').trim().slice(0, 50);
+  const market = ['KR', 'US'].includes(String(body?.market || '').toUpperCase()) ? String(body.market).toUpperCase() : (/^\d{6}/.test(code) ? 'KR' : 'US');
+  const exchange = String(body?.exchange || market).trim().slice(0, 12);
+  const avgPrice = Math.max(0, Number(body?.avgPrice) || 0);
+  const quantity = Math.max(0.0001, Number(body?.quantity) || 1);
+  const targetPrice = Math.max(0, Number(body?.targetPrice) || 0);
+  const stopLoss = Math.max(0, Number(body?.stopLoss) || 0);
+  const strategyName = String(body?.strategyName || '사용자 매매법').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const boughtAt = String(body?.boughtAt || now.slice(0, 10)).slice(0, 20);
+  const memo = String(body?.memo || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  return { id, code, symbol, name, market, exchange, avgPrice, quantity, targetPrice, stopLoss, strategyName, boughtAt, memo, updatedAt: now };
+}
+
+async function handleGetPortfolio(env) {
+  if (!hasKv(env)) {
+    return jsonResponse({ ok: true, hasLearningKv: false, persisted: false, holdings: [] });
+  }
+  const list = await kvGetJson(env.LEARNING_KV, 'portfolio_holdings', []);
+  return jsonResponse({
+    ok: true,
+    hasLearningKv: true,
+    persisted: true,
+    holdings: Array.isArray(list) ? list : [],
+  });
+}
+
+async function handleSavePortfolio(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 65536); } catch (e) { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 올바르지 않습니다.' }, e.status || 400); }
+  const item = sanitizeHoldingItem(body);
+  if (!item.code && !item.name) {
+    return jsonResponse({ error: 'missing_stock', message: '종목명 또는 코드를 입력해 주세요.' }, 400);
+  }
+  if (!hasKv(env)) {
+    return jsonResponse({ ok: true, hasLearningKv: false, persisted: false, holding: item });
+  }
+  const prev = await kvGetJson(env.LEARNING_KV, 'portfolio_holdings', []);
+  const list = Array.isArray(prev) ? prev.filter((x) => x && x.id !== item.id) : [];
+  list.unshift(item);
+  const trimmed = list.slice(0, MAX_PORTFOLIO_HOLDINGS);
+  await kvPutJson(env.LEARNING_KV, 'portfolio_holdings', trimmed);
+  return jsonResponse({ ok: true, hasLearningKv: true, persisted: true, holding: item, count: trimmed.length });
+}
+
+async function handleDeletePortfolio(holdingId, env) {
+  const cleanId = String(holdingId || '').replace(/[^A-Za-z0-9_-]/g, '');
+  if (!cleanId) return jsonResponse({ error: 'missing_id' }, 400);
+  if (!hasKv(env)) return jsonResponse({ ok: true, persisted: false });
+  const prev = await kvGetJson(env.LEARNING_KV, 'portfolio_holdings', []);
+  const next = Array.isArray(prev) ? prev.filter((x) => x && x.id !== cleanId) : [];
+  await kvPutJson(env.LEARNING_KV, 'portfolio_holdings', next);
+  return jsonResponse({ ok: true, persisted: true, count: next.length });
+}
+
+async function handleUpgradeStrategy(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 120000); } catch (e) { return jsonResponse({ error: 'invalid_json' }, e.status || 400); }
+
+  const marketOverview = body?.marketOverview || {};
+  const reviews = Array.isArray(body?.reviews) ? body.reviews.slice(0, 15) : [];
+  const macroSel = body?.macroSelection || null;
+
+  if (!reviews.length) {
+    return jsonResponse({ error: 'no_reviews', message: '업그레이드할 보유 종목 리뷰 데이터가 없습니다.' }, 400);
+  }
+
+  // 기본 퀀트 폴백 브리핑
+  const fallbackBriefing = [
+    `[장마감 시황 요약] ${marketOverview.marketMood || '중립 장세'}`,
+    macroSel ? `[미국 이벤트 시나리오] ${macroSel.event?.label || ''} — ${macroSel.outcome?.label || ''}` : '',
+    ...reviews.map((rv) => `• ${rv.name}(${rv.code}): 수익률 ${rv.pnlPct >= 0 ? '+' : ''}${rv.pnlPct}% · ${rv.upgradedPlan?.nextAction || '추세 관찰'} (업그레이드 손절 ${rv.upgradedPlan?.stopLoss}, 목표 ${rv.upgradedPlan?.target1})`),
+  ].filter(Boolean).join('\n');
+
+  const apiKey = env?.GEMINI_API_KEY;
+  if (!apiKey) {
+    return jsonResponse({ ok: true, engine: 'quant-fallback', aiBriefing: fallbackBriefing });
+  }
+
+  const compactData = {
+    marketMood: marketOverview.marketMood,
+    indices: (marketOverview.indices || []).map((x) => `${x.name}: ${x.value}${x.unit} (${x.changePct >= 0 ? '+' : ''}${x.changePct}%)`),
+    macroScenario: macroSel ? `${macroSel.event?.label} / ${macroSel.outcome?.label}` : '미선택',
+    holdings: reviews.map((rv) => ({
+      name: rv.name,
+      code: rv.code,
+      strategyName: rv.strategyName,
+      avgPrice: rv.avgPrice,
+      currentPrice: rv.currentPrice,
+      pnlPct: rv.pnlPct,
+      regime: rv.regime,
+      rsi: rv.indicators?.rsi,
+      adx: rv.indicators?.adx,
+      macd: rv.indicators?.macd,
+      supply: rv.supplyDemand?.verdict || rv.indicators?.obvTrend,
+      macroImpact: rv.macroAnalysis ? `${rv.macroAnalysis.impactLevel} (${rv.macroAnalysis.expectedDirection})` : '미적용',
+      quantAction: rv.upgradedPlan?.nextAction,
+      upgradedStop: rv.upgradedPlan?.stopLoss,
+      upgradedTarget1: rv.upgradedPlan?.target1,
+    })),
+  };
+
+  const prompt = [
+    '당신은 대한민국 최고 수준의 퀀트·리스크 매니저입니다.',
+    '아래 정규장 마감 시황, 보유 종목별 수급·기술적 지표·수익률, 미국 금융 이벤트 시나리오를 종합하여 **다음 거래일 실전 업그레이드 매매전략 리포트**를 한국어로 간결하고 명확하게 작성하세요.',
+    '구성 (반드시 이 4단락으로 작성, 마크다운 기호 최소화하고 읽기 쉽게):',
+    '1. 글로벌·국내 장마감 시황 핵심 진단 (2~3문장)',
+    '2. 보유 종목별 업그레이드 실행 전략 (종목마다 핵심 액션·분할익절/트레일링 스탑·손절 기준을 구체적 숫자와 함께 2~3줄씩)',
+    '3. 미국 금융 이벤트 & 수급 리스크 대응 체크리스트 (3가지)',
+    '4. 다음 거래일 최우선 행동 지침 (1~2문장)',
+    '',
+    '데이터(JSON):',
+    JSON.stringify(compactData),
+  ].join('\n');
+
+  try {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${PRIMARY_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.35, maxOutputTokens: 1600 },
+      }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n').trim();
+      if (text && text.length > 40) {
+        return jsonResponse({ ok: true, engine: PRIMARY_MODEL, aiBriefing: text });
+      }
+    }
+  } catch {
+    // 안전 폴백
+  }
+
+  return jsonResponse({ ok: true, engine: 'quant-fallback', aiBriefing: fallbackBriefing });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1915,8 +2063,43 @@ export default {
         hasLearningKv: hasKv(env),
         model: PRIMARY_MODEL,
         fallbackModels: MODELS.slice(1),
-        endpoints: ['GET /', 'POST /api/extract-strategy', 'POST /api/feedback', 'GET /api/learning-stats', 'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id', 'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test'],
+        endpoints: [
+          'GET /', 'POST /api/extract-strategy', 'POST /api/feedback', 'GET /api/learning-stats',
+          'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
+          'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
+          'POST /api/upgrade-strategy',
+          'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
+        ],
       });
+    }
+
+    if (url.pathname === '/api/portfolio') {
+      try {
+        if (method === 'GET') return await handleGetPortfolio(env);
+        if (method === 'POST') return await handleSavePortfolio(request, env);
+        return jsonResponse({ error: 'method_not_allowed' }, 405);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname.startsWith('/api/portfolio/')) {
+      if (method !== 'DELETE') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        const hid = url.pathname.slice('/api/portfolio/'.length);
+        return await handleDeletePortfolio(hid, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/upgrade-strategy') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleUpgradeStrategy(request, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
     }
 
     if (url.pathname === '/api/extract-strategy') {
