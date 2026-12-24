@@ -33,6 +33,11 @@
 - **Interactive Analytics Charts**: [chartjs/Chart.js](https://github.com/chartjs/Chart.js) (MIT) — 거시 민감도 상관계수 차트 & 보유 포트폴리오 수익률 시각화 (`index.html`)
 - **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
 
+## 8. Commercial-Grade Fintech UI & Design System (v12.0)
+- **Korean & Financial Numeric Webfont**: [orioncactus/pretendard](https://github.com/orioncactus/pretendard) (`v1.3.9` Variable Dynamic Subset, OFL-1.1) — 국내 최상위 상용 금융 앱 표준 가변 폰트 및 `tabular-nums` 숫자 가독성 최적화 (`index.html`)
+- **Vector Icon System**: [lucide-icons/lucide](https://github.com/lucide-icons/lucide) (`v1`, ISC) — 상단·하단 앱 네비게이션, 기능별 구분선, 테마 토글용 초선명 벡터 아이콘 (`index.html`)
+- **Floating Toast Notifications**: [caroso1222/notyf](https://github.com/caroso1222/notyf) (`v3`, MIT) — 분석·저장·매수·킬스위치 완료/오류 시 상용 앱 스타일 플로팅 토스트 피드백 (`index.html`)
+
 ## 7. Backend Worker Open Source Integrations
 - **Exact Financial Precision Math**: [MikeMcl/decimal.js](https://github.com/MikeMcl/decimal.js) (`v10.6.0`, MIT) — 시드·환율·분할 주수·손익 정밀 연산 (`workers/yt-strategy-extractor`)
 - **Fault-Tolerant Retry Engine**: [sindresorhus/p-retry](https://github.com/sindresorhus/p-retry) (`v9.0.0`, MIT) — 환율·KIS 주문 API 일시 장애 지수 백오프 자동 복구 (`workers/yt-strategy-extractor`)

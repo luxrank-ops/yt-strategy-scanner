@@ -3,9 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#070b14" />
+  <meta name="theme-color" content="#060911" id="metaThemeColor" />
   <meta name="description" content="유튜브 매매법을 추출해 실제 일봉 시세로 종목을 스캔하는 개인 학습·조건 검색 도구" />
   <title>유튜브 매매법 주식 종목 스캐너</title>
+  <!-- v12.0 GitHub 검증 최신 디자인 오픈소스: Pretendard Variable + Notyf Toast + Lucide Icons -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.css" />
+  <script>
+    /* 첫 페인트 전 저장된 테마(다크/라이트) 즉시 적용해 깜빡임 방지 */
+    (function () {
+      try {
+        var saved = localStorage.getItem('yt_scanner_theme_v12');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
   <style>
     :root {
       color-scheme: dark;
@@ -1353,6 +1372,666 @@
     @media print {
       .trade-abc-row, .kill-banner { display: none !important; }
     }
+
+    /* ==========================================================================
+       v12.0 상용 금융 앱 프리미엄 디자인 시스템 (Toss / TradingView / Apple Finance 스타일)
+       - GitHub 검증: orioncactus/pretendard v1.3.9, lucide-icons/lucide, caroso1222/notyf v3
+       - 고시인성 OLED 프로 다크 모드(기본) + 클린 화이트 라이트 모드 듀얼 테마
+       - 기능별 명확한 컬러 구분선(.app-section-divider) + 내부 서브 구분선(.inner-divider)
+       - PC 상단 세그먼트 앱바 + 모바일 하단 고정 앱 탭바
+       ========================================================================== */
+    :root, html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-0: #060911;
+      --bg-1: #0d1424;
+      --bg-2: #131d32;
+      --bg-3: #1b2944;
+      --surface-elevated: #111b30;
+      --surface-subtle: #090f1d;
+      --line: rgba(148, 163, 184, 0.25);
+      --line-strong: rgba(148, 163, 184, 0.46);
+      --divider-line: rgba(148, 163, 184, 0.34);
+      --text-0: #ffffff;
+      --text-1: #e2e8f0;
+      --text-2: #b6c4d8;
+      --text-3: #94a3b8;
+      --accent: #10b981;
+      --accent-bright: #34d399;
+      --accent-soft: rgba(16, 185, 129, 0.16);
+      --blue: #38bdf8;
+      --blue-soft: rgba(56, 189, 248, 0.16);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.17);
+      --indigo: #818cf8;
+      --indigo-soft: rgba(129, 140, 248, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.16);
+      --card-shadow: 0 14px 36px rgba(2, 6, 23, 0.48), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      --card-bg: linear-gradient(180deg, rgba(17, 27, 48, 0.96), rgba(11, 18, 34, 0.98));
+      --topbar-bg: rgba(8, 12, 22, 0.92);
+      --nav-bg: rgba(11, 18, 34, 0.94);
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg-0: #f1f4f9;
+      --bg-1: #ffffff;
+      --bg-2: #f8fafc;
+      --bg-3: #e8eef6;
+      --surface-elevated: #ffffff;
+      --surface-subtle: #f4f7fb;
+      --line: rgba(15, 23, 42, 0.14);
+      --line-strong: rgba(15, 23, 42, 0.28);
+      --divider-line: rgba(15, 23, 42, 0.18);
+      --text-0: #0f172a;
+      --text-1: #1e293b;
+      --text-2: #475569;
+      --text-3: #64748b;
+      --accent: #059669;
+      --accent-bright: #047857;
+      --accent-soft: rgba(5, 150, 105, 0.11);
+      --blue: #0284c7;
+      --blue-soft: rgba(2, 132, 199, 0.11);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.11);
+      --indigo: #4f46e5;
+      --indigo-soft: rgba(79, 70, 229, 0.11);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.10);
+      --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);
+      --card-bg: #ffffff;
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --nav-bg: rgba(255, 255, 255, 0.96);
+    }
+
+    html, body {
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 10% 0%, rgba(16, 185, 129, 0.09), transparent 36%),
+        radial-gradient(circle at 90% 4%, rgba(56, 189, 248, 0.08), transparent 34%),
+        var(--bg-0);
+      color: var(--text-0);
+      letter-spacing: -0.012em;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html[data-theme="light"], html[data-theme="light"] body {
+      background:
+        radial-gradient(circle at 10% 0%, rgba(5, 150, 105, 0.05), transparent 35%),
+        radial-gradient(circle at 90% 0%, rgba(2, 132, 199, 0.05), transparent 35%),
+        var(--bg-0);
+    }
+
+    /* Lucide 아이콘 정렬 */
+    .lucide {
+      width: 16px;
+      height: 16px;
+      stroke-width: 2.1;
+      flex: none;
+      vertical-align: middle;
+    }
+    .lucide-sm { width: 14px; height: 14px; }
+    .lucide-lg { width: 18px; height: 18px; }
+
+    /* ── 상단 상용 앱바 리뉴얼 ── */
+    .topbar {
+      background: var(--topbar-bg);
+      border-bottom: 1.5px solid var(--line);
+      box-shadow: 0 4px 18px rgba(2, 6, 23, 0.14);
+    }
+    .topbar-inner {
+      padding: 10px 18px;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #059669, #0284c7);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.3);
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: 850;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .pro-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      background: linear-gradient(135deg, #10b981, #0ea5e9);
+      color: #ffffff;
+    }
+    .health-badge {
+      min-height: 38px;
+      padding: 0 11px;
+      border-width: 1.2px;
+      font-size: 12px;
+      box-shadow: 0 2px 6px rgba(2, 6, 23, 0.08);
+    }
+    .theme-toggle-btn {
+      background: var(--bg-2);
+      border-color: var(--line-strong);
+      color: var(--text-0);
+      font-weight: 800;
+    }
+    .theme-toggle-btn:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* ── PC 상단 상용 앱 세그먼트 탭바 ── */
+    .app-nav-wrap {
+      border-top: 1px solid var(--line);
+      background: var(--nav-bg);
+    }
+    .app-nav-bar {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 8px 18px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .app-nav-bar::-webkit-scrollbar { display: none; }
+    .app-nav-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 38px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .app-nav-tab:hover {
+      background: var(--bg-2);
+      color: var(--text-0);
+      border-color: var(--line);
+    }
+    .app-nav-tab.is-active {
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.16);
+    }
+    .app-nav-tab[data-tab-target="analyze"].is-active {
+      background: var(--blue-soft);
+      color: var(--blue);
+      border-color: rgba(56, 189, 248, 0.55);
+    }
+    .app-nav-tab[data-tab-target="portfolio"].is-active {
+      background: var(--amber-soft);
+      color: var(--amber);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+    .app-nav-tab[data-tab-target="vault"].is-active {
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      border-color: rgba(129, 140, 248, 0.55);
+    }
+    .app-nav-spacer { flex: 1 1 auto; }
+    .app-nav-hint {
+      font-size: 11.5px;
+      color: var(--text-3);
+      font-weight: 600;
+      white-space: nowrap;
+      display: none;
+    }
+    @media (min-width: 960px) {
+      .app-nav-hint { display: inline-flex; align-items: center; gap: 5px; }
+    }
+
+    /* ── 기능별 명확한 시각적 구분선 (Section Divider) ── */
+    .app-section-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 26px 0 14px;
+      padding: 10px 14px;
+      border-radius: 13px;
+      background: var(--surface-subtle);
+      border: 1.5px solid var(--line);
+      border-left: 4px solid var(--accent);
+      box-shadow: 0 4px 14px rgba(2, 6, 23, 0.12);
+    }
+    .app-section-divider.first-divider { margin-top: 6px; }
+    .app-section-divider.theme-blue { border-left-color: var(--blue); }
+    .app-section-divider.theme-emerald { border-left-color: var(--accent); }
+    .app-section-divider.theme-amber { border-left-color: var(--amber); }
+    .app-section-divider.theme-indigo { border-left-color: var(--indigo); }
+
+    .sec-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+    }
+    .theme-blue .sec-num { background: var(--blue-soft); color: var(--blue); border-color: rgba(56, 189, 248, 0.45); }
+    .theme-amber .sec-num { background: var(--amber-soft); color: var(--amber); border-color: rgba(245, 158, 11, 0.45); }
+    .theme-indigo .sec-num { background: var(--indigo-soft); color: var(--indigo); border-color: rgba(129, 140, 248, 0.45); }
+
+    .sec-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: none;
+    }
+    .sec-title {
+      font-size: 14.5px;
+      font-weight: 850;
+      color: var(--text-0);
+      letter-spacing: -0.015em;
+    }
+    .sec-rule {
+      flex: 1 1 auto;
+      height: 1.5px;
+      background: linear-gradient(90deg, var(--divider-line), transparent);
+      min-width: 24px;
+    }
+    .sec-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-2);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-2);
+      white-space: nowrap;
+    }
+    @media (max-width: 560px) {
+      .sec-rule, .sec-tag { display: none; }
+    }
+
+    /* ── 카드 내부 서브 기능 구분선 ── */
+    .inner-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 18px 0 12px;
+      padding-top: 16px;
+      border-top: 1.5px solid var(--divider-line);
+    }
+    .inner-divider-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-0);
+      letter-spacing: -0.01em;
+    }
+    .inner-divider-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      font-weight: 600;
+    }
+
+    /* ── 카드 고시인성 업그레이드 (상단 컬러 스트라이프 + 선명한 보더) ── */
+    .card {
+      border: 1.5px solid var(--line);
+      border-radius: 18px;
+      background: var(--card-bg);
+      box-shadow: var(--card-shadow);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), rgba(16, 185, 129, 0.15));
+      opacity: 0.9;
+    }
+    .sa-card::before { background: linear-gradient(90deg, var(--blue), rgba(56, 189, 248, 0.2)); }
+    .pf-card::before { background: linear-gradient(90deg, var(--amber), rgba(245, 158, 11, 0.2)); }
+    #libraryCard::before, #evolutionCard::before { background: linear-gradient(90deg, var(--indigo), rgba(129, 140, 248, 0.2)); }
+
+    .card-head {
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 850;
+      color: var(--text-0);
+      letter-spacing: -0.02em;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: var(--text-2);
+      line-height: 1.6;
+      margin-bottom: 14px;
+    }
+    .step-pill {
+      height: 24px;
+      padding: 0 10px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    /* ── 폼 & 버튼 시인성 업그레이드 ── */
+    .label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-1);
+      margin-bottom: 6px;
+    }
+    .input, .select, .textarea {
+      border: 1.5px solid var(--line-strong);
+      background: var(--surface-subtle);
+      color: var(--text-0);
+      border-radius: 12px;
+      font-weight: 500;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3.5px rgba(16, 185, 129, 0.22);
+    }
+    .btn {
+      border-radius: 12px;
+      border-width: 1.5px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: rgba(110, 231, 183, 0.65);
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+    .btn-ghost {
+      background: var(--bg-2);
+      border-color: var(--line-strong);
+      color: var(--text-1);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--bg-3);
+      color: var(--text-0);
+      border-color: var(--accent);
+    }
+
+    /* ── 실종목 스캔 카드 상용 앱 수준 가독성 강화 ── */
+    .stock-card {
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 16px;
+      gap: 11px;
+      background: var(--surface-subtle);
+      box-shadow: 0 6px 18px rgba(2, 6, 23, 0.16);
+    }
+    .stock-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 12px 26px rgba(16, 185, 129, 0.14);
+    }
+    .stock-top {
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .stock-name {
+      font-size: 16.5px;
+      font-weight: 850;
+      color: var(--text-0);
+    }
+    .stock-price-val {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--text-0);
+    }
+    .stock-change {
+      display: inline-block;
+      margin-top: 2px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .stock-change.up { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .stock-change.down { background: rgba(248, 113, 113, 0.16); color: #f87171; }
+    .lvl {
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.2px solid var(--line);
+      background: var(--bg-2);
+    }
+    .lvl-label { font-size: 11.5px; font-weight: 700; color: var(--text-2); }
+    .lvl-val { font-size: 14px; font-weight: 900; margin-top: 2px; }
+    .reasons {
+      padding-top: 8px;
+      border-top: 1px dashed var(--line);
+    }
+    .reasons li { font-size: 12.5px; color: var(--text-1); }
+    .trade-abc-row {
+      margin-top: 8px;
+      padding-top: 10px;
+      border-top: 1.5px solid var(--line);
+    }
+    .trade-abc-btn {
+      min-height: 38px;
+      font-size: 12px;
+      font-weight: 850;
+      border-width: 1.4px;
+    }
+
+    /* ── 탭 집중 모드 (상용 앱식 화면 전환) ── */
+    body[data-active-tab="analyze"] [data-app-group]:not([data-app-group="analyze"]) { display: none !important; }
+    body[data-active-tab="scan"] [data-app-group]:not([data-app-group="scan"]) { display: none !important; }
+    body[data-active-tab="portfolio"] [data-app-group]:not([data-app-group="portfolio"]) { display: none !important; }
+    body[data-active-tab="vault"] [data-app-group]:not([data-app-group="vault"]) { display: none !important; }
+    body[data-active-tab="analyze"] .layout,
+    body[data-active-tab="portfolio"] .layout { display: none !important; }
+
+    /* 보관함·성장로그 탭에서는 좌우 2단 카드가 넓게 펼쳐지도록 조정 */
+    body[data-active-tab="vault"] .layout {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
+    body[data-active-tab="vault"] .col-left {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+    }
+    body[data-active-tab="vault"] .col-right { display: none !important; }
+
+    /* 스캐너 탭에서는 STEP 1·2와 STEP 3만 집중 표시 */
+    body[data-active-tab="scan"] #evolutionCard,
+    body[data-active-tab="scan"] #libraryCard,
+    body[data-active-tab="scan"] #vaultInlineDivider { display: none !important; }
+
+    /* 보관함 탭에서는 STEP 1·2 숨김 */
+    body[data-active-tab="vault"] #step1Card,
+    body[data-active-tab="vault"] #step2Card { display: none !important; }
+
+    /* ── 모바일 하단 고정 앱 탭바 (토스증권 스타일) ── */
+    .mobile-bottom-nav {
+      display: none;
+    }
+    @media (max-width: 767px) {
+      .app-nav-wrap { display: none; }
+      .mobile-bottom-nav {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 60;
+        background: var(--topbar-bg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1.5px solid var(--line);
+        padding: 6px 4px calc(8px + env(safe-area-inset-bottom));
+        box-shadow: 0 -6px 24px rgba(2, 6, 23, 0.25);
+      }
+      .mob-tab-btn {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        min-height: 46px;
+        padding: 4px 2px;
+        border: none;
+        background: transparent;
+        color: var(--text-3);
+        font-size: 10.5px;
+        font-weight: 700;
+        border-radius: 10px;
+      }
+      .mob-tab-btn.is-active {
+        color: var(--accent-bright);
+        background: var(--accent-soft);
+        font-weight: 850;
+      }
+      .footer {
+        padding-bottom: calc(88px + env(safe-area-inset-bottom));
+      }
+    }
+
+    /* ── 라이트 모드 고대비 정밀 오버라이드 (모든 컴포넌트 종이처럼 선명하게) ── */
+    html[data-theme="light"] .sa-card,
+    html[data-theme="light"] .pf-card {
+      background: #ffffff !important;
+    }
+    html[data-theme="light"] .stock-card,
+    html[data-theme="light"] .strategy-card,
+    html[data-theme="light"] .sa-stock-head,
+    html[data-theme="light"] .sa-chart-box,
+    html[data-theme="light"] .sa-ind-item,
+    html[data-theme="light"] .sa-plan-box,
+    html[data-theme="light"] .sa-match-tab,
+    html[data-theme="light"] .d-v3-box,
+    html[data-theme="light"] .pf-item,
+    html[data-theme="light"] .lib-item,
+    html[data-theme="light"] .save-panel,
+    html[data-theme="light"] .pdf-drop,
+    html[data-theme="light"] .pdf-item,
+    html[data-theme="light"] .spark-row,
+    html[data-theme="light"] .eod-briefing,
+    html[data-theme="light"] .chartjs-wrap,
+    html[data-theme="light"] .macro-box,
+    html[data-theme="light"] .install-steps,
+    html[data-theme="light"] .install-qr-card,
+    html[data-theme="light"] details.manual {
+      background: #f8fafc !important;
+      color: var(--text-0) !important;
+      border-color: rgba(15, 23, 42, 0.14) !important;
+    }
+    html[data-theme="light"] .stock-card:hover {
+      background: #ffffff !important;
+      border-color: #059669 !important;
+    }
+    html[data-theme="light"] .lvl,
+    html[data-theme="light"] .sc-chip,
+    html[data-theme="light"] .grade-chip,
+    html[data-theme="light"] .lib-tab,
+    html[data-theme="light"] .sa-chip-btn,
+    html[data-theme="light"] .trade-hub-tab {
+      background: #ffffff !important;
+      color: #1e293b !important;
+      border-color: rgba(15, 23, 42, 0.18) !important;
+    }
+    html[data-theme="light"] .grade-chip.active,
+    html[data-theme="light"] .lib-tab.active,
+    html[data-theme="light"] .sa-match-tab.active {
+      background: rgba(5, 150, 105, 0.12) !important;
+      color: #047857 !important;
+      border-color: #059669 !important;
+    }
+    html[data-theme="light"] .health-badge.ok { color: #047857; background: rgba(5, 150, 105, 0.12); border-color: rgba(5, 150, 105, 0.4); }
+    html[data-theme="light"] .health-badge.warn,
+    html[data-theme="light"] .health-badge.wait { color: #b45309; background: rgba(217, 119, 6, 0.12); border-color: rgba(217, 119, 6, 0.4); }
+    html[data-theme="light"] .install-btn {
+      background: linear-gradient(135deg, #059669, #0284c7) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+    }
+    html[data-theme="light"] .notice { background: #f1f5f9; color: #1e293b; border-color: rgba(15, 23, 42, 0.15); }
+    html[data-theme="light"] .notice.ok { background: #ecfdf5; color: #065f46; border-color: #10b981; }
+    html[data-theme="light"] .notice.warn,
+    html[data-theme="light"] .notice.wait { background: #fffbeb; color: #92400e; border-color: #f59e0b; }
+    html[data-theme="light"] .notice.err { background: #fef2f2; color: #991b1b; border-color: #ef4444; }
+    html[data-theme="light"] .lvl-buy .lvl-val,
+    html[data-theme="light"] .lvl-tp .lvl-val,
+    html[data-theme="light"] .stock-change.up { color: #047857 !important; }
+    html[data-theme="light"] .lvl-sell .lvl-val { color: #0369a1 !important; }
+    html[data-theme="light"] .lvl-stop .lvl-val,
+    html[data-theme="light"] .stock-change.down { color: #dc2626 !important; }
+    html[data-theme="light"] .toss-btn { color: #047857; background: rgba(5, 150, 105, 0.10); border-color: rgba(5, 150, 105, 0.45); }
+    html[data-theme="light"] .detail-open-btn { color: #0369a1; background: rgba(2, 132, 199, 0.10); border-color: rgba(2, 132, 199, 0.45); }
+    html[data-theme="light"] .trade-btn-a { color: #065f46; background: #ecfdf5; border-color: #10b981; }
+    html[data-theme="light"] .trade-btn-b { color: #075985; background: #f0f9ff; border-color: #0ea5e9; }
+    html[data-theme="light"] .trade-btn-c { color: #92400e; background: #fffbeb; border-color: #f59e0b; }
+    html[data-theme="light"] .trade-hub-tab.active-a { background: #ecfdf5 !important; color: #065f46 !important; border-color: #10b981 !important; }
+    html[data-theme="light"] .trade-hub-tab.active-b { background: #f0f9ff !important; color: #075985 !important; border-color: #0ea5e9 !important; }
+    html[data-theme="light"] .trade-hub-tab.active-c { background: #fffbeb !important; color: #92400e !important; border-color: #f59e0b !important; }
+    html[data-theme="light"] .macro-bar { background: #fffbeb; border-color: rgba(217, 119, 6, 0.4); }
+    html[data-theme="light"] .macro-bar label { color: #92400e; }
+    html[data-theme="light"] .conf-pill,
+    html[data-theme="light"] .lib-cat-badge { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+    html[data-theme="light"] .grade-S { background: #dcfce7; color: #166534; border-color: #4ade80; }
+    html[data-theme="light"] .grade-A { background: #e0f2fe; color: #075985; border-color: #38bdf8; }
+    html[data-theme="light"] .grade-B { background: #fef3c7; color: #92400e; border-color: #fbbf24; }
+    html[data-theme="light"] .ex-KOSPI { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+    html[data-theme="light"] .ex-KOSDAQ { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+    html[data-theme="light"] .ex-US { background: #dcfce7; color: #166534; border-color: #86efac; }
+    html[data-theme="light"] .kill-banner { background: #fef2f2; color: #991b1b; border-color: #ef4444; }
+    html[data-theme="light"] .kill-btn-danger { background: #fee2e2 !important; color: #b91c1c !important; border-color: #ef4444 !important; }
+    html[data-theme="light"] .kill-btn-safe { background: #dcfce7 !important; color: #166534 !important; border-color: #10b981 !important; }
+    html[data-theme="light"] .detail-view { background: rgba(15, 23, 42, 0.55); }
+    html[data-theme="light"] .detail-actions,
+    html[data-theme="light"] .detail-sheet,
+    html[data-theme="light"] .install-modal { background: #ffffff; color: #0f172a; border-color: rgba(15, 23, 42, 0.18); }
+    html[data-theme="light"] .d-section,
+    html[data-theme="light"] .d-chart-wrap,
+    html[data-theme="light"] .d-kpi,
+    html[data-theme="light"] .d-guide { background: #f8fafc; border-color: rgba(15, 23, 42, 0.14); color: #1e293b; }
+    html[data-theme="light"] .prompt-link { color: #0284c7; }
+    html[data-theme="light"] [style*="color:#7dd3fc"],
+    html[data-theme="light"] [style*="color: #7dd3fc"] { color: #0369a1 !important; }
+    html[data-theme="light"] [style*="color:#fde68a"],
+    html[data-theme="light"] [style*="color: #fde68a"] { color: #b45309 !important; }
+    html[data-theme="light"] [style*="color:#38bdf8"] { color: #0284c7 !important; }
+
+    /* Notyf 토스트 위치 조정 (상단 바 아래) */
+    .notyf { z-index: 10050 !important; }
+    @media print {
+      .app-nav-wrap, .mobile-bottom-nav, .app-section-divider, .notyf, #btnThemeToggle { display: none !important; }
+    }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1374,32 +2053,69 @@
           </svg>
         </span>
         <div class="brand-text">
-          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너</h1>
-          <p class="brand-sub">유튜브 전략 추출 → 조건 조정 → 실종목 스캔</p>
+          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">PRO v12</span></h1>
+          <p class="brand-sub">AI 종목 정밀진단 · 유튜브/PDF 전략 스캔 · A·B·C 자동매매 관제</p>
         </div>
       </div>
-      <div class="health" aria-label="서버 연결 상태">
+      <div class="health" aria-label="서버 연결 상태 및 앱 컨트롤">
         <button type="button" class="health-badge wait" id="badgeExtractor" title="눌러서 상태 다시 확인">
           <span class="dot" aria-hidden="true"></span>
-          <span class="h-name">2단계 AI 추출</span>
+          <span class="h-name">2단계 AI</span>
           <span class="h-state">확인 중</span>
         </button>
         <button type="button" class="health-badge wait" id="badgeScanner" title="눌러서 상태 다시 확인">
           <span class="dot" aria-hidden="true"></span>
-          <span class="h-name">3단계 시세 스캐너</span>
+          <span class="h-name">3단계 시세</span>
           <span class="h-state">확인 중</span>
         </button>
+        <button type="button" class="health-badge theme-toggle-btn" id="btnThemeToggle" title="다크 모드 / 라이트 모드 전환">
+          <i data-lucide="sun" id="themeIcon" class="lucide"></i>
+          <span class="h-name" id="themeLabel">라이트 모드</span>
+        </button>
         <button type="button" class="health-badge install-btn" id="btnAppInstall" title="PC 또는 휴대폰에 앱으로 설치하기">
-          <span aria-hidden="true">📲</span>
-          <span class="h-name">PC·폰 앱 설치</span>
+          <i data-lucide="smartphone" class="lucide"></i>
+          <span class="h-name">앱 설치</span>
         </button>
       </div>
     </div>
+    <!-- v12.0 상용 앱 세그먼트 네비게이션 바 (PC · 태블릿) -->
+    <nav class="app-nav-wrap" aria-label="주요 기능 전환">
+      <div class="app-nav-bar" id="appNavBar">
+        <button type="button" class="app-nav-tab is-active" data-tab-target="all">
+          <i data-lucide="layout-grid" class="lucide"></i><span>전체 보기</span>
+        </button>
+        <button type="button" class="app-nav-tab" data-tab-target="analyze">
+          <i data-lucide="radar" class="lucide"></i><span>01 종목 정밀진단</span>
+        </button>
+        <button type="button" class="app-nav-tab" data-tab-target="portfolio">
+          <i data-lucide="briefcase" class="lucide"></i><span>02 포트폴리오 · 관제</span>
+        </button>
+        <button type="button" class="app-nav-tab" data-tab-target="scan">
+          <i data-lucide="scan-search" class="lucide"></i><span>03 매매법 스캐너</span>
+        </button>
+        <button type="button" class="app-nav-tab" data-tab-target="vault">
+          <i data-lucide="bookmark-check" class="lucide"></i><span>04 보관함 · 성장로그</span>
+        </button>
+        <span class="app-nav-spacer"></span>
+        <span class="app-nav-hint"><i data-lucide="shield-check" class="lucide lucide-sm"></i> 6중 안전장치 · 실시간 시세</span>
+      </div>
+    </nav>
   </header>
 
   <main class="container">
+    <!-- ── 기능 구분선 01: 임의 종목 정밀 진단 & 미국 금융 이벤트 ── -->
+    <div class="app-section-divider first-divider theme-blue" data-app-group="analyze">
+      <span class="sec-num">01</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="radar" class="lucide" style="color:var(--blue);"></i>
+        <span class="sec-title">임의 종목 정밀 진단 &amp; 미국 금융 이벤트</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">AI STOCK ANALYZER</span>
+    </div>
+
     <!-- v9.0 임의 종목 정밀 분석 & 보관함 최적 매매법 자동 매칭 -->
-    <section class="card sa-card" aria-labelledby="saTitle">
+    <section class="card sa-card" id="saCard" data-app-group="analyze" aria-labelledby="saTitle">
       <div class="card-head">
         <span class="step-pill" style="background:var(--blue-soft);color:#7dd3fc;border-color:rgba(56,189,248,0.45);">NEW · 종목 정밀 진단</span>
         <h2 class="card-title" id="saTitle">🎯 임의 종목 정밀 분석 &amp; 내 보관함 최적 매매법 추천</h2>
@@ -1448,8 +2164,19 @@
       <div id="saResult" class="sa-result hidden"></div>
     </section>
 
+    <!-- ── 기능 구분선 02: 포트폴리오 · 마감 리뷰 · A·B·C 안전 관제센터 ── -->
+    <div class="app-section-divider theme-amber" data-app-group="portfolio">
+      <span class="sec-num">02</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="briefcase" class="lucide" style="color:var(--amber);"></i>
+        <span class="sec-title">내 매수 포트폴리오 · 장마감 리뷰 PDF · A·B·C 안전 관제</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">PORTFOLIO &amp; TRADE CONTROL</span>
+    </div>
+
     <!-- v10.0 내 매수 종목 관리 & 정규장 마감 수급·시황 전략 업그레이드 + PDF -->
-    <section class="card pf-card" id="portfolioSection" aria-labelledby="pfTitle">
+    <section class="card pf-card" id="portfolioSection" data-app-group="portfolio" aria-labelledby="pfTitle">
       <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="step-pill">PORTFOLIO · 장마감 리뷰</span>
@@ -1494,7 +2221,11 @@
       <div id="pfHoldingsList" class="pf-holdings-list"></div>
       <p id="pfEmpty" class="field-hint" style="margin-top:8px;">아직 등록된 매수 종목이 없습니다. 위에서 직접 등록하거나, 임의 종목 정밀 분석 결과에서 [💼 이 전략으로 매수 등록] 버튼을 눌러 간편하게 추가해 보세요.</p>
 
-      <div class="lib-toolbar" style="margin-top:12px;">
+      <div class="inner-divider">
+        <span class="inner-divider-label"><i data-lucide="file-bar-chart-2" class="lucide" style="color:var(--blue);"></i> 정규장 마감 수급·시황 종합 리뷰 &amp; 전략 업그레이드</span>
+        <span class="inner-divider-sub">한글 A4 PDF 저장 지원</span>
+      </div>
+      <div class="lib-toolbar" style="margin-top:4px;">
         <button type="button" class="btn btn-primary" id="btnRunEodReview">📊 정규장 마감 수급·시황 분석 &amp; 매매전략 업그레이드</button>
         <button type="button" class="btn btn-ghost hidden" id="btnDownloadEodPdf">📄 업그레이드 매매전략 PDF 다운로드</button>
       </div>
@@ -1502,8 +2233,12 @@
       <div id="eodStatus" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="eodReportArea" class="sa-result hidden"></div>
 
+      <div class="inner-divider">
+        <span class="inner-divider-label"><i data-lucide="shield-alert" class="lucide" style="color:var(--amber);"></i> A·B·C 자동매매 안전 관제센터</span>
+        <span class="inner-divider-sub">가상 계좌 · KIS 예약 · 긴급 킬스위치</span>
+      </div>
       <!-- v11.0 가상 시드 자동매매(B안) & KIS 예약 자동매매 관리함(C안) + 긴급 킬스위치 -->
-      <div class="d-v3-box" style="margin-top:14px;border-color:rgba(245,158,11,0.45);" id="tradeControlCenter">
+      <div class="d-v3-box" style="margin-top:6px;border-color:rgba(245,158,11,0.45);" id="tradeControlCenter">
         <div class="lib-item-top" style="margin-bottom:8px;">
           <div>
             <h4 style="margin:0;">🛡️ A·B·C 자동매매 안전 관제센터 (가상 계좌 · KIS 예약 · 긴급 킬스위치)</h4>
@@ -1548,10 +2283,32 @@
       </div>
     </section>
 
+    <!-- ── 기능 구분선 03: 유튜브·PDF 매매법 추출 → 조건 미세조정 → 실종목 스캔 ── -->
+    <div class="app-section-divider theme-emerald" data-app-group="scan">
+      <span class="sec-num">03</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="scan-search" class="lucide" style="color:var(--accent);"></i>
+        <span class="sec-title">매매법 추출 · 조건 설정 · 실종목 스캔 (STEP 1 → 2 → 3)</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">STRATEGY &amp; LIVE SCANNER</span>
+    </div>
+
+    <!-- ── 기능 구분선 04 (보관함 탭 전용 헤더) ── -->
+    <div class="app-section-divider theme-indigo" data-app-group="vault" id="vaultTopDivider" style="display:none;">
+      <span class="sec-num">04</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="bookmark-check" class="lucide" style="color:var(--indigo);"></i>
+        <span class="sec-title">내 매매법 보관함 &amp; AI 자가 성장 로그</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">STRATEGY VAULT &amp; AI GROWTH</span>
+    </div>
+
     <div class="layout">
       <div class="col-left">
         <!-- STEP 1 -->
-        <section class="card" aria-labelledby="step1Title">
+        <section class="card" id="step1Card" data-app-group="scan" aria-labelledby="step1Title">
           <div class="card-head">
             <span class="step-pill">STEP 1</span>
             <h2 class="card-title" id="step1Title">유튜브 매매법 추출</h2>
@@ -1591,7 +2348,7 @@
         </section>
 
         <!-- STEP 2 -->
-        <section class="card" aria-labelledby="step2Title">
+        <section class="card" id="step2Card" data-app-group="scan" aria-labelledby="step2Title">
           <div class="card-head">
             <span class="step-pill">STEP 2</span>
             <h2 class="card-title" id="step2Title">조건 미세 조정</h2>
@@ -1669,8 +2426,16 @@
             <div id="saveStatus" class="notice hidden" role="status" aria-live="polite"></div>
           </div>
         </section>
+        <!-- ── 기능 구분선 04 (전체 보기 모드용) ── -->
+        <div class="app-section-divider theme-indigo" id="vaultInlineDivider" data-app-group="vault" style="margin:6px 0 0;">
+          <span class="sec-num">04</span>
+          <div class="sec-title-wrap">
+            <i data-lucide="bookmark-check" class="lucide" style="color:var(--indigo);"></i>
+            <span class="sec-title">AI 성장 로그 &amp; 내 매매법 보관함</span>
+          </div>
+        </div>
         <!-- 자체 성장형 대시보드 (v6.0) -->
-        <section class="card" id="evolutionCard" aria-labelledby="evoTitle">
+        <section class="card" id="evolutionCard" data-app-group="vault" aria-labelledby="evoTitle">
           <div class="card-head card-head-between">
             <div class="card-head-left">
               <span class="step-pill">v6.0</span>
@@ -1691,7 +2456,7 @@
         </section>
 
         <!-- 내 매매법 보관함 -->
-        <section class="card" id="libraryCard" aria-labelledby="libTitle">
+        <section class="card" id="libraryCard" data-app-group="vault" aria-labelledby="libTitle">
           <div class="card-head card-head-between">
             <div class="card-head-left">
               <span class="step-pill">보관함</span>
@@ -1713,9 +2478,9 @@
         </section>
       </div>
 
-      <div class="col-right">
+      <div class="col-right" data-app-group="scan">
         <!-- STEP 3 -->
-        <section class="card" aria-labelledby="step3Title">
+        <section class="card" id="step3Card" aria-labelledby="step3Title">
           <div class="card-head card-head-between">
             <div class="card-head-left">
               <span class="step-pill">STEP 3</span>
@@ -5892,6 +6657,179 @@
     }
 
     updateInstallUiState();
+  })();
+</script>
+
+<!-- v12.0 모바일 하단 고정 상용 앱 탭바 -->
+<nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="모바일 하단 기능 탭">
+  <button type="button" class="mob-tab-btn is-active" data-tab-target="all">
+    <i data-lucide="layout-grid" class="lucide"></i><span>전체</span>
+  </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="analyze">
+    <i data-lucide="radar" class="lucide"></i><span>정밀진단</span>
+  </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="portfolio">
+    <i data-lucide="briefcase" class="lucide"></i><span>포트폴리오</span>
+  </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="scan">
+    <i data-lucide="scan-search" class="lucide"></i><span>스캐너</span>
+  </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="vault">
+    <i data-lucide="bookmark-check" class="lucide"></i><span>보관함</span>
+  </button>
+</nav>
+
+<!-- v12.0 GitHub 검증 디자인 엔진 (Lucide Icons + Notyf Toast + 듀얼 테마 + 상용 앱 탭 컨트롤러) -->
+<script src="https://cdn.jsdelivr.net/npm/lucide@1/dist/umd/lucide.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.js" defer></script>
+<script>
+  (function () {
+    /* 1. 다크/라이트 고시인성 듀얼 테마 컨트롤러 */
+    var THEME_KEY = 'yt_scanner_theme_v12';
+    var TAB_KEY = 'yt_scanner_active_tab_v12';
+    var themeBtn = document.getElementById('btnThemeToggle');
+    var themeLabel = document.getElementById('themeLabel');
+    var metaTheme = document.getElementById('metaThemeColor');
+
+    function renderLucideIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        try { window.lucide.createIcons(); } catch (e) {}
+      }
+    }
+
+    function applyTheme(theme) {
+      var t = (theme === 'light') ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
+      if (metaTheme) metaTheme.setAttribute('content', t === 'light' ? '#f1f4f9' : '#060911');
+      if (themeLabel) themeLabel.textContent = (t === 'light') ? '다크 모드' : '라이트 모드';
+      if (themeBtn) {
+        var oldIcon = themeBtn.querySelector('svg, i[data-lucide]');
+        if (oldIcon) {
+          var fresh = document.createElement('i');
+          fresh.setAttribute('data-lucide', t === 'light' ? 'moon' : 'sun');
+          fresh.className = 'lucide';
+          fresh.id = 'themeIcon';
+          oldIcon.replaceWith(fresh);
+          renderLucideIcons();
+        }
+      }
+    }
+
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        var next = (cur === 'light') ? 'dark' : 'light';
+        applyTheme(next);
+        showAppToast('success', next === 'light' ? '☀️ 클린 라이트 모드로 전환했습니다.' : '🌙 고시인성 다크 모드로 전환했습니다.');
+      });
+    }
+
+    /* 2. 상용 앱 기능별 탭 전환 컨트롤러 (PC 세그먼트 + 모바일 하단 탭 동기화) */
+    var allTabBtns = document.querySelectorAll('[data-tab-target]');
+    var vaultTopDiv = document.getElementById('vaultTopDivider');
+    var vaultInlineDiv = document.getElementById('vaultInlineDivider');
+
+    function applyActiveTab(tab, shouldScroll) {
+      var valid = ['all', 'analyze', 'scan', 'portfolio', 'vault'];
+      var next = valid.indexOf(tab) >= 0 ? tab : 'all';
+      document.body.setAttribute('data-active-tab', next);
+      try { localStorage.setItem(TAB_KEY, next); } catch (e) {}
+
+      allTabBtns.forEach(function (btn) {
+        if (btn.getAttribute('data-tab-target') === next) {
+          btn.classList.add('is-active');
+        } else {
+          btn.classList.remove('is-active');
+        }
+      });
+
+      if (vaultTopDiv && vaultInlineDiv) {
+        if (next === 'vault') {
+          vaultTopDiv.style.display = 'flex';
+          vaultInlineDiv.style.display = 'none';
+        } else {
+          vaultTopDiv.style.display = 'none';
+          vaultInlineDiv.style.display = 'flex';
+        }
+      }
+
+      if (shouldScroll) {
+        try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+      }
+    }
+
+    allTabBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        applyActiveTab(btn.getAttribute('data-tab-target'), true);
+      });
+    });
+
+    /* 3. Notyf 상용 앱 플로팅 토스트 자동 연동 (기존 로직 무변경) */
+    var notyfInstance = null;
+    var lastToastMsg = '';
+    var lastToastAt = 0;
+
+    function getNotyf() {
+      if (notyfInstance) return notyfInstance;
+      if (typeof window.Notyf === 'function') {
+        try {
+          notyfInstance = new window.Notyf({
+            duration: 3200,
+            position: { x: 'right', y: 'top' },
+            dismissible: true,
+            ripple: true
+          });
+        } catch (e) {}
+      }
+      return notyfInstance;
+    }
+
+    function showAppToast(type, message) {
+      var text = String(message || '').trim();
+      if (!text) return;
+      var now = Date.now();
+      if (text === lastToastMsg && (now - lastToastAt) < 1800) return;
+      lastToastMsg = text;
+      lastToastAt = now;
+      var n = getNotyf();
+      if (!n) return;
+      try {
+        if (type === 'error') n.error(text.slice(0, 110));
+        else n.success(text.slice(0, 110));
+      } catch (e) {}
+    }
+
+    /* 주요 상태 알림 박스 변화 감지 → 완료/오류 시 상용 앱 토스트 자동 발송 */
+    var watchIds = ['analyzeStatus', 'scanStatus', 'saStatus', 'pfStatus', 'eodStatus', 'thStatus', 'tradeCenterStatus', 'saveStatus', 'libStatus'];
+    if (typeof MutationObserver === 'function') {
+      var obs = new MutationObserver(function (mutations) {
+        mutations.forEach(function (m) {
+          var el = m.target;
+          if (!el || el.classList.contains('hidden')) return;
+          var txt = (el.textContent || '').trim();
+          if (!txt) return;
+          if (el.classList.contains('ok')) showAppToast('success', txt);
+          else if (el.classList.contains('err')) showAppToast('error', txt);
+        });
+      });
+      watchIds.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true });
+      });
+    }
+
+    /* 초기 상태 복원 및 Lucide 아이콘 렌더링 */
+    window.addEventListener('DOMContentLoaded', function () {
+      var savedTheme = 'dark';
+      try { savedTheme = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) {}
+      applyTheme(savedTheme);
+      var savedTab = 'all';
+      try { savedTab = localStorage.getItem(TAB_KEY) || 'all'; } catch (e) {}
+      applyActiveTab(savedTab, false);
+      renderLucideIcons();
+    });
+    window.addEventListener('load', renderLucideIcons);
   })();
 </script>
 </body>
