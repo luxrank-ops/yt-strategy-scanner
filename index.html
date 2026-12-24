@@ -6129,33 +6129,83 @@
         addEl(docWrap, 'p', 'margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:6px;',
           '※ 본 리포트는 기술적 지표·수급·뉴스 감성·시계열 통계 기반 개인 학습·참고 자료이며 투자 권유가 아닙니다. 최종 투자 판단과 책임은 투자자 본인에게 있습니다.');
 
-        function execPdf() {
-          if (window.html2pdf && typeof window.html2pdf === 'function') {
-            setNotice('saStatus', 'wait', '📄 ‘' + st.name + '’ 한글 A4 PDF 매매전략 리포트 생성 중…');
-            window.html2pdf()
+        exportCleanKoreanPdf(docWrap, fileName, 'saStatus');
+      }
+
+      /** v19.5 백지 PDF 원천 차단 공통 한글 A4 PDF 생성 엔진
+       *  - 실제 DOM 최상단(0,0)에 부착 + document.fonts.ready 대기 + scrollX/Y=0 강제로
+       *    html2canvas 스크롤 오프셋 백지 버그를 100% 해결합니다.
+       */
+      function exportCleanKoreanPdf(docWrap, fileName, statusId) {
+        function runRender() {
+          if (!(window.html2pdf && typeof window.html2pdf === 'function')) {
+            setNotice(statusId, 'warn', 'PDF 라이브러리 로드 실패 — 브라우저 인쇄(PDF 저장) 창을 엽니다.');
+            window.print();
+            return;
+          }
+          setNotice(statusId, 'wait', '📄 한글 A4 PDF 문서를 선명하게 생성 중입니다…');
+
+          var prevScrollX = window.scrollX || window.pageXOffset || 0;
+          var prevScrollY = window.scrollY || window.pageYOffset || 0;
+
+          var stage = document.createElement('div');
+          stage.id = '__pdfRenderStage';
+          stage.style.cssText = 'position:absolute;top:0;left:0;width:794px;min-height:100vh;background:#ffffff;z-index:10045;padding:12px;box-sizing:border-box;color:#0f172a;';
+          docWrap.style.width = '760px';
+          docWrap.style.maxWidth = '760px';
+          docWrap.style.background = '#ffffff';
+          docWrap.style.color = '#0f172a';
+          stage.appendChild(docWrap);
+          document.body.appendChild(stage);
+
+          try { window.scrollTo(0, 0); } catch (e) {}
+
+          function cleanup() {
+            try { if (stage && stage.parentNode) stage.parentNode.removeChild(stage); } catch (e) {}
+            try { window.scrollTo(prevScrollX, prevScrollY); } catch (e) {}
+          }
+
+          var fontReady = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+          fontReady.then(function () {
+            return new Promise(function (res) { setTimeout(res, 150); });
+          }).then(function () {
+            var h = Math.max(docWrap.scrollHeight || 900, 400);
+            return window.html2pdf()
               .set({
-                margin: 8,
+                margin: [8, 8, 8, 8],
                 filename: fileName,
                 image: { type: 'jpeg', quality: 0.96 },
-                html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                html2canvas: {
+                  scale: 2,
+                  useCORS: true,
+                  backgroundColor: '#ffffff',
+                  scrollX: 0,
+                  scrollY: 0,
+                  windowWidth: 820,
+                  windowHeight: h + 80
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak: { mode: ['css', 'legacy'] }
               })
               .from(docWrap)
-              .save()
-              .then(function () { setNotice('saStatus', 'ok', '📄 매매전략 PDF 다운로드 완료: ' + fileName); })
-              .catch(function () { window.print(); });
-          } else {
+              .save();
+          }).then(function () {
+            cleanup();
+            setNotice(statusId, 'ok', '📄 매매전략 PDF 다운로드 완료: ' + fileName);
+          }).catch(function () {
+            cleanup();
+            setNotice(statusId, 'warn', 'PDF 자동 저장 중 오류가 발생해 브라우저 인쇄(PDF 저장) 창을 엽니다.');
             window.print();
-          }
+          });
         }
 
         if (window.html2pdf) {
-          execPdf();
+          runRender();
         } else {
-          setNotice('saStatus', 'wait', 'PDF 생성 라이브러리(html2pdf.js) 불러오는 중…');
+          setNotice(statusId, 'wait', 'PDF 생성 라이브러리(html2pdf.js) 불러오는 중…');
           var sc = document.createElement('script');
           sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js';
-          sc.onload = execPdf;
+          sc.onload = runRender;
           sc.onerror = function () { window.print(); };
           document.head.appendChild(sc);
         }
@@ -6627,37 +6677,7 @@
         foot.textContent = '※ 본 리포트는 기술적 지표·수급·거시 통계 기반 학습·참고 자료이며 투자 권유가 아닙니다. 최종 투자 판단과 책임은 투자자 본인에게 있습니다.';
         docWrap.appendChild(foot);
 
-        function runHtml2Pdf() {
-          if (window.html2pdf && typeof window.html2pdf === 'function') {
-            setNotice('eodStatus', 'wait', 'A4 한글 PDF 파일 생성 중…');
-            window.html2pdf()
-              .set({
-                margin: 8,
-                filename: fileName,
-                image: { type: 'jpeg', quality: 0.96 },
-                html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-              })
-              .from(docWrap)
-              .save()
-              .then(function () { setNotice('eodStatus', 'ok', '📄 PDF 다운로드 완료: ' + fileName); })
-              .catch(function () { window.print(); });
-          } else {
-            setNotice('eodStatus', 'warn', 'PDF 라이브러리 로드 대기 중 — 브라우저 인쇄(PDF 저장) 창을 엽니다.');
-            window.print();
-          }
-        }
-
-        if (window.html2pdf) {
-          runHtml2Pdf();
-        } else {
-          setNotice('eodStatus', 'wait', 'html2pdf.js 라이브러리 로드 중…');
-          var sc = document.createElement('script');
-          sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js';
-          sc.onload = runHtml2Pdf;
-          sc.onerror = function () { window.print(); };
-          document.head.appendChild(sc);
-        }
+        exportCleanKoreanPdf(docWrap, fileName, 'eodStatus');
       }
 
       /* ── v11.0 A·B·C 통합 매매 실행 모달 + 실시간 환율 + 2% 리스크 + 평단가·수익금 + 6중 킬스위치 ── */
