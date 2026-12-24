@@ -610,10 +610,111 @@
     setNotice('eodStatus', 'ok', '장마감 업그레이드 전략 벡터 한글 PDF 다운로드 완료: ' + fileName);
   }
 
+  /** 3) 05 매일 16시 FVG 시장 구조(SMC) 종목 선정 공식 리포트 벡터 한글 PDF 생성 */
+  async function downloadFvgDailyVectorPdf(report, helpers) {
+    var setNotice = (helpers && helpers.setNotice) || function () {};
+    var fmtMoney = (helpers && helpers.fmtMoney) || function (v) { return String(v); };
+    var dk = String(report.dateKey || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, '');
+    var fileName = 'FVG_16시_종목선정_리포트_' + dk.replace(/-/g, '') + '.pdf';
+
+    var pdfMake = await ensurePdfMakeReady(function (msg) {
+      setNotice('fvgStatus', 'wait', msg);
+    });
+    setNotice('fvgStatus', 'wait', '16시 FVG 시장 구조 벡터 한글 PDF 생성 중…');
+
+    var sm = report.summary || {};
+    var content = [
+      { text: 'FVG 시장 구조(SMC) 3단계 종목 선정 공식 리포트', style: 'reportTitle' },
+      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.8, lineColor: '#0f172a' }], margin: [0, 0, 0, 6] },
+      {
+        text: cleanText(
+          '생성 시각: ' + (report.generatedAtKst || '-') + '  |  구분: ' + (report.sessionLabel || '16시 자동 리포트') +
+          '\n스캔 종목: ' + (report.scannedCount || 0) + '종목  |  고도화 Pro 통과: ' + (sm.proQualifiedCount || 0) + '종목  |  50% 리테스트 도달: ' + (sm.retestNowCount || 0) + '종목  |  지정가 대기: ' + (sm.limitWaitingCount || 0) + '종목'
+        ),
+        style: 'reportSub'
+      }
+    ];
+
+    if (report.aiBriefing) {
+      content.push({ text: '1. AI 시장 구조 총평 & 리스크 실행 지침', style: 'secTitleIndigo' });
+      content.push({
+        table: {
+          widths: ['*'],
+          body: [[{
+            text: cleanText(report.aiBriefing),
+            fontSize: 9,
+            color: '#1e293b',
+            fillColor: '#eef2ff',
+            margin: [8, 7, 8, 7],
+            lineHeight: 1.45
+          }]]
+        },
+        layout: CLEAN_TABLE_LAYOUT,
+        margin: [0, 0, 0, 8]
+      });
+    }
+
+    content.push({ text: '2. 3단계 정제(Sweep · MSS · SNR 1.4x+ · MA60) 통과 및 지정가 대기 종목', style: 'secTitleGreen' });
+    var items = Array.isArray(report.items) ? report.items.slice(0, 12) : [];
+    if (items.length) {
+      var rows = [[
+        { text: '종목 (등급)', style: 'th' },
+        { text: '상태 / 뉴스', style: 'th' },
+        { text: '50% 지정가', style: 'th' },
+        { text: 'SL 종가손절', style: 'th' },
+        { text: '1차(1:0.9) / 최종(1:2)', style: 'th' }
+      ]];
+      items.forEach(function (it) {
+        var mkt = it.market || 'KR';
+        var p = it.plan || {};
+        var ck = it.checklist || {};
+        rows.push([
+          { text: cleanText(it.name + ' (' + it.code + ')\n[' + it.tier + ' · ' + it.score + '점] SNR ' + (ck.snrRatio || 0) + 'x'), style: 'tdBold' },
+          { text: cleanText(it.statusLabel + (it.newsCheck && it.newsCheck.badge ? ('\n' + it.newsCheck.badge) : '')), style: 'td' },
+          { text: cleanText(fmtMoney(p.entryMidpoint, mkt)), style: 'tdBold', color: '#0369a1' },
+          { text: cleanText(fmtMoney(p.stopLoss, mkt) + ' (-' + p.riskPct + '%)'), style: 'tdBold', color: '#dc2626' },
+          { text: cleanText(fmtMoney(p.tp1Split, mkt) + ' / ' + fmtMoney(p.tp2Final, mkt) + ' (+' + p.rewardPct + '%)'), style: 'tdBold', color: '#047857' }
+        ]);
+      });
+      content.push({
+        table: { widths: [108, '*', 76, 82, 118], body: rows },
+        layout: CLEAN_TABLE_LAYOUT,
+        margin: [0, 0, 0, 8]
+      });
+    } else {
+      content.push({ text: '금일 3단계 FVG 시장 구조 조건을 충족한 종목이 없습니다. 현금 보존을 권장합니다.', style: 'td' });
+    }
+
+    content.push({
+      text: '※ 실행 규율: 추격 매수 금지! FVG 50% Midpoint 미도달 시 주문 철회 규율을 준수하며, 실전 투입 전 B안 페이퍼 트레이딩 30회 사전 검증을 권장합니다. 본 리포트는 학습·참고용이며 투자 권유가 아닙니다.',
+      style: 'disclaimer'
+    });
+
+    var docDefinition = {
+      pageSize: 'A4',
+      pageMargins: [34, 34, 34, 38],
+      defaultStyle: { font: 'NanumGothic', fontSize: 9, color: '#0f172a', lineHeight: 1.35 },
+      styles: baseStyles(),
+      footer: function (currentPage, pageCount) {
+        return {
+          columns: [
+            { text: '유튜브 매매법 주식 종목 스캐너 · FVG SMC Pro Daily Report (16:00 KST)', fontSize: 7.5, color: '#94a3b8', margin: [34, 8, 0, 0] },
+            { text: currentPage + ' / ' + pageCount, alignment: 'right', fontSize: 8, color: '#64748b', margin: [0, 8, 34, 0] }
+          ]
+        };
+      },
+      content: content
+    };
+
+    pdfMake.createPdf(docDefinition).download(fileName);
+    setNotice('fvgStatus', 'ok', '📄 16시 FVG 공식 벡터 한글 PDF 저장 완료: ' + fileName);
+  }
+
   global.PdfReportEngine = {
-    version: '19.8',
+    version: '21.0',
     ensurePdfMakeReady: ensurePdfMakeReady,
     downloadSingleStockVectorPdf: downloadSingleStockVectorPdf,
-    downloadEodVectorPdf: downloadEodVectorPdf
+    downloadEodVectorPdf: downloadEodVectorPdf,
+    downloadFvgDailyVectorPdf: downloadFvgDailyVectorPdf
   };
 })(window);

@@ -9,6 +9,7 @@ import {
 } from './src/macro-eod.js';
 import { runStrategyBacktest, fetchDynamicTopStocks } from './src/backtest.js';
 import { runWinRateOptimizer } from './src/optimizer.js';
+import { scanFvgSmcUniverse, runFvgComparisonBacktest } from './src/fvg-smc.js';
 
 // ==========================================
 // toss-strategy-scanner (v8.0.0)
@@ -24,7 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '9.0.0';
+const VERSION = '10.0.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
@@ -1446,6 +1447,66 @@ async function handleBacktest(request) {
   return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...report });
 }
 
+async function handleFvgSmcScan(request) {
+  let body = {};
+  try { body = await request.json(); } catch {}
+  const market = normalizeMarket(body?.market || 'ALL');
+  const query = String(body?.query || '').trim();
+
+  let targets = [];
+  if (query) {
+    try {
+      const resolved = await resolveStockAndFetchBars(query);
+      if (!resolved || !resolved.item) throw new Error('not_found');
+      targets = [resolved.item];
+    } catch (e) {
+      return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
+    }
+  } else {
+    const dynamicExtras = await fetchDynamicTopStocks();
+    const seen = new Set();
+    const combined = [...UNIVERSE, ...dynamicExtras].filter((u) => {
+      if (!u || !u.symbol || seen.has(u.symbol)) return false;
+      seen.add(u.symbol);
+      return matchesMarket(u, market);
+    });
+    targets = combined.slice(0, 48);
+  }
+
+  const report = await scanFvgSmcUniverse({ targets, fetchYahooChart, parseChart });
+  return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, market, ...report });
+}
+
+async function handleFvgSmcBacktest(request) {
+  let body = {};
+  try { body = await request.json(); } catch {}
+  const market = normalizeMarket(body?.market || 'ALL');
+  const query = String(body?.query || '').trim();
+
+  let targets = [];
+  try {
+    if (query) {
+      targets = await resolveBacktestTargets(query, market);
+    } else {
+      const dynamicExtras = await fetchDynamicTopStocks();
+      const seen = new Set();
+      const combined = [...UNIVERSE, ...dynamicExtras].filter((u) => {
+        if (!u || seen.has(u.symbol)) return false;
+        seen.add(u.symbol);
+        return matchesMarket(u, market);
+      });
+      const priorityCodes = ['005930', '000660', '012450', '329180', '064350', '298040', 'NVDA', 'AAPL', 'MSFT', 'PLTR', 'AVGO', 'TSM'];
+      const prioritized = combined.filter((u) => priorityCodes.includes(u.code));
+      targets = (prioritized.length >= 6 ? prioritized : combined).slice(0, 12);
+    }
+  } catch (e) {
+    return jsonResponse({ error: 'stock_not_found', message: String(e?.message || '종목 조회 실패') }, 404);
+  }
+
+  const res = await runFvgComparisonBacktest({ targets, fetchYahooChart, parseChart });
+  return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...res }, res.ok ? 200 : 502);
+}
+
 async function handleBacktestOptimize(request) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
@@ -1557,8 +1618,26 @@ export default {
         universeCount: UNIVERSE.length,
         universeBreakdown: UNIVERSE_BREAKDOWN,
         supportedMarkets: VALID_MARKETS,
-        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review', 'POST /api/backtest', 'POST /api/backtest/optimize'],
+        endpoints: ['GET /', 'GET /api/market-overview', 'POST /api/scan', 'POST /api/analyze-stock', 'POST /api/eod-review', 'POST /api/backtest', 'POST /api/backtest/optimize', 'POST /api/fvg-smc/scan', 'POST /api/fvg-smc/backtest'],
       });
+    }
+
+    if (url.pathname === '/api/fvg-smc/scan') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleFvgSmcScan(request);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/fvg-smc/backtest') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleFvgSmcBacktest(request);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
     }
 
     if (url.pathname === '/api/backtest') {

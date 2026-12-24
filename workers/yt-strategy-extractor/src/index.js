@@ -6,6 +6,13 @@
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
+  generateAndStoreFvgDailyReport,
+  handleGetFvgReportLatest,
+  handleGetFvgReportByDate,
+  handleRunFvgReportNow,
+  handleSaveFvgReportConfig,
+} from './fvg-report-cron.js';
+import {
   handleGetHfConfig,
   handleSaveHfConfig,
   handleHfSentiment,
@@ -48,7 +55,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '19.9.0';
+const VERSION = '21.0.0';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2367,6 +2374,23 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/fvg-report/latest') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleGetFvgReportLatest(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/fvg-report/by-date') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleGetFvgReportByDate(url.searchParams.get('date'), env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/fvg-report/run') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleRunFvgReportNow(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/fvg-report/config') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleSaveFvgReportConfig(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
     if (url.pathname === '/api/evolution') {
       if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleGetEvolution(env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
@@ -2387,8 +2411,17 @@ export default {
     return jsonResponse({ error: 'not_found' }, 404);
   },
 
-  /** Cloudflare Workers 5분 Cron 자동 감시 진입점 (v15.0) */
+  /** Cloudflare Workers Cron 진입점: 5분 감시 + 매일 16:00 KST FVG 리포트 + 선택 06:30 KST 미국장 리포트 */
   async scheduled(event, env, ctx) {
+    const cronExpr = String(event?.cron || '');
+    if (cronExpr === '0 7 * * 1-5') {
+      ctx.waitUntil(generateAndStoreFvgDailyReport(env, { trigger: 'cron_16kst', market: 'ALL' }).catch(() => {}));
+      return;
+    }
+    if (cronExpr === '30 21 * * 0-4') {
+      ctx.waitUntil(generateAndStoreFvgDailyReport(env, { trigger: 'cron_0630kst', market: 'US' }).catch(() => {}));
+      return;
+    }
     ctx.waitUntil(runScheduledMonitor(env, { force: false }).catch(() => {}));
   },
 };

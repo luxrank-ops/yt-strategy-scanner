@@ -1853,8 +1853,10 @@
     body[data-active-tab="scan"] [data-app-group]:not([data-app-group="scan"]) { display: none !important; }
     body[data-active-tab="portfolio"] [data-app-group]:not([data-app-group="portfolio"]) { display: none !important; }
     body[data-active-tab="vault"] [data-app-group]:not([data-app-group="vault"]) { display: none !important; }
+    body[data-active-tab="fvg"] [data-app-group]:not([data-app-group="fvg"]) { display: none !important; }
     body[data-active-tab="analyze"] .layout,
-    body[data-active-tab="portfolio"] .layout { display: none !important; }
+    body[data-active-tab="portfolio"] .layout,
+    body[data-active-tab="fvg"] .layout { display: none !important; }
 
     /* 보관함·성장로그 탭에서는 좌우 2단 카드가 넓게 펼쳐지도록 조정 (모바일 넘침 방지) */
     body[data-active-tab="vault"] .layout {
@@ -1884,7 +1886,7 @@
       .app-nav-wrap { display: none; }
       .mobile-bottom-nav {
         display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(6, minmax(0, 1fr));
         position: fixed;
         left: 0;
         right: 0;
@@ -1908,9 +1910,11 @@
         border: none;
         background: transparent;
         color: var(--text-3);
-        font-size: 10.5px;
+        font-size: clamp(9px, 2.4vw, 10.5px);
         font-weight: 700;
         border-radius: 10px;
+        white-space: nowrap;
+        overflow: hidden;
       }
       .mob-tab-btn.is-active {
         color: var(--accent-bright);
@@ -1924,7 +1928,8 @@
 
     /* ── 라이트 모드 고대비 정밀 오버라이드 (모든 컴포넌트 종이처럼 선명하게) ── */
     html[data-theme="light"] .sa-card,
-    html[data-theme="light"] .pf-card {
+    html[data-theme="light"] .pf-card,
+    html[data-theme="light"] #fvgSmcCard {
       background: #ffffff !important;
     }
     html[data-theme="light"] .stock-card,
@@ -2557,6 +2562,9 @@
         <button type="button" class="app-nav-tab" data-tab-target="vault">
           <i data-lucide="bookmark-check" class="lucide"></i><span>04 보관함 · 성장로그</span>
         </button>
+        <button type="button" class="app-nav-tab" data-tab-target="fvg">
+          <i data-lucide="candlestick-chart" class="lucide"></i><span>05 FVG 16시 리포트</span>
+        </button>
         <span class="app-nav-spacer"></span>
         <span class="app-nav-hint"><i data-lucide="shield-check" class="lucide lucide-sm"></i> 6중 안전장치 · 실시간 시세</span>
       </div>
@@ -2581,6 +2589,93 @@
         <span class="bento-v" id="bentoSeedVal">10,000,000원</span>
         <span class="bento-sub" id="bentoControlSub">가상 시드 · 6중 킬스위치 정상</span>
       </button>
+      <button type="button" class="bento-tile b-blue" data-bento-tab="fvg" style="border-color:rgba(129,140,248,0.45);">
+        <span class="bento-k"><span>05 · 16시 FVG 구조 리포트</span><i data-lucide="candlestick-chart" class="lucide lucide-sm"></i></span>
+        <span class="bento-v" id="bentoFvgVal">매일 16:00 KST 자동</span>
+        <span class="bento-sub" id="bentoFvgSub">Sweep·MSS·SNR 1:2 · 승률 68% Pro</span>
+      </button>
+    </section>
+
+    <!-- ── 기능 구분선 05: FVG 시장 구조(SMC) 3단계 종목 선정 & 매일 16시 자동 리포트 (v21.0) ── -->
+    <div class="app-section-divider first-divider theme-blue" data-app-group="fvg">
+      <span class="sec-num" style="background:linear-gradient(135deg,#6366f1,#10b981);">05</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="candlestick-chart" class="lucide" style="color:#818cf8;"></i>
+        <span class="sec-title">FVG 시장 구조(SMC) 종목 선정 &amp; 매일 16시 자동 리포트</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">ICT 1:2 RISK CONTROL · 16:00 KST CRON</span>
+    </div>
+
+    <section class="card" id="fvgSmcCard" data-app-group="fvg" aria-labelledby="fvgSmcTitle">
+      <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="step-pill" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(129,140,248,0.5);">v21.0 · 매일 16:00 KST 자동</span>
+          <h2 class="card-title" id="fvgSmcTitle">🎯 FVG 시장 구조(SMC) 3단계 고도화 종목 선정 &amp; 16시 리포트</h2>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm hidden" id="btnDownloadFvgPdf">📄 16시 리포트 벡터 PDF 저장</button>
+      </div>
+      <p class="card-desc">
+        <strong>① Liquidity Sweep(유동성 스위프) → ② MSS(시장 구조 전환) → ③ SNR 1.4x+ Bullish FVG</strong>에
+        <strong>고도화 승률 68% Pro 필터(MA60 상승 레짐 · RSI≤70 과열 차단 · ATR 버퍼 종가 손절 · 1:0.9 50% 분할익절·본절 + 1:2.0 최종 익절)</strong>를 결합해,
+        매일 평일 <strong>16:00 KST</strong>에 48종목 자동 리포트(KV 14일 아카이브 + 텔레그램 푸시)를 생성합니다.
+      </p>
+
+      <!-- 상단 제어 바: 시장 선택 / 즉시 생성 / 1년 비교 백테스트 / 14일 아카이브 / 미국장 06:30 듀얼 토글 -->
+      <div class="sa-search-row" style="margin-top:8px;flex-wrap:wrap;">
+        <select id="fvgMarketSelect" class="select" style="width:auto;min-width:130px;">
+          <option value="ALL" selected>전체 (한국 + 미국)</option>
+          <option value="KR">한국 (KOSPI·KOSDAQ)</option>
+          <option value="US">미국 (나스닥·AI 주도주)</option>
+        </select>
+        <button type="button" class="btn btn-primary" id="btnRunFvgReportNow">🎯 지금 16시 FVG 리포트 즉시 생성</button>
+        <button type="button" class="btn btn-ghost" id="btnRunFvgBacktest">📈 단순 FVG vs 고도화 Pro 1년 비교</button>
+      </div>
+
+      <div class="sa-search-row" style="margin-top:8px;flex-wrap:wrap;">
+        <input id="fvgSingleInput" class="input" type="text" placeholder="단일 종목 FVG 즉시 점검 (예: 삼성전자, 한화에어로스페이스, NVDA)" />
+        <button type="button" class="btn btn-ghost" id="btnRunFvgSingle">🔍 단일 종목 FVG 확인</button>
+        <select id="fvgArchiveSelect" class="select" style="width:auto;min-width:210px;" aria-label="최근 14일 16시 자동 리포트 아카이브">
+          <option value="">16시 자동 리포트 아카이브 불러오는 중…</option>
+        </select>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-1);cursor:pointer;">
+          <input type="checkbox" id="fvgUs0630Toggle" />
+          <span>🇺🇸 미국장 마감 직후 <strong>06:30 KST</strong> 듀얼 자동 리포트도 함께 생성 (기본: 평일 16:00 KST)</span>
+        </label>
+        <span class="field-hint">※ 추격 매수 금지! 50% Midpoint 미도달 시 주문 철회 규율(TTL 7일) 적용</span>
+      </div>
+
+      <!-- 추천 ④: 기획서 4.3장 B안 페이퍼 트레이딩 30회 사전 검증 게이지 -->
+      <div id="fvgPaperGateBox" class="d-v3-box hidden" style="margin-top:10px;border-color:rgba(56,189,248,0.42);">
+        <div id="fvgPaperGateText" style="font-size:12px;font-weight:700;margin-bottom:6px;color:#7dd3fc;">🧪 페이퍼 트레이딩 사전 검증 진척도</div>
+        <div style="width:100%;height:7px;background:rgba(148,163,184,0.2);border-radius:999px;overflow:hidden;">
+          <div id="fvgPaperBarFill" style="height:100%;width:0%;background:linear-gradient(90deg,#38bdf8,#10b981);transition:width 0.35s ease;"></div>
+        </div>
+      </div>
+
+      <div id="fvgStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+
+      <!-- 단순 FVG vs 기획서 3단계 vs 고도화 V3 Pro 1년 비교 백테스트 영역 -->
+      <div id="fvgCompareBox" class="d-v3-box hidden" style="margin-top:10px;border-color:rgba(52,211,153,0.55);"></div>
+
+      <!-- 기획서 4.1장 TradingView 인터랙티브 FVG 박스 차트 + 우측 상단 3단계 체크리스트 HUD -->
+      <div id="fvgChartPanel" class="d-v3-box hidden" style="margin-top:10px;position:relative;border-color:rgba(129,140,248,0.5);">
+        <div id="fvgChartTitle" style="font-weight:800;font-size:13px;margin-bottom:8px;">📊 FVG Zone &amp; 1:2 손익비 차트</div>
+        <div style="position:relative;">
+          <div id="fvgTvChartContainer" style="width:100%;height:310px;border-radius:10px;overflow:hidden;"></div>
+          <div id="fvgChartHud" style="position:absolute;top:10px;right:10px;z-index:10;background:rgba(11,17,32,0.88);border:1px solid rgba(129,140,248,0.45);border-radius:10px;padding:8px 10px;min-width:195px;backdrop-filter:blur(8px);color:#f8fafc;"></div>
+        </div>
+      </div>
+
+      <!-- 16시 자동 리포트 본문 & 선정 종목 카드 리스트 -->
+      <div id="fvgReportWrap" class="hidden" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <div class="field-hint" id="fvgReportMeta" style="font-weight:700;"></div>
+        <div id="fvgAiBriefingBox" class="d-v3-box hidden" style="margin:0;border-color:rgba(129,140,248,0.5);background:rgba(99,102,241,0.08);line-height:1.6;"></div>
+        <div id="fvgResultsList" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
     </section>
 
     <!-- ── 기능 구분선 01: 임의 종목 정밀 진단 & 미국 금융 이벤트 ── -->
@@ -7204,6 +7299,19 @@
         }
       }
 
+      /* v21.0 FVG SMC 카테고리 <-> A·B·C 매매 허브 & 01 정밀진단 시너지 브릿지 */
+      window.__ytSynergyBridge = {
+        openTradeHub: function (payload, tab) {
+          openTradeHubFromStock(payload, tab || 'A');
+        },
+        analyzeStock: function (query) {
+          if (typeof window.__applyAppTab === 'function') window.__applyAppTab('analyze', false);
+          runSingleStockAnalysis(query);
+          var sa = $('saCard');
+          if (sa && sa.scrollIntoView) sa.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+
       function openTradeHubFromStock(stock, tab) {
         if (!stock) return;
         tradeState.activeStock = stock;
@@ -7827,8 +7935,13 @@
   <button type="button" class="mob-tab-btn" data-tab-target="vault">
     <i data-lucide="bookmark-check" class="lucide"></i><span>보관함</span>
   </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="fvg">
+    <i data-lucide="candlestick-chart" class="lucide"></i><span>FVG 16시</span>
+  </button>
 </nav>
 
+<!-- v21.0 05 FVG 시장 구조(SMC) 종목 선정 & 16시 자동 리포트 엔진 -->
+<script src="./js/fvg-smc-ui.js"></script>
 <!-- v19.8 GitHub bpampuch/pdfmake + google/fonts NanumGothic 네이티브 벡터 한글 PDF 엔진 -->
 <script src="./js/pdf-report-engine.js"></script>
 <!-- v12.0 GitHub 검증 디자인 엔진 (Lucide Icons + Notyf Toast + 듀얼 테마 + 상용 앱 탭 컨트롤러) -->
@@ -7883,10 +7996,11 @@
     var vaultInlineDiv = document.getElementById('vaultInlineDivider');
 
     function applyActiveTab(tab, shouldScroll) {
-      var valid = ['all', 'analyze', 'scan', 'portfolio', 'vault'];
+      var valid = ['all', 'fvg', 'analyze', 'scan', 'portfolio', 'vault'];
       var next = valid.indexOf(tab) >= 0 ? tab : 'all';
       document.body.setAttribute('data-active-tab', next);
       try { localStorage.setItem(TAB_KEY, next); } catch (e) {}
+      window.__applyAppTab = applyActiveTab;
 
       allTabBtns.forEach(function (btn) {
         if (btn.getAttribute('data-tab-target') === next) {
