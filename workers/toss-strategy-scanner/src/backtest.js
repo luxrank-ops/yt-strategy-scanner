@@ -106,7 +106,7 @@ function simulateSingleStock(stockMeta, bars, st) {
   if (!Array.isArray(bars) || bars.length < 40) return trades;
 
   const closes = bars.map((b) => Number(b.close));
-  const vols = bars.map((b) => Number(b.volume) || 0);
+  const vols = bars.map((b) => Number(b.vol ?? b.volume ?? 0));
   const maRule = String(st.maRule || 'PRICE_NEAR_MA20').toUpperCase();
   const rsiMin = Number(st.rsiMin) || 35;
   const rsiMax = Number(st.rsiMax) || 68;

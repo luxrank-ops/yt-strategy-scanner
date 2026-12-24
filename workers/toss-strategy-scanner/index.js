@@ -1320,9 +1320,13 @@ async function handleBacktest(request) {
 
   let targets = [];
   if (query) {
-    const resolved = await resolveStockQuery(query);
-    if (!resolved) return jsonResponse({ error: 'stock_not_found', message: `‘${query}’ 종목을 찾지 못했습니다.` }, 404);
-    targets = [resolved];
+    try {
+      const resolved = await resolveStockAndFetchBars(query);
+      if (!resolved || !resolved.item) throw new Error('not_found');
+      targets = [resolved.item];
+    } catch (e) {
+      return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
+    }
   } else {
     const dynamicExtras = await fetchDynamicTopStocks();
     const seen = new Set();
