@@ -1,0 +1,120 @@
+name: Build Android APK (Bubblewrap TWA)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["main"]
+    paths:
+      - "android-twa/**"
+      - "manifest.json"
+      - "icons/**"
+      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-twa
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Configure Bubblewrap SDK paths (Non-Interactive)
+        run: |
+          mkdir -p ~/.bubblewrap
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Using JAVA_HOME=$JAVA_HOME"
+          echo "Using ANDROID_SDK=$SDK_DIR"
+          cat <<EOF > ~/.bubblewrap/config.json
+          {
+            "jdkPath": "$JAVA_HOME",
+            "androidSdkPath": "$SDK_DIR"
+          }
+          EOF
+
+      - name: Install @bubblewrap/cli
+        run: npm install -g @bubblewrap/cli
+
+      - name: Prepare Android Signing Keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.BUBBLEWRAP_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.BUBBLEWRAP_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KS_PASS" ]; then
+            echo "Using repository signing keystore from GitHub Secrets."
+            echo "$KEYSTORE_B64" | base64 --decode > android.keystore
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "BUBBLEWRAP_KEY_PASSWORD=${KEY_PASS:-$KS_PASS}" >> "$GITHUB_ENV"
+          else
+            echo "Generating ephemeral release keystore for APK signing."
+            GEN_PASS="$(openssl rand -hex 16)"
+            echo "::add-mask::$GEN_PASS"
+            keytool -genkeypair \
+              -v \
+              -keystore android.keystore \
+              -alias scanner_release \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=yt-strategy-scanner, OU=AMOGA, O=AMOGA, L=Busan, S=Busan, C=KR"
+            echo "BUBBLEWRAP_KEYSTORE_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+            echo "BUBBLEWRAP_KEY_PASSWORD=$GEN_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate Android TWA project & build signed APK/AAB
+        run: |
+          yes | bubblewrap update --skipVersionUpgrade || bubblewrap update --skipVersionUpgrade
+          bubblewrap build --skipPwaValidation
+          ls -lh app-release-signed.apk app-release-bundle.aab || true
+          cp app-release-signed.apk yt-strategy-scanner-android.apk
+          if [ -f app-release-bundle.aab ]; then
+            cp app-release-bundle.aab yt-strategy-scanner-playstore.aab
+          fi
+
+      - name: Upload APK & AAB as Workflow Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-strategy-scanner-android-build
+          path: |
+            android-twa/yt-strategy-scanner-android.apk
+            android-twa/yt-strategy-scanner-playstore.aab
+          if-no-files-found: error
+
+      - name: Publish APK to GitHub Release (android-latest)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="android-latest"
+          TITLE="안드로이드 설치 앱 (v8.0 APK)"
+          NOTES="유튜브 매매법 주식 종목 스캐너 안드로이드 설치용 APK (Google Bubblewrap TWA 자동 빌드). 휴대폰에서 yt-strategy-scanner-android.apk 파일을 내려받아 설치해 주세요."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" yt-strategy-scanner-android.apk --clobber
+            if [ -f yt-strategy-scanner-playstore.aab ]; then
+              gh release upload "$TAG" yt-strategy-scanner-playstore.aab --clobber
+            fi
+          else
+            FILES="yt-strategy-scanner-android.apk"
+            if [ -f yt-strategy-scanner-playstore.aab ]; then
+              FILES="$FILES yt-strategy-scanner-playstore.aab"
+            fi
+            gh release create "$TAG" $FILES --title "$TITLE" --notes "$NOTES" --latest
+          fi

@@ -20,9 +20,9 @@
 - **Fallback**: CDN 미로드 시 내장 부분일치 검색으로 자동 전환.
 - **License**: Apache-2.0
 
-## 4. PC/Mobile PWA Install & QR Share — `index.html`
-- **Repositories**: [davidshimjs/qrcodejs](https://github.com/davidshimjs/qrcodejs) (`v1.0.0`, MIT) · PWA 설치 UX 패턴 ([khmyznikov/pwa-install](https://github.com/khmyznikov/pwa-install), MIT 참고)
-- **Role**: PC·안드로이드 원클릭 앱 설치(`beforeinstallprompt`), 아이폰 Safari 홈 화면 추가 안내, PC→폰 2초 연결용 QR코드 생성.
+## 4. PC/Mobile PWA Install, QR Share & Android APK — `index.html`, `android-twa/`
+- **Repositories**: [davidshimjs/qrcodejs](https://github.com/davidshimjs/qrcodejs) (`v1.0.0`, MIT) · [GoogleChromeLabs/bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) (Apache-2.0) · PWA 설치 UX 패턴 ([khmyznikov/pwa-install](https://github.com/khmyznikov/pwa-install), MIT 참고)
+- **Role**: PC·안드로이드 원클릭 앱 설치(`beforeinstallprompt`), 아이폰 Safari 홈 화면 추가 안내, PC→폰 2초 연결용 QR코드 생성, GitHub Actions 기반 안드로이드 TWA `.apk` / `.aab` 자동 빌드.
 
 ## 5. Offline Acceleration & Async Storage — `sw.js`, `index.html`
 - **Patterns**: [GoogleChrome/workbox](https://github.com/GoogleChrome/workbox) (MIT) `Stale-While-Revalidate` CDN 캐싱 + [jakearchibald/idb-keyval](https://github.com/jakearchibald/idb-keyval) 경량 IndexedDB 비동기 백업 패턴.

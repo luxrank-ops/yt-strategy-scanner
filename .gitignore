@@ -8,3 +8,10 @@ node_modules/
 .DS_Store
 __pycache__/
 *.pyc
+*.keystore
+*.jks
+*.apk
+*.aab
+android-twa/app/
+android-twa/build/
+android-twa/.gradle/
