@@ -33,6 +33,11 @@
 - **Interactive Analytics Charts**: [chartjs/Chart.js](https://github.com/chartjs/Chart.js) (MIT) — 거시 민감도 상관계수 차트 & 보유 포트폴리오 수익률 시각화 (`index.html`)
 - **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
 
+## 10. Hugging Face Financial AI Suite (v18.0)
+- **Korean & Global Financial Sentiment**: [snunlp/KR-FinBert-SC](https://huggingface.co/snunlp/KR-FinBert-SC) · [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) (Hugging Face Inference Router + 금융 감성 사전 무중단 폴백)
+- **Probabilistic Time-Series Forecast**: [amazon/chronos](https://huggingface.co/amazon) 호환 추론 + `MikeMcl/decimal.js` 500경로 부트스트랩 10일 확률 팬 차트 (`P10/P50/P90` 및 목표가·손절가 도달 확률)
+- **Audio/Speech-to-Text Strategy Extraction**: [openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (HF Router v1 Audio + Gemini 2.5 Flash 오디오 자동 폴백)
+
 ## 9. Security Auth, Cron Alerts & 1-Year Strategy Backtester (v14.0 ~ v17.0)
 - **Web-Crypto JWT Authentication**: [panva/jose](https://github.com/panva/jose) (`v6.x`, MIT) — Cloudflare Workers 네이티브 HS256 JWT 발급·검증 + WebCrypto PBKDF2-SHA256(100,000회) PIN 해싱 & AES-GCM-256 텔레그램 토큰 암호화 (`workers/yt-strategy-extractor/src/security.js`)
 - **Automated 5-Min Cron & Telegram Alerts**: Cloudflare Workers Cron Triggers (`*/5 * * * 1-5`) + `sindresorhus/p-retry` 재시도 Telegram Bot API 알림 (`workers/yt-strategy-extractor/src/alerts-cron.js`)

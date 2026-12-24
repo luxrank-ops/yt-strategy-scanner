@@ -8,14 +8,15 @@
 //    오래된 시세가 노출되지 않도록 항상 실시간 네트워크 직결(캐시 제외)
 // ==========================================
 
-const CACHE_NAME = 'yt-strategy-scanner-v17.0';
-const CDN_CACHE_NAME = 'yt-strategy-scanner-cdn-v17.0';
+const CACHE_NAME = 'yt-strategy-scanner-v18.0';
+const CDN_CACHE_NAME = 'yt-strategy-scanner-cdn-v18.0';
 
 const APP_SHELL = [
   './',
   './index.html',
   './js/security-alerts.js',
   './js/backtest-ui.js',
+  './js/huggingface-ui.js',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

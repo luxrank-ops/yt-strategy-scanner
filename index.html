@@ -2515,6 +2515,10 @@
           <span class="h-name">3단계 시세</span>
           <span class="h-state">확인 중</span>
         </button>
+        <button type="button" class="health-badge theme-toggle-btn" id="btnHfConfig" title="Hugging Face 금융 AI (KR-FinBert·Chronos·Whisper) 토큰 설정">
+          <i data-lucide="sparkles" class="lucide"></i>
+          <span class="h-name" id="hfNavLabel">HF AI</span>
+        </button>
         <button type="button" class="health-badge theme-toggle-btn" id="btnAlertConfig" title="장중 5분 자동감시 Cron 및 텔레그램 실시간 알림 설정">
           <i data-lucide="bell" class="lucide"></i>
           <span class="h-name" id="alertNavLabel">실시간 알림</span>
@@ -2812,6 +2816,8 @@
           </div>
           <div class="lib-toolbar" style="margin-top:6px;">
             <button type="button" class="btn btn-ghost btn-sm" id="btnPasteImage">📋 클립보드 이미지 붙여넣기 (Ctrl+V)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnAudioTranscribe" style="border-color:rgba(129,140,248,0.55);color:var(--indigo);">🎙️ 음성·오디오 매매법 받아쓰기 (Whisper)</button>
+            <input id="audioFileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" class="hidden" />
           </div>
           <div id="pdfFileList" class="pdf-list"></div>
           <div id="pdfStatus" class="notice hidden" role="status" aria-live="polite"></div>
@@ -3270,9 +3276,51 @@
     </div>
   </div>
 
-  <!-- v14.0 보안·알림 모듈 & v16.0 백테스트·차트 테마 동기화 모듈 -->
+  <!-- v18.0 허깅페이스(Hugging Face) 금융 AI 3대장 설정 모달 -->
+  <div id="hfModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hfModalTitle">
+    <div class="install-modal trade-hub-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill">KR-FinBert-SC · FinBERT · Chronos · Whisper</span>
+          <h3 class="install-modal-title" id="hfModalTitle" style="margin-top:4px;">🤗 Hugging Face 금융 AI 연동 설정</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseHfModal">✕ 닫기</button>
+      </div>
+
+      <div class="d-v3-box" id="hfConfigSummary" style="font-size:12.5px;margin-bottom:10px;">
+        Hugging Face 연동 상태 확인 중…
+      </div>
+
+      <div class="field">
+        <label class="label" for="hfTokenInput">Hugging Face Access Token (AES-GCM-256 암호화 저장)</label>
+        <input id="hfTokenInput" class="input" type="password" autocomplete="off" placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxx" />
+      </div>
+      <div class="field">
+        <label class="label" for="hfChronosUrlInput">커스텀 Chronos Space 엔드포인트 (선택 · 미입력 시 내장 500경로 부트스트랩 사용)</label>
+        <input id="hfChronosUrlInput" class="input" type="url" autocomplete="off" placeholder="https://... (선택 사항)" />
+      </div>
+
+      <div class="install-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveHfCfg">💾 토큰 암호화 저장 &amp; 활성화</button>
+      </div>
+
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#7dd3fc;">📘 무료 Hugging Face 토큰(HF_TOKEN) 1분 발급 가이드</summary>
+        <div class="install-steps" style="margin-top:6px;">
+          <div><strong>1단계</strong>: <b>huggingface.co</b> 무료 가입/로그인 → 우측 상단 프로필 → <b>Settings → Access Tokens</b></div>
+          <div><strong>2단계</strong>: <b>[+ Create new token]</b> → <b>Read</b> (또는 Fine-grained에서 <i>Make calls to Inference Providers</i> 체크) → 생성된 <code>hf_...</code> 토큰 복사</div>
+          <div><strong>3단계</strong>: 위 입력창에 붙여넣고 저장하면 즉시 <b>KR-FinBert-SC(국내 뉴스) · ProsusAI/finbert(미국 뉴스) · Whisper-v3-turbo(음성 받아쓰기)</b>가 정밀 모드로 가동됩니다!</div>
+        </div>
+      </details>
+
+      <div id="hfModalStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- v14.0 보안·알림 모듈, v16.0 백테스트·차트 모듈 & v18.0 허깅페이스 금융 AI 모듈 -->
   <script src="./js/security-alerts.js"></script>
   <script src="./js/backtest-ui.js" defer></script>
+  <script src="./js/huggingface-ui.js" defer></script>
 
   <script>
     (function () {
@@ -5889,8 +5937,13 @@
         /* 투자 참고 고지 */
         wrap.appendChild(h('p', 'field-hint', '※ ' + (data.note || '본 분석은 기술적 지표 기반 학습·참고용이며 투자 권유가 아닙니다.')));
 
-        /* 차트 비동기 렌더 */
-        setTimeout(function () { renderSaTvChart(st, activeMatch); }, 30);
+        /* 차트 비동기 렌더 + v18.0 허깅페이스 뉴스 감성 & 10일 확률 주가 밴드 자동 삽입 */
+        setTimeout(function () {
+          renderSaTvChart(st, activeMatch);
+          if (typeof window.__hfOnStockAnalyzed === 'function') {
+            window.__hfOnStockAnalyzed(data, activeMatch);
+          }
+        }, 30);
       }
 
       function runSingleStockAnalysis(overrideQuery) {
