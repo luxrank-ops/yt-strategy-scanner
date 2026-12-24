@@ -1,8 +1,12 @@
-import { computeIndicators, smaAt } from './src/indicators.js';
+import { computeIndicators, smaAt, detectCandlePatterns } from './src/indicators.js';
 import { getTossStatus, fetchBarsViaToss } from './src/toss-adapter.js';
 
-// toss-strategy-scanner — 매매 전략 조건으로 국내(KOSPI/KOSDAQ)/미국 대표 종목 실시세 스캔
-// Cloudflare Worker (ES Module). 데이터: Yahoo Finance Chart API (실일봉)
+// ==========================================
+// toss-strategy-scanner (v6.0.0)
+// 1. POST /api/scan          : 국내(KOSPI/KOSDAQ)·미국 40종목 실시간 일봉 스캔 (기존 기능 100% 유지)
+// 2. POST /api/analyze-stock : 임의 종목(국내·미국 전 종목) 6개월 정밀 기술적 분석 +
+//                              내 보관함 저장 매매법 전체 자동 대조 & Top 3 최적 매매전략 추천
+// ==========================================
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -11,9 +15,9 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '5.0.0';
+const VERSION = '6.0.0';
 const DATA_SOURCE = 'yahoo-finance-live';
-const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
+const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
 const UNIVERSE = [
   // KOSPI (16)
@@ -61,6 +65,119 @@ const UNIVERSE = [
   { symbol: 'AMD', code: 'AMD', name: 'AMD', market: 'US', exchange: 'US', sector: '반도체' },
 ];
 
+// 자주 검색되는 미국 종목 한글 별칭 매핑
+const US_KR_ALIASES = {
+  '엔비디아': 'NVDA',
+  '애플': 'AAPL',
+  '마이크로소프트': 'MSFT',
+  '아마존': 'AMZN',
+  '메타': 'META',
+  '구글': 'GOOGL',
+  '알파벳': 'GOOGL',
+  '테슬라': 'TSLA',
+  '팔란티어': 'PLTR',
+  '아이온큐': 'IONQ',
+  '넷플릭스': 'NFLX',
+  '브로드컴': 'AVGO',
+  '슈퍼마이크로': 'SMCI',
+  '코스트코': 'COST',
+  '스타벅스': 'SBUX',
+  '월마트': 'WMT',
+  '마이크론': 'MU',
+  '인텔': 'INTC',
+  '퀄컴': 'QCOM',
+  '티에스엠씨': 'TSM',
+  '버크셔해서웨이': 'BRK-B',
+  '리얼티인컴': 'O',
+  '슈드': 'SCHD',
+  '큐큐큐': 'QQQ',
+  '스파이': 'SPY',
+  '네이버': '035420.KS',
+  '에스케이하이닉스': '000660.KS',
+  '엘지전자': '066570.KS',
+  '엘지에너지솔루션': '373220.KS',
+};
+
+// 보관함이 비어 있을 때 사용하는 기본 대표 전략 4종
+const FALLBACK_STRATEGIES = [
+  {
+    id: 'builtin_pullback',
+    name: '20일선 눌림목 스윙',
+    category: '눌림목/스윙',
+    memo: '상승 추세 종목이 20일 이동평균선 부근에서 눌림 지지를 받을 때 분할 진입하는 표준 스윙 전략',
+    strategy: {
+      name: '20일선 눌림목 스윙',
+      summary: '상승 추세의 20일 이동평균선 부근 눌림목 지지와 거래량 재유입 확인 후 분할 매수',
+      market: 'ALL',
+      maRule: 'PRICE_NEAR_MA20',
+      rsiMin: 40,
+      rsiMax: 62,
+      volumeRatio: 1.2,
+      buyBandPct: 2.0,
+      stopLossPct: 4.5,
+      sellTargetPct: 8.5,
+      takeProfitPct: 16,
+    },
+  },
+  {
+    id: 'builtin_breakout',
+    name: '정배열 거래량 돌파 모멘텀',
+    category: '단타/돌파',
+    memo: '5일선이 20일선 위 정배열 상태에서 거래량 1.5배 이상 돌파 시 추세 추종 진입',
+    strategy: {
+      name: '정배열 거래량 돌파 모멘텀',
+      summary: '5일선 > 20일선 정배열 및 거래량 급증 돌파 구간 추세 추종 전략',
+      market: 'ALL',
+      maRule: 'MA5_ABOVE_MA20',
+      rsiMin: 50,
+      rsiMax: 72,
+      volumeRatio: 1.5,
+      buyBandPct: 1.5,
+      stopLossPct: 4.0,
+      sellTargetPct: 10,
+      takeProfitPct: 20,
+    },
+  },
+  {
+    id: 'builtin_rsi_rebound',
+    name: 'RSI 과매도 볼린저 반등 전략',
+    category: 'RSI/과매도',
+    memo: 'RSI 40 이하 과매도 구간에서 볼린저 하단 지지와 반등 캔들 확인 후 진입',
+    strategy: {
+      name: 'RSI 과매도 볼린저 반등 전략',
+      summary: 'RSI 과매도 및 볼린저 밴드 하단 반등 구간 분할 저가 매수 전략',
+      market: 'ALL',
+      maRule: 'PRICE_NEAR_MA20',
+      rsiMin: 20,
+      rsiMax: 42,
+      volumeRatio: 1.0,
+      buyBandPct: 2.5,
+      stopLossPct: 5.0,
+      sellTargetPct: 9.0,
+      takeProfitPct: 18,
+    },
+  },
+  {
+    id: 'builtin_golden',
+    name: '5·20일선 골든크로스 추세 전환',
+    category: '추세/이평선',
+    memo: '단기 5일선이 20일선을 상향 돌파하는 골든크로스 초입 공략 전략',
+    strategy: {
+      name: '5·20일선 골든크로스 추세 전환',
+      summary: '5일선과 20일선 골든크로스 및 MACD 상승 전환 확인 후 중기 스윙 진입',
+      market: 'ALL',
+      maRule: 'GOLDEN_CROSS',
+      rsiMin: 42,
+      rsiMax: 68,
+      volumeRatio: 1.3,
+      buyBandPct: 2.0,
+      stopLossPct: 5.0,
+      sellTargetPct: 10,
+      takeProfitPct: 20,
+    },
+  },
+];
+
 const UNIVERSE_BREAKDOWN = {
   kospi: UNIVERSE.filter((u) => u.exchange === 'KOSPI').length,
   kosdaq: UNIVERSE.filter((u) => u.exchange === 'KOSDAQ').length,
@@ -84,7 +201,7 @@ const MA_CANON = {
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
   'Accept': 'application/json,text/plain,*/*',
-  'Accept-Language': 'en-US,en;q=0.9,ko;q=0.8',
+  'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
 };
 
 function jsonResponse(obj, status = 200) {
@@ -135,6 +252,7 @@ function normalizeStrategy(raw) {
   if (takeProfitPct < sellTargetPct) takeProfitPct = Math.min(120, round1(sellTargetPct + 4));
   return {
     name: String(s.name || '스캔 전략').slice(0, 60),
+    summary: String(s.summary || '').slice(0, 260),
     market,
     maRule: normalizeMaRule(s.maRule),
     rsiMin,
@@ -144,6 +262,12 @@ function normalizeStrategy(raw) {
     stopLossPct: round1(clampNum(s.stopLossPct, 1, 30, 5.0)),
     sellTargetPct,
     takeProfitPct,
+    timeframe: String(s.timeframe || '').slice(0, 60),
+    keyIndicators: Array.isArray(s.keyIndicators) ? s.keyIndicators.slice(0, 8) : [],
+    entryConditions: Array.isArray(s.entryConditions) ? s.entryConditions.slice(0, 6) : [],
+    exitConditions: Array.isArray(s.exitConditions) ? s.exitConditions.slice(0, 6) : [],
+    avoidConditions: Array.isArray(s.avoidConditions) ? s.avoidConditions.slice(0, 6) : [],
+    riskManagement: String(s.riskManagement || '').slice(0, 260),
   };
 }
 
@@ -165,10 +289,10 @@ async function fetchWithTimeout(url, opts = {}, ms = 9000) {
   }
 }
 
-async function fetchYahooChart(symbol) {
+async function fetchYahooChart(symbol, range = '3mo') {
   const paths = [
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3mo&interval=1d&includePrePost=false`,
-    `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=3mo&interval=1d&includePrePost=false`,
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=1d&includePrePost=false`,
   ];
   let lastErr = '';
   for (const u of paths) {
@@ -177,7 +301,7 @@ async function fetchYahooChart(symbol) {
       if (!res.ok) { lastErr = `HTTP ${res.status}`; continue; }
       const data = await res.json();
       const result = data?.chart?.result?.[0];
-      if (!result || !Array.isArray(result.timestamp)) { lastErr = 'empty chart'; continue; }
+      if (!result || !Array.isArray(result.timestamp) || result.timestamp.length < 5) { lastErr = 'empty chart'; continue; }
       return result;
     } catch (e) {
       lastErr = String(e?.message || e).slice(0, 120);
@@ -210,54 +334,6 @@ function parseChart(result) {
   return { meta, bars };
 }
 
-function calcRSI(closes, period = 14) {
-  if (closes.length < period + 1) return 50;
-  let gainSum = 0, lossSum = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d >= 0) gainSum += d; else lossSum -= d;
-  }
-  let avgGain = gainSum / period, avgLoss = lossSum / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    const g = d > 0 ? d : 0;
-    const l = d < 0 ? -d : 0;
-    avgGain = (avgGain * (period - 1) + g) / period;
-    avgLoss = (avgLoss * (period - 1) + l) / period;
-  }
-  if (avgLoss === 0) return 100;
-  const rs = avgGain / avgLoss;
-  return 100 - 100 / (1 + rs);
-}
-
-function emaSeries(values, period) {
-  const out = new Array(values.length).fill(null);
-  if (!values.length) return out;
-  const k = 2 / (period + 1);
-  out[0] = values[0];
-  for (let i = 1; i < values.length; i++) out[i] = values[i] * k + out[i - 1] * (1 - k);
-  return out;
-}
-
-function calcMACD(closes) {
-  if (closes.length < 35) return { macd: 0, signal: 0, hist: 0, direction: '중립' };
-  const ema12 = emaSeries(closes, 12);
-  const ema26 = emaSeries(closes, 26);
-  const macdLine = closes.map((_, i) => ema12[i] - ema26[i]);
-  const signalArr = emaSeries(macdLine, 9);
-  const last = closes.length - 1;
-  const macdVal = macdLine[last];
-  const signalVal = signalArr[last];
-  const hist = macdVal - signalVal;
-  const prevHist = macdLine[last - 1] - signalArr[last - 1];
-  let direction = '중립';
-  if (hist > 0 && macdVal > 0) direction = '상승';
-  else if (hist < 0 && macdVal < 0) direction = '하락';
-  else if (hist > 0 && prevHist <= 0) direction = '상승';
-  else if (hist < 0 && prevHist >= 0) direction = '하락';
-  return { macd: macdVal, signal: signalVal, hist, wind: direction === '중립' ? '중립' : direction, direction };
-}
-
 function calcVolumeRatio(bars) {
   const vols = bars.map((b) => b.vol).filter((v) => Number.isFinite(v));
   if (vols.length < 2) return 1;
@@ -269,7 +345,214 @@ function calcVolumeRatio(bars) {
   return lastVol / avg;
 }
 
-async function analyzeStock(item, bars, meta, st) {
+/** 네이버 증권 자동완성 공개 API로 한글 종목명 또는 6자리 코드 해석 */
+async function lookupNaverStock(query) {
+  try {
+    const u = `https://ac.stock.naver.com/ac?q=${encodeURIComponent(query)}&target=stock`;
+    const res = await fetchWithTimeout(u, { headers: BROWSER_HEADERS }, 5000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const items = Array.isArray(data?.items) ? data.items : [];
+    // 국내 주식(KOSPI/KOSDAQ) 우선 탐색
+    const krHit = items.find((it) => {
+      const code = String(it?.code || '');
+      const typeCode = String(it?.typeCode || '').toUpperCase();
+      return /^\d{6}$/.test(code) && (typeCode.includes('KOSPI') || typeCode.includes('KOSDAQ'));
+    }) || items.find((it) => /^\d{6}$/.test(String(it?.code || '')));
+
+    if (krHit) {
+      const code = String(krHit.code);
+      const typeCode = String(krHit.typeCode || '').toUpperCase();
+      const isKosdaq = typeCode.includes('KOSDAQ');
+      return {
+        symbol: code + (isKosdaq ? '.KQ' : '.KS'),
+        altSymbol: code + (isKosdaq ? '.KS' : '.KQ'),
+        code,
+        name: String(krHit.name || query).slice(0, 40),
+        market: 'KR',
+        exchange: isKosdaq ? 'KOSDAQ' : 'KOSPI',
+        sector: String(krHit.category || '국내주식').slice(0, 24),
+      };
+    }
+
+    // 미국 등 해외 종목 매칭 시
+    const usHit = items.find((it) => /^[A-Z][A-Z0-9.-]{0,9}$/.test(String(it?.code || '')));
+    if (usHit) {
+      const code = String(usHit.code);
+      return {
+        symbol: code,
+        code,
+        name: String(usHit.name || code).slice(0, 40),
+        market: 'US',
+        exchange: 'US',
+        sector: '해외주식',
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Yahoo Finance Search API로 영문/글로벌 종목명·티커 해석 */
+async function lookupYahooSearch(query) {
+  try {
+    const u = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=6&newsCount=0`;
+    const res = await fetchWithTimeout(u, { headers: BROWSER_HEADERS }, 6000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const quotes = Array.isArray(data?.quotes) ? data.quotes : [];
+    const hit = quotes.find((q) => (q.quoteType === 'EQUITY' || q.quoteType === 'ETF') && q.symbol) || quotes[0];
+    if (!hit || !hit.symbol) return null;
+    const sym = String(hit.symbol);
+    const isKS = sym.endsWith('.KS');
+    const isKQ = sym.endsWith('.KQ');
+    return {
+      symbol: sym,
+      code: (isKS || isKQ) ? sym.slice(0, 6) : sym,
+      name: String(hit.shortname || hit.longname || sym).slice(0, 40),
+      market: (isKS || isKQ) ? 'KR' : 'US',
+      exchange: isKS ? 'KOSPI' : (isKQ ? 'KOSDAQ' : 'US'),
+      sector: String(hit.sector || (hit.quoteType === 'ETF' ? 'ETF' : '글로벌')).slice(0, 24),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** 3단계 스마트 종목 해석기: 국내 한글명·6자리 코드·미국 티커·영문명 전 종목 지원 */
+async function resolveStockAndFetchBars(rawQuery) {
+  const clean = String(rawQuery || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 50);
+  if (!clean) throw new Error('분석할 종목명 또는 티커를 입력해 주세요.');
+
+  const compact = clean.replace(/\s+/g, '');
+  const upper = compact.toUpperCase();
+
+  // 1) 별칭 테이블 우선 확인 (예: 엔비디아 -> NVDA, 팔란티어 -> PLTR)
+  const aliased = US_KR_ALIASES[compact] || US_KR_ALIASES[clean];
+  const lookupKey = aliased || clean;
+  const lookupUpper = lookupKey.toUpperCase();
+
+  // 2) 내장 UNIVERSE 40종목 우선 확인
+  const uniHit = UNIVERSE.find((u) =>
+    u.code.toUpperCase() === lookupUpper ||
+    u.symbol.toUpperCase() === lookupUpper ||
+    u.name.replace(/\s+/g, '').toUpperCase() === compact.toUpperCase()
+  );
+  if (uniHit) {
+    const result = await fetchYahooChart(uniHit.symbol, '6mo');
+    const { meta, bars } = parseChart(result);
+    return { item: uniHit, meta, bars };
+  }
+
+  // 3) 한국 6자리 코드 (예: 012450, 005930.KS, 247540.KQ)
+  const krCodeMatch = lookupUpper.match(/^(\d{6})(?:\.(KS|KQ))?$/);
+  if (krCodeMatch) {
+    const code = krCodeMatch[1];
+    const forcedEx = krCodeMatch[2];
+    const naverInfo = await lookupNaverStock(code);
+    const tryList = forcedEx
+      ? [`${code}.${forcedEx}`]
+      : (naverInfo?.symbol ? [naverInfo.symbol, naverInfo.altSymbol].filter(Boolean) : [`${code}.KS`, `${code}.KQ`]);
+
+    for (const sym of tryList) {
+      try {
+        const result = await fetchYahooChart(sym, '6mo');
+        const { meta, bars } = parseChart(result);
+        const isKQ = sym.endsWith('.KQ');
+        return {
+          item: {
+            symbol: sym,
+            code,
+            name: naverInfo?.name || String(meta.shortName || meta.longName || code).slice(0, 40),
+            market: 'KR',
+            exchange: isKQ ? 'KOSDAQ' : 'KOSPI',
+            sector: naverInfo?.sector || '국내주식',
+          },
+          meta,
+          bars,
+        };
+      } catch {
+        // 다음 거래소 접미사 시도
+      }
+    }
+    throw new Error(`종목코드 ${code}의 시세를 찾지 못했습니다. 코드를 다시 확인해 주세요.`);
+  }
+
+  // 4) 한글이 포함된 임의 종목명 → 네이버 증권 자동완성 우선, 실패 시 Yahoo Search
+  const hasKorean = /[가-힣]/.test(lookupKey);
+  if (hasKorean) {
+    const naverHit = await lookupNaverStock(lookupKey);
+    if (naverHit) {
+      const syms = [naverHit.symbol, naverHit.altSymbol].filter(Boolean);
+      for (const sym of syms) {
+        try {
+          const result = await fetchYahooChart(sym, '6mo');
+          const { meta, bars } = parseChart(result);
+          const isKQ = sym.endsWith('.KQ');
+          const isKR = sym.endsWith('.KS') || isKQ;
+          return {
+            item: {
+              ...naverHit,
+              symbol: sym,
+              market: isKR ? 'KR' : 'US',
+              exchange: isKR ? (isKQ ? 'KOSDAQ' : 'KOSPI') : 'US',
+            },
+            meta,
+            bars,
+          };
+        } catch {
+          // 폴백 계속
+        }
+      }
+    }
+    const yHit = await lookupYahooSearch(lookupKey);
+    if (yHit) {
+      const result = await fetchYahooChart(yHit.symbol, '6mo');
+      const { meta, bars } = parseChart(result);
+      return { item: yHit, meta, bars };
+    }
+    throw new Error(`‘${clean}’ 종목을 찾지 못했습니다. 정확한 한글 종목명이나 6자리 종목코드(예: 012450), 미국 티커(예: PLTR)를 입력해 주세요.`);
+  }
+
+  // 5) 영문 티커 직접 조회 (예: PLTR, TSLA, QQQ, BRK-B)
+  if (/^[A-Z0-9.-]{1,12}$/.test(lookupUpper)) {
+    try {
+      const result = await fetchYahooChart(lookupUpper, '6mo');
+      const { meta, bars } = parseChart(result);
+      const isKS = lookupUpper.endsWith('.KS');
+      const isKQ = lookupUpper.endsWith('.KQ');
+      const isKR = isKS || isKQ;
+      return {
+        item: {
+          symbol: lookupUpper,
+          code: isKR ? lookupUpper.slice(0, 6) : lookupUpper,
+          name: String(meta.shortName || meta.longName || lookupUpper).slice(0, 40),
+          market: isKR ? 'KR' : 'US',
+          exchange: isKS ? 'KOSPI' : (isKQ ? 'KOSDAQ' : 'US'),
+          sector: isKR ? '국내주식' : '미국주식',
+        },
+        meta,
+        bars,
+      };
+    } catch {
+      // 티커가 아닌 회사명일 수 있으므로 Yahoo Search로 폴백
+    }
+  }
+
+  // 6) 최종 Yahoo Finance Search 폴백
+  const yFallback = await lookupYahooSearch(lookupKey);
+  if (yFallback) {
+    const result = await fetchYahooChart(yFallback.symbol, '6mo');
+    const { meta, bars } = parseChart(result);
+    return { item: yFallback, meta, bars };
+  }
+
+  throw new Error(`‘${clean}’ 종목 시세를 찾을 수 없습니다. 종목코드(예: 005930)나 티커(예: NVDA, PLTR)로 다시 시도해 주세요.`);
+}
+
+/** 단건 종목의 공통 정밀 기술적 분석 스냅샷 계산 */
+async function buildStockSnapshot(item, bars, meta) {
   const closes = bars.map((b) => b.close);
   const isUS = item.market === 'US';
   const n = closes.length;
@@ -277,13 +560,12 @@ async function analyzeStock(item, bars, meta, st) {
 
   const metaPrice = Number(meta.regularMarketPrice);
   const price = Number.isFinite(metaPrice) && metaPrice > 0 ? metaPrice : lastBar.close;
-  const lastClose = Number.isFinite(metaPrice) && metaPrice > 0 ? metaPrice : lastBar.close;
-  const closesAdj = closes.slice(0, -1).concat([lastClose]);
+  const closesAdj = closes.slice(0, -1).concat([price]);
   const prevClose = n >= 2 ? closes[n - 2] : lastBar.close;
 
-  let changePct = prevClose > 0 ? ((lastClose - prevClose) / prevClose) * 100 : 0;
+  let changePct = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : 0;
   const metaChg = Number(meta.regularMarketChangePercent);
-  if (Number.isFinite(metaChg) && prevClose > 0 && Math.abs(((lastClose - prevClose) / prevClose) * 100 - metaChg) < 1) {
+  if (Number.isFinite(metaChg) && prevClose > 0 && Math.abs(((price - prevClose) / prevClose) * 100 - metaChg) < 1) {
     changePct = metaChg;
   }
   if (!Number.isFinite(changePct)) changePct = 0;
@@ -292,21 +574,18 @@ async function analyzeStock(item, bars, meta, st) {
   const rsi = round1(indRes.rsi);
   const volRatio = round2(calcVolumeRatio(bars));
   const macdInfo = indRes.macdInfo;
-  const macd = macdInfo.direction;
   const ma5 = indRes.ma5;
   const ma20 = indRes.ma20;
   const ma60 = indRes.ma60;
+  const ma120 = indRes.ma120;
   const ma20Prev = indRes.ma20Prev;
-  const bbPctB = indRes.bb && Number.isFinite(indRes.bb.pctB) ? round2(indRes.bb.pctB) : null;
-  const atrVal = Number.isFinite(indRes.atr) ? (isUS ? round2(indRes.atr) : Math.round(indRes.atr)) : null;
-  const atrStopRef = Number.isFinite(indRes.atr) ? roundPrice(price - indRes.atr * 2, item.market) : null;
-
   const hasMA = ma5 != null && ma20 != null;
+
   let goldenCross = false;
   if (hasMA) {
     for (let back = 0; back <= 3; back++) {
       const idx = n - 1 - back;
-      if (idx < 0) break;
+      if (idx < 1) break;
       const a5 = smaAt(closesAdj, idx, 5);
       const a20 = smaAt(closesAdj, idx, 20);
       const p5 = smaAt(closesAdj, idx - 1, 5);
@@ -314,89 +593,75 @@ async function analyzeStock(item, bars, meta, st) {
       if (a5 != null && a20 != null && p5 != null && p20 != null && p5 <= p20 && a5 > a20) { goldenCross = true; break; }
     }
   }
-  const distMa20 = ma20 ? (price - ma20) / ma20 * 100 : null;
-  const nearMa20 = distMa20 != null && Math.abs(distMa20) <= Math.max(3, st.buyBandPct * 1.5) && price >= ma20 * 0.965;
+
+  const distMa20 = ma20 ? round1(((price - ma20) / ma20) * 100) : null;
+  const distVwap20 = indRes.vwap20 ? round1(((price - indRes.vwap20) / indRes.vwap20) * 100) : null;
+  const distHigh60 = indRes.high60 ? round1(((price - indRes.high60) / indRes.high60) * 100) : null;
   const aboveMa5Ma20 = hasMA && ma5 > ma20;
+  const alignedBull = Boolean(ma5 && ma20 && ma60 && ma5 > ma20 && ma20 > ma60);
+  const alignedBear = Boolean(ma5 && ma20 && ma60 && ma5 < ma20 && ma20 < ma60);
+  const candlePatterns = detectCandlePatterns(bars, volRatio);
 
-  let maState = 'N/A';
-  if (hasMA) {
-    if (goldenCross) maState = 'GOLDEN_CROSS';
-    else if (nearMa20) maState = 'PRICE_NEAR_MA20';
-    else if (aboveMa5Ma20) maState = 'MA5_ABOVE_MA20';
-    else if (distMa20 != null && distMa20 > 0) maState = 'ABOVE_MA20';
-    else maState = 'BELOW_MA20';
+  const fmtP = (v) => (v != null && Number.isFinite(v) ? (isUS ? round2(v) : Math.round(v)) : null);
+  const bbPctB = indRes.bb && Number.isFinite(indRes.bb.pctB) ? round2(indRes.bb.pctB) : null;
+  const atrVal = fmtP(indRes.atr);
+  const atrPct = indRes.atr && price > 0 ? round1((indRes.atr / price) * 100) : null;
+  const atrStopRef = Number.isFinite(indRes.atr) ? roundPrice(price - indRes.atr * 2, item.market) : null;
+  const adxVal = Number.isFinite(indRes.adx) ? round1(indRes.adx) : null;
+  const cciVal = Number.isFinite(indRes.cci) ? round1(indRes.cci) : null;
+  const stochK = Number.isFinite(indRes.stoch?.k) ? round1(indRes.stoch.k) : null;
+  const stochD = Number.isFinite(indRes.stoch?.d) ? round1(indRes.stoch.d) : null;
+
+  // 현재 종목 차트 국면(Regime) 자동 진단
+  let regime = '박스권 방향성 탐색';
+  let regimeTone = 'neutral';
+  if (rsi >= 72 || (bbPctB != null && bbPctB >= 0.98)) {
+    regime = '단기 과열 · 추격 매수 주의';
+    regimeTone = 'warn';
+  } else if (rsi <= 33 || (bbPctB != null && bbPctB <= 0.12)) {
+    regime = '과매도 반등 모색 구간';
+    regimeTone = 'rebound';
+  } else if (goldenCross || (aboveMa5Ma20 && volRatio >= 1.5 && changePct > 1.5)) {
+    regime = '거래량 동반 상승 돌파';
+    regimeTone = 'bull';
+  } else if (aboveMa5Ma20 && distMa20 != null && distMa20 >= -3.5 && distMa20 <= 4.0) {
+    regime = '상승 추세 20일선 눌림목';
+    regimeTone = 'bull';
+  } else if (alignedBull) {
+    regime = '강세 정배열 추세 지속';
+    regimeTone = 'bull';
+  } else if (alignedBear) {
+    regime = '역배열 하락 추세 · 관망 권고';
+    regimeTone = 'bear';
   }
 
-  let maFit = 0;
-  let maReason = '';
-  const rule = st.maRule;
-  if (rule === 'MA5_ABOVE_MA20') {
-    if (aboveMa5Ma20) {
-      maFit = maState === 'MA5_ABOVE_MA20' ? 22 : 18;
-      maReason = `5일선(${Math.round(ma5).toLocaleString('en-US')}) > 20일선(${Math.round(ma20).toLocaleString('en-US')}) 정배열`;
-    } else if (hasMA && ma5 > ma20 * 0.99) { maFit = 8; maReason = '5·20일선 수렴'; }
-    else { maFit = 0; maReason = '5일선이 20일선 아래'; }
-  } else if (rule === 'GOLDEN_CROSS') {
-    if (goldenCross) { maFit = 22; maReason = '최근 3일 내 5일선/20일선 골든크로스'; }
-    else if (aboveMa5Ma20) { maFit = 10; maReason = '5일선>20일선 유지(크로스 임박)'; }
-    else { maFit = 0; maReason = '골든크로스 신호 없음'; }
-  } else {
-    if (nearMa20) {
-      maFit = 22;
-      maReason = `현재가가 20일선(${Math.round(ma20).toLocaleString('en-US')}) 대비 ${distMa20 >= 0 ? '+' : ''}${distMa20.toFixed(1)}% 눌림 구간`;
-    } else if (distMa20 != null && Math.abs(distMa20) <= Math.max(6, st.buyBandPct * 3)) {
-      maFit = 9; maReason = `20일선과 거리 ${distMa20 >= 0 ? '+' : ''}${distMa20.toFixed(1)}%`;
-    } else {
-      maFit = 0; maReason = '20일선 눌림 구간 이탈';
-    }
+  // 디테일 기술적 요약 문장 생성
+  const diagnosticNotes = [];
+  if (alignedBull) diagnosticNotes.push('5일 > 20일 > 60일 이동평균선 완전 정배열로 중기 상승 추세가 살아 있습니다.');
+  else if (alignedBear) diagnosticNotes.push('5일 < 20일 < 60일 역배열 구간이므로 성급한 추격보다 바닥 지지 확인이 우선입니다.');
+  else if (aboveMa5Ma20) diagnosticNotes.push('단기 5일선이 20일선 위에 자리 잡아 단기 매수 우위 흐름을 유지 중입니다.');
+  else diagnosticNotes.push('5일선이 20일선 아래에 있어 20일선 돌파·안착 여부를 확인해야 합니다.');
+
+  if (distMa20 != null) {
+    diagnosticNotes.push(`현재가는 20일 이동평균선 대비 ${distMa20 >= 0 ? '+' : ''}${distMa20}% 이격 상태입니다.`);
+  }
+  if (rsi <= 35) diagnosticNotes.push(`RSI(14) ${rsi}로 과매도권에 진입해 기술적 반등 여력이 큽니다.`);
+  else if (rsi >= 70) diagnosticNotes.push(`RSI(14) ${rsi}로 과매수 구간이므로 분할 익절 또는 눌림목 대기가 유리합니다.`);
+  else diagnosticNotes.push(`RSI(14) ${rsi}로 과열 부담 없는 중립~강세 구간입니다.`);
+
+  if (adxVal != null) {
+    diagnosticNotes.push(adxVal >= 25
+      ? `ADX(14) ${adxVal}로 뚜렷한 추세장입니다(추세 추종·돌파 매매 유리).`
+      : (adxVal >= 20 ? `ADX(14) ${adxVal}로 추세가 형성되는 초입입니다.` : `ADX(14) ${adxVal}로 횡보·박스권 성향이 강합니다(지지/저항 분할 매매 유리).`));
+  }
+  if (distVwap20 != null) {
+    diagnosticNotes.push(`최근 20일 거래량 가중 평균가(VWAP) 대비 ${distVwap20 >= 0 ? '+' : ''}${distVwap20}% 위치(${distVwap20 >= 0 ? '매수 세력 평균 단가 위' : '평균 단가 아래 조정 구간'})입니다.`);
+  }
+  if (candlePatterns.length) {
+    diagnosticNotes.push(`최근 캔들 패턴: ${candlePatterns.join(', ')} · OBV 수급 ${indRes.obvTrend}.`);
   }
 
-  let rsiFit = 0;
-  let rsiReason = '';
-  if (rsi >= st.rsiMin && rsi <= st.rsiMax) {
-    rsiFit = 18;
-    rsiReason = `RSI ${rsi} 목표 구간(${st.rsiMin}~${st.rsiMax}) 진입`;
-  } else {
-    const diff = rsi < st.rsiMin ? st.rsiMin - rsi : rsi - st.rsiMax;
-    if (diff <= 5) { rsiFit = 7; rsiReason = `RSI ${rsi} 구간 경계 근접(목표 ${st.rsiMin}~${st.rsiMax})`; }
-    else { rsiFit = 0; rsiReason = `RSI ${rsi} 목표 구간(${st.rsiMin}~${st.rsiMax}) 밖`; }
-  }
-
-  let volFit = 0;
-  let volReason = '';
-  if (volRatio >= st.volumeRatio) {
-    volFit = 14;
-    volReason = `거래량 ${volRatio.toFixed(2)}배 (기준 ${st.volumeRatio}배 이상)`;
-  } else {
-    volFit = Math.round(Math.max(0, Math.min(1, volRatio / st.volumeRatio)) * 10);
-    volReason = `거래량 ${volRatio.toFixed(2)}배 (기준 ${st.volumeRatio}배 미달)`;
-  }
-
-  let macdFit = 0;
-  if (macd === '상승') macdFit = 8;
-  else if (macd === '중립') macdFit = 4;
-  const macdReason = `MACD ${macd}`;
-
-  let trendFit = 0;
-  const trendReasons = [];
-  if (ma20Prev != null && ma20 != null && ma20 > ma20Prev) { trendFit += 3; trendReasons.push('20일선 상승 기울기'); }
-  if (ma20 != null && price > ma20) { trendFit += 3; trendReasons.push('현재가 20일선 위'); }
-  if (ma60 != null && price > ma60) { trendFit += 2; trendReasons.push('현재가 60일선 위'); }
-
-  const rawScore = 30 + maFit + rsiFit + volFit + macdFit + trendFit;
-  const score = Math.min(98, Math.max(40, Math.round(rawScore)));
-  const grade = score >= 90 ? 'S' : score >= 80 ? 'A' : 'B';
-
-  const reasons = [maReason, rsiReason, volReason, macdReason, ...trendReasons].filter(Boolean).slice(0, 6);
-
-  const buyLow = roundPrice(price * (1 - st.buyBandPct / 100), item.market);
-  const buyHigh = roundPrice(price * (1 + st.buyBandPct / 100), item.market);
-  const stopLoss = roundPrice(price * (1 - st.stopLossPct / 100), item.market);
-  const sellTarget = roundPrice(price * (1 + st.sellTargetPct / 100), item.market);
-  const takeProfit = roundPrice(price * (1 + st.takeProfitPct / 100), item.market);
-  const rr = st.stopLossPct > 0 ? Number((st.takeProfitPct / st.stopLossPct).toFixed(2)) : 0;
-
-  const chart = bars.slice(-30).map((b) => ({
+  const chart = bars.slice(-60).map((b) => ({
     date: b.date,
     open: Number(b.open.toFixed(2)),
     high: Number(b.high.toFixed(2)),
@@ -411,16 +676,149 @@ async function analyzeStock(item, bars, meta, st) {
     : `https://tossinvest.com/stocks/${encodeURIComponent(item.code)}/order`;
 
   return {
+    item,
+    price: isUS ? round2(price) : Math.round(price),
+    changePct: round2(changePct),
+    regime,
+    regimeTone,
+    diagnosticNotes,
+    candlePatterns,
+    tossUrl,
+    raw: {
+      price, rsi, volRatio, macdInfo, ma5, ma20, ma60, ma120, ma20Prev,
+      hasMA, goldenCross, distMa20, distVwap20, distHigh60, aboveMa5Ma20,
+      alignedBull, alignedBear, bbPctB, indRes, adxVal, cciVal, stochK, stochD, atrPct, atrStopRef,
+    },
+    indicators: {
+      rsi,
+      volumeRatio: volRatio,
+      macd: macdInfo.direction,
+      macdHist: round2(macdInfo.hist),
+      macdTurningUp: Boolean(macdInfo.turningUp),
+      sma5: fmtP(ma5),
+      sma20: fmtP(ma20),
+      sma60: fmtP(ma60),
+      sma120: fmtP(ma120),
+      distMa20,
+      bbUpper: fmtP(indRes.bb?.upper),
+      bbMiddle: fmtP(indRes.bb?.middle),
+      bbLower: fmtP(indRes.bb?.lower),
+      bbPctB,
+      bbBandwidthPct: indRes.bb?.bandwidthPct != null ? round1(indRes.bb.bandwidthPct) : null,
+      atr: atrVal,
+      atrPct,
+      atrStopRef,
+      adx: adxVal,
+      cci: cciVal,
+      stochK,
+      stochD,
+      vwap20: fmtP(indRes.vwap20),
+      distVwap20,
+      obvTrend: indRes.obvTrend,
+      support20: fmtP(indRes.support20),
+      resistance20: fmtP(indRes.resistance20),
+      high60: fmtP(indRes.high60),
+      low60: fmtP(indRes.low60),
+      distHigh60,
+      indicatorEngine: indRes.engine,
+    },
+    chart,
+  };
+}
+
+/** 기존 40종목 스캔용 분석 함수 (100% 하위 호환 유지) */
+async function analyzeStock(item, bars, meta, st) {
+  const snap = await buildStockSnapshot(item, bars, meta);
+  const r = snap.raw;
+  const nearMa20 = r.distMa20 != null && Math.abs(r.distMa20) <= Math.max(3, st.buyBandPct * 1.5) && r.price >= r.ma20 * 0.965;
+
+  let maState = 'N/A';
+  if (r.hasMA) {
+    if (r.goldenCross) maState = 'GOLDEN_CROSS';
+    else if (nearMa20) maState = 'PRICE_NEAR_MA20';
+    else if (r.aboveMa5Ma20) maState = 'MA5_ABOVE_MA20';
+    else if (r.distMa20 != null && r.distMa20 > 0) maState = 'ABOVE_MA20';
+    else maState = 'BELOW_MA20';
+  }
+
+  let maFit = 0;
+  let maReason = '';
+  const rule = st.maRule;
+  if (rule === 'MA5_ABOVE_MA20') {
+    if (r.aboveMa5Ma20) {
+      maFit = maState === 'MA5_ABOVE_MA20' ? 22 : 18;
+      maReason = `5일선(${Math.round(r.ma5).toLocaleString('en-US')}) > 20일선(${Math.round(r.ma20).toLocaleString('en-US')}) 정배열`;
+    } else if (r.hasMA && r.ma5 > r.ma20 * 0.99) { maFit = 8; maReason = '5·20일선 수렴'; }
+    else { maFit = 0; maReason = '5일선이 20일선 아래'; }
+  } else if (rule === 'GOLDEN_CROSS') {
+    if (r.goldenCross) { maFit = 22; maReason = '최근 3일 내 5일선/20일선 골든크로스'; }
+    else if (r.aboveMa5Ma20) { maFit = 10; maReason = '5일선>20일선 유지(크로스 임박)'; }
+    else { maFit = 0; maReason = '골든크로스 신호 없음'; }
+  } else {
+    if (nearMa20) {
+      maFit = 22;
+      maReason = `현재가가 20일선(${Math.round(r.ma20).toLocaleString('en-US')}) 대비 ${r.distMa20 >= 0 ? '+' : ''}${r.distMa20.toFixed(1)}% 눌림 구간`;
+    } else if (r.distMa20 != null && Math.abs(r.distMa20) <= Math.max(6, st.buyBandPct * 3)) {
+      maFit = 9; maReason = `20일선과 거리 ${r.distMa20 >= 0 ? '+' : ''}${r.distMa20.toFixed(1)}%`;
+    } else {
+      maFit = 0; maReason = '20일선 눌림 구간 이탈';
+    }
+  }
+
+  let rsiFit = 0;
+  let rsiReason = '';
+  if (r.rsi >= st.rsiMin && r.rsi <= st.rsiMax) {
+    rsiFit = 18;
+    rsiReason = `RSI ${r.rsi} 목표 구간(${st.rsiMin}~${st.rsiMax}) 진입`;
+  } else {
+    const diff = r.rsi < st.rsiMin ? st.rsiMin - r.rsi : r.rsi - st.rsiMax;
+    if (diff <= 5) { rsiFit = 7; rsiReason = `RSI ${r.rsi} 구간 경계 근접(목표 ${st.rsiMin}~${st.rsiMax})`; }
+    else { rsiFit = 0; rsiReason = `RSI ${r.rsi} 목표 구간(${st.rsiMin}~${st.rsiMax}) 밖`; }
+  }
+
+  let volFit = 0;
+  let volReason = '';
+  if (r.volRatio >= st.volumeRatio) {
+    volFit = 14;
+    volReason = `거래량 ${r.volRatio.toFixed(2)}배 (기준 ${st.volumeRatio}배 이상)`;
+  } else {
+    volFit = Math.round(Math.max(0, Math.min(1, r.volRatio / st.volumeRatio)) * 10);
+    volReason = `거래량 ${r.volRatio.toFixed(2)}배 (기준 ${st.volumeRatio}배 미달)`;
+  }
+
+  const macd = r.macdInfo.direction;
+  let macdFit = macd === '상승' ? 8 : (macd === '중립' ? 4 : 0);
+  const macdReason = `MACD ${macd}`;
+
+  let trendFit = 0;
+  const trendReasons = [];
+  if (r.ma20Prev != null && r.ma20 != null && r.ma20 > r.ma20Prev) { trendFit += 3; trendReasons.push('20일선 상승 기울기'); }
+  if (r.ma20 != null && r.price > r.ma20) { trendFit += 3; trendReasons.push('현재가 20일선 위'); }
+  if (r.ma60 != null && r.price > r.ma60) { trendFit += 2; trendReasons.push('현재가 60일선 위'); }
+
+  const rawScore = 30 + maFit + rsiFit + volFit + macdFit + trendFit;
+  const score = Math.min(98, Math.max(40, Math.round(rawScore)));
+  const grade = score >= 90 ? 'S' : score >= 80 ? 'A' : 'B';
+  const reasons = [maReason, rsiReason, volReason, macdReason, ...trendReasons].filter(Boolean).slice(0, 6);
+
+  const buyLow = roundPrice(r.price * (1 - st.buyBandPct / 100), item.market);
+  const buyHigh = roundPrice(r.price * (1 + st.buyBandPct / 100), item.market);
+  const stopLoss = roundPrice(r.price * (1 - st.stopLossPct / 100), item.market);
+  const sellTarget = roundPrice(r.price * (1 + st.sellTargetPct / 100), item.market);
+  const takeProfit = roundPrice(r.price * (1 + st.takeProfitPct / 100), item.market);
+  const rr = st.stopLossPct > 0 ? Number((st.takeProfitPct / st.stopLossPct).toFixed(2)) : 0;
+
+  return {
     code: item.code,
     symbol: item.symbol,
     name: item.name,
     market: item.market,
     exchange: item.exchange,
     sector: item.sector,
-    price: isUS ? round2(price) : Math.round(price),
-    changePct: round2(changePct),
-    rsi,
-    volRatio,
+    price: snap.price,
+    changePct: snap.changePct,
+    rsi: r.rsi,
+    volRatio: r.volRatio,
     macd,
     maState,
     maRuleMatch: maFit >= 18,
@@ -432,25 +830,244 @@ async function analyzeStock(item, bars, meta, st) {
     sellTarget,
     takeProfit,
     rr,
-    tossUrl,
+    tossUrl: snap.tossUrl,
     reasons,
     indicators: {
-      rsi,
-      volumeRatio: volRatio,
-      macd,
-      sma5: ma5 != null ? (isUS ? round2(ma5) : Math.round(ma5)) : null,
-      sma20: ma20 != null ? (isUS ? round2(ma20) : Math.round(ma20)) : null,
-      sma60: ma60 != null ? (isUS ? round2(ma60) : Math.round(ma60)) : null,
+      ...snap.indicators,
       maState,
-      macdHist: round2(macdInfo.hist),
-      bbPctB,
-      bbPercentB: bbPctB,
-      atr: atrVal,
-      atrStopRef,
-      indicatorEngine: indRes.engine,
+      bbPercentB: snap.indicators.bbPctB,
     },
-    chart,
+    chart: snap.chart.slice(-30),
   };
+}
+
+/** 단건 종목 스냅샷에 대해 보관함 매매법 1건의 심층 적합도와 맞춤 매매전략 계산 */
+function evaluateStrategyFit(snap, savedItem) {
+  const st = normalizeStrategy(savedItem?.strategy || savedItem || {});
+  const name = String(savedItem?.name || savedItem?.title || st.name || '저장된 매매법').slice(0, 60);
+  const category = String(savedItem?.category || '기타').slice(0, 30);
+  const memo = String(savedItem?.memo || savedItem?.note || '').slice(0, 1200);
+  const textBlob = [
+    name, category, st.summary, memo,
+    ...(st.keyIndicators || []),
+    ...(st.entryConditions || []),
+    ...(st.exitConditions || []),
+  ].join(' ').toUpperCase();
+
+  const r = snap.raw;
+  const item = snap.item;
+  const matchedReasons = [];
+  const cautionReasons = [];
+
+  // 1) 이평 규칙 적합도 (0~22점)
+  const nearMa20 = r.distMa20 != null && Math.abs(r.distMa20) <= Math.max(3.5, st.buyBandPct * 1.6) && r.price >= r.ma20 * 0.96;
+  let maFit = 0;
+  if (st.maRule === 'MA5_ABOVE_MA20') {
+    if (r.aboveMa5Ma20) { maFit = 22; matchedReasons.push('5일선 > 20일선 정배열 조건 충족'); }
+    else if (r.hasMA && r.ma5 > r.ma20 * 0.99) { maFit = 10; cautionReasons.push('5일선·20일선 수렴 구간(돌파 확인 필요)'); }
+    else { cautionReasons.push('5일선이 20일선 아래에 위치(정배열 미충족)'); }
+  } else if (st.maRule === 'GOLDEN_CROSS') {
+    if (r.goldenCross) { maFit = 22; matchedReasons.push('최근 3거래일 내 5·20일선 골든크로스 포착'); }
+    else if (r.aboveMa5Ma20) { maFit = 12; matchedReasons.push('5일선 > 20일선 상승 추세 유지'); }
+    else { cautionReasons.push('최근 골든크로스 신호 미발생'); }
+  } else {
+    if (nearMa20) { maFit = 22; matchedReasons.push(`20일선 대비 ${r.distMa20 >= 0 ? '+' : ''}${r.distMa20}% 적정 눌림 구간`); }
+    else if (r.distMa20 != null && Math.abs(r.distMa20) <= 7) { maFit = 11; cautionReasons.push(`20일선 이격 ${r.distMa20 >= 0 ? '+' : ''}${r.distMa20}%로 다소 벗어남`); }
+    else { cautionReasons.push(`20일선 이격(${r.distMa20 ?? 'N/A'}%)이 눌림목 범위 밖`); }
+  }
+
+  // 2) RSI 적합도 (0~18점)
+  let rsiFit = 0;
+  if (r.rsi >= st.rsiMin && r.rsi <= st.rsiMax) {
+    rsiFit = 18;
+    matchedReasons.push(`RSI(14) ${r.rsi} — 매매법 목표 범위(${st.rsiMin}~${st.rsiMax}) 정확히 일치`);
+  } else {
+    const diff = r.rsi < st.rsiMin ? st.rsiMin - r.rsi : r.rsi - st.rsiMax;
+    if (diff <= 6) { rsiFit = 8; cautionReasons.push(`RSI ${r.rsi} — 목표 범위(${st.rsiMin}~${st.rsiMax}) 경계 근접`); }
+    else { cautionReasons.push(`RSI ${r.rsi} — 목표 범위(${st.rsiMin}~${st.rsiMax}) 이탈`); }
+  }
+
+  // 3) 거래량 적합도 (0~14점)
+  let volFit = 0;
+  if (r.volRatio >= st.volumeRatio) {
+    volFit = 14;
+    matchedReasons.push(`거래량 ${r.volRatio}배 (매매법 기준 ${st.volumeRatio}배 이상 충족)`);
+  } else {
+    volFit = Math.round(Math.max(0, Math.min(1, r.volRatio / st.volumeRatio)) * 9);
+    cautionReasons.push(`거래량 ${r.volRatio}배로 기준(${st.volumeRatio}배)보다 약함`);
+  }
+
+  // 4) MACD & 추세 정합성 (0~16점)
+  const macdFit = r.macdInfo.direction === '상승' ? 8 : (r.macdInfo.direction === '중립' ? 4 : 0);
+  if (r.macdInfo.direction === '상승') matchedReasons.push('MACD 상승 모멘텀 유지');
+  else if (r.macdInfo.turningUp) { matchedReasons.push('MACD 히스토그램 저점 반전 포착'); }
+
+  let trendFit = 0;
+  if (r.ma20Prev != null && r.ma20 != null && r.ma20 > r.ma20Prev) trendFit += 3;
+  if (r.ma20 != null && r.price > r.ma20) trendFit += 3;
+  if (r.ma60 != null && r.price > r.ma60) trendFit += 2;
+
+  // 5) 심층 지표 키워드 정합성 보너스 (최대 +12점 — trading-signals 지표 직접 교차검증)
+  let specialtyBonus = 0;
+  if (textBlob.includes('VWAP') && r.distVwap20 != null) {
+    if (r.distVwap20 >= -1.5 && r.distVwap20 <= 6) {
+      specialtyBonus += 6;
+      matchedReasons.push(`VWAP 매매법 핵심 부합: 20일 VWAP 대비 ${r.distVwap20 >= 0 ? '+' : ''}${r.distVwap20}%`);
+    } else if (r.distVwap20 < -3) {
+      cautionReasons.push(`현재가가 20일 VWAP 아래(${r.distVwap20}%)에 위치`);
+    }
+  }
+  if (textBlob.includes('ADX') && r.adxVal != null) {
+    if (r.adxVal >= 20) {
+      specialtyBonus += 6;
+      matchedReasons.push(`ADX(14) ${r.adxVal} ≥ 20 추세 강도 핵심 조건 충족`);
+    } else {
+      cautionReasons.push(`ADX(14) ${r.adxVal} < 20 (추세 힘 약함 · 횡보 주의)`);
+    }
+  }
+  if (textBlob.includes('CCI') && r.cciVal != null) {
+    if (r.cciVal >= -120 && r.cciVal <= 120) {
+      specialtyBonus += 5;
+      matchedReasons.push(`CCI(20) ${r.cciVal} — 반등/추세 유효 구간`);
+    }
+  }
+  if ((textBlob.includes('볼린저') || textBlob.includes('BOLLINGER')) && r.bbPctB != null) {
+    if (r.bbPctB <= 0.35 && st.rsiMin <= 35) {
+      specialtyBonus += 6;
+      matchedReasons.push(`볼린저 %B ${(r.bbPctB * 100).toFixed(0)}% — 하단 반등 타점 근접`);
+    } else if (r.bbPctB >= 0.65 && st.maRule === 'MA5_ABOVE_MA20') {
+      specialtyBonus += 5;
+      matchedReasons.push(`볼린저 %B ${(r.bbPctB * 100).toFixed(0)}% — 상단 돌파 모멘텀`);
+    }
+  }
+  if ((textBlob.includes('MACD') || textBlob.includes('엘더')) && (r.macdInfo.direction === '상승' || r.macdInfo.turningUp)) {
+    specialtyBonus += 5;
+    matchedReasons.push('MACD 추세/히스토그램 전환 조건 부합');
+  }
+  if ((textBlob.includes('장악') || textBlob.includes('돌파') || textBlob.includes('지지')) && snap.candlePatterns.some((p) => /장악|돌파|지지/.test(p))) {
+    specialtyBonus += 4;
+    matchedReasons.push(`캔들 패턴 정합: ${snap.candlePatterns[0]}`);
+  }
+  specialtyBonus = Math.min(12, specialtyBonus);
+
+  // 6) 시장 일치 여부
+  let marketAdjust = 0;
+  if (!matchesMarket(item, st.market)) {
+    marketAdjust = -8;
+    cautionReasons.push(`원래 ${st.market} 시장 기준 전략(현재 종목: ${item.exchange})`);
+  }
+
+  const rawScore = 24 + maFit + rsiFit + volFit + macdFit + trendFit + specialtyBonus + marketAdjust;
+  const fitScore = Math.min(99, Math.max(30, Math.round(rawScore)));
+  const grade = fitScore >= 88 ? 'S' : fitScore >= 76 ? 'A' : fitScore >= 62 ? 'B' : 'C';
+
+  // 실전 매매 가격표 및 3단계 분할 매수 시나리오 계산
+  const buyLow = roundPrice(r.price * (1 - st.buyBandPct / 100), item.market);
+  const buyHigh = roundPrice(r.price * (1 + st.buyBandPct / 100), item.market);
+  const entry1 = snap.price; // 1차 (30%): 현재가 부근
+  const entry2 = buyLow;     // 2차 (40%): 매수밴드 하단 눌림
+  const entry3 = roundPrice(Math.max(r.price * (1 - (st.buyBandPct * 1.8) / 100), r.price * (1 - st.stopLossPct * 0.7 / 100)), item.market); // 3차 (30%): 지지선 확인
+  const stopLoss = roundPrice(r.price * (1 - st.stopLossPct / 100), item.market);
+  const sellTarget = roundPrice(r.price * (1 + st.sellTargetPct / 100), item.market);
+  const takeProfit = roundPrice(r.price * (1 + st.takeProfitPct / 100), item.market);
+  const rr = st.stopLossPct > 0 ? Number((st.takeProfitPct / st.stopLossPct).toFixed(2)) : 0;
+
+  // 실행 가이드 한 줄 액션 판정
+  let actionVerdict = '분할 매수 관심';
+  if (fitScore >= 85 && snap.regimeTone !== 'warn' && snap.regimeTone !== 'bear') actionVerdict = '적극 매수 타점 부합';
+  else if (snap.regimeTone === 'warn') actionVerdict = '단기 과열 · 눌림 대기 권장';
+  else if (snap.regimeTone === 'bear' || fitScore < 62) actionVerdict = '관망 · 지지/돌파 확인 후 진입';
+
+  return {
+    id: savedItem?.id || '',
+    name,
+    category,
+    fitScore,
+    grade,
+    actionVerdict,
+    matchedReasons: matchedReasons.slice(0, 6),
+    cautionReasons: cautionReasons.slice(0, 4),
+    plan: {
+      buyLow,
+      buyHigh,
+      splitEntries: [
+        { step: '1차 진입 (30%)', price: entry1, desc: '현재가 부근 탐색 진입' },
+        { step: '2차 진입 (40%)', price: entry2, desc: `매수밴드 하단(-${st.buyBandPct}%) 눌림 매수` },
+        { step: '3차 진입 (30%)', price: entry3, desc: '단기 지지 확인 후 추가 비중' },
+      ],
+      sellTarget,
+      sellTargetPct: st.sellTargetPct,
+      takeProfit,
+      takeProfitPct: st.takeProfitPct,
+      stopLoss,
+      stopLossPct: st.stopLossPct,
+      atrStopRef: r.atrStopRef,
+      rr,
+    },
+    strategy: st,
+    memo,
+  };
+}
+
+/** 신규 엔드포인트: 임의 종목 정밀 분석 & 보관함 최적 매매법 매칭 */
+async function handleAnalyzeStock(request) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
+
+  const query = String(body?.query || body?.symbol || '').trim();
+  if (!query) {
+    return jsonResponse({ error: 'missing_query', message: '분석할 종목명, 종목코드(6자리), 또는 미국 티커를 입력해 주세요.' }, 400);
+  }
+
+  let resolved;
+  try {
+    resolved = await resolveStockAndFetchBars(query);
+  } catch (e) {
+    return jsonResponse({ error: 'symbol_not_found', message: String(e?.message || e).slice(0, 220) }, 404);
+  }
+
+  const snap = await buildStockSnapshot(resolved.item, resolved.bars, resolved.meta);
+
+  // 보관함에서 전달된 매매법 배열 사용 (없으면 내장 4대 표준 전략으로 폴백)
+  const incoming = Array.isArray(body?.strategies) && body.strategies.length
+    ? body.strategies.slice(0, 100)
+    : FALLBACK_STRATEGIES;
+  const usedFallbackStrategies = !(Array.isArray(body?.strategies) && body.strategies.length);
+
+  const scored = incoming.map((s) => evaluateStrategyFit(snap, s));
+  scored.sort((a, b) => b.fitScore - a.fitScore || b.matchedReasons.length - a.matchedReasons.length);
+
+  const topMatches = scored.slice(0, 3);
+
+  return jsonResponse({
+    ok: true,
+    service: 'toss-strategy-scanner',
+    version: VERSION,
+    analyzedAt: new Date().toISOString(),
+    source: DATA_SOURCE,
+    note: NOTE,
+    stock: {
+      code: snap.item.code,
+      symbol: snap.item.symbol,
+      name: snap.item.name,
+      market: snap.item.market,
+      exchange: snap.item.exchange,
+      sector: snap.item.sector,
+      price: snap.price,
+      changePct: snap.changePct,
+      regime: snap.regime,
+      regimeTone: snap.regimeTone,
+      diagnosticNotes: snap.diagnosticNotes,
+      candlePatterns: snap.candlePatterns,
+      tossUrl: snap.tossUrl,
+      indicators: snap.indicators,
+      chart: snap.chart,
+    },
+    evaluatedCount: scored.length,
+    usedFallbackStrategies,
+    bestMatch: topMatches[0] || null,
+    topMatches,
+  });
 }
 
 async function handleScan(request, env) {
@@ -470,7 +1087,7 @@ async function handleScan(request, env) {
       if (tossRes && tossRes.bars && tossRes.bars.length) {
         return await analyzeStock(item, tossRes.bars, tossRes.meta || {}, st);
       }
-      const result = await fetchYahooChart(item.symbol);
+      const result = await fetchYahooChart(item.symbol, '3mo');
       const { meta, bars } = parseChart(result);
       if (!bars.length) throw new Error('no bars');
       return await analyzeStock(item, bars, meta, st);
@@ -530,7 +1147,7 @@ export default {
         universeCount: UNIVERSE.length,
         universeBreakdown: UNIVERSE_BREAKDOWN,
         supportedMarkets: VALID_MARKETS,
-        endpoints: ['GET /', 'POST /api/scan'],
+        endpoints: ['GET /', 'POST /api/scan', 'POST /api/analyze-stock'],
       });
     }
 
@@ -538,6 +1155,15 @@ export default {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try {
         return await handleScan(request, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    if (url.pathname === '/api/analyze-stock') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleAnalyzeStock(request);
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }
