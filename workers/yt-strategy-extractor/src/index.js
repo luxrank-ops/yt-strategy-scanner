@@ -3,6 +3,7 @@
 // Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택), KIS_APP_KEY/KIS_APP_SECRET/KIS_ACCOUNT_NO (선택)
 // KV Binding: LEARNING_KV
 
+import { handleSystemDeepAudit } from './deep-audit.js';
 import {
   handleGetHfConfig,
   handleSaveHfConfig,
@@ -46,7 +47,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '18.0.0';
+const VERSION = '19.0.0';
 const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2156,6 +2157,7 @@ export default {
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
           'GET /api/alerts/config', 'POST /api/alerts/config', 'POST /api/alerts/test', 'POST /api/alerts/run-now',
           'GET /api/hf/config', 'POST /api/hf/config', 'POST /api/hf/sentiment', 'POST /api/hf/forecast', 'POST /api/hf/transcribe',
+          'POST /api/system/deep-audit',
           'GET /api/trade/status', 'POST /api/trade/kill-switch',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
           'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
@@ -2195,6 +2197,12 @@ export default {
     if (isProtectedRoute) {
       const authDenied = await requireAuthIfEnabled(request, env, jsonResponse);
       if (authDenied) return authDenied;
+    }
+
+    // ── v19.0 Zod 기반 10대 전 계층 심층 자가진단 라우트 ──
+    if (url.pathname === '/api/system/deep-audit') {
+      if (method !== 'POST' && method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleSystemDeepAudit(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     // ── v18.0 허깅페이스(Hugging Face) 금융 AI 3대장 라우트 ──

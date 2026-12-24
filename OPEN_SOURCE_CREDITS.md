@@ -33,6 +33,11 @@
 - **Interactive Analytics Charts**: [chartjs/Chart.js](https://github.com/chartjs/Chart.js) (MIT) — 거시 민감도 상관계수 차트 & 보유 포트폴리오 수익률 시각화 (`index.html`)
 - **Lightweight Date/Market Clock**: [iamkun/dayjs](https://github.com/iamkun/dayjs) (MIT) — 한국/미국 정규장 마감 시각 및 리포트 날짜 포맷 (`index.html`)
 
+## 11. 3-Layer Self-Healing & E2E Watchdog System (v19.0)
+- **Runtime API Contract Schema Validation**: [colinhacks/zod](https://github.com/colinhacks/zod) (`v4`, MIT) — 10대 백엔드 전 계층(`KV · PIN 보안 · 환율 · 안전장치 · 5분 Cron · 스캐너 · 정밀진단 · 1년 백테스트 · 뉴스 AI · Chronos Live Space`) 런타임 계약 검증 (`workers/yt-strategy-extractor/src/deep-audit.js`)
+- **Automated Desktop & Mobile E2E CI**: [microsoft/playwright](https://github.com/microsoft/playwright) (Apache-2.0) — 매 푸시 및 평일 개장 전 08:30 KST 자동 크롬(PC 1280px + 모바일 393px) 콘솔 에러·중복 ID·가로 오버플로우·모달 닫기 검증 (`.github/workflows/e2e-watchdog.yml`, `tests/e2e-audit.spec.mjs`)
+- **Browser Self-Healing Runtime Watchdog**: 전역 JS/Promise 예외 포착 + 6대 DOM 무결성 진단 + 원클릭 캐시/SW 자가치유 (`js/self-healing-watchdog.js`)
+
 ## 10. Hugging Face Financial AI Suite (v18.0)
 - **Korean & Global Financial Sentiment**: [snunlp/KR-FinBert-SC](https://huggingface.co/snunlp/KR-FinBert-SC) · [ProsusAI/finbert](https://huggingface.co/ProsusAI/finbert) (Hugging Face Inference Router + 금융 감성 사전 무중단 폴백)
 - **Probabilistic Time-Series Forecast**: [amazon/chronos](https://huggingface.co/amazon) 호환 추론 + `MikeMcl/decimal.js` 500경로 부트스트랩 10일 확률 팬 차트 (`P10/P50/P90` 및 목표가·손절가 도달 확률)

@@ -1,9 +1,9 @@
 {
   "name": "yt-strategy-extractor",
-  "version": "14.0.0",
+  "version": "19.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image trading strategy extractor, portfolio, A/B/C trade execution & jose JWT security Worker (v14.0)",
+  "description": "YouTube/PDF/Image/Audio AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",
@@ -13,6 +13,7 @@
     "decimal.js": "^10.6.0",
     "jose": "^6.0.10",
     "p-retry": "^9.0.0",
-    "youtube-transcript-plus": "^1.1.0"
+    "youtube-transcript-plus": "^1.1.0",
+    "zod": "^4.0.0"
   }
 }

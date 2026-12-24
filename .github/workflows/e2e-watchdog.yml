@@ -1,0 +1,41 @@
+name: E2E Self-Healing Watchdog (Playwright + Zod)
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'js/**'
+      - 'tests/**'
+      - 'workers/**'
+  schedule:
+    # 평일 한국장 개장 전 매일 08:30 KST (UTC 23:30) 자동 정기 헬스 점검
+    - cron: '30 23 * * 0-4'
+  workflow_dispatch:
+
+jobs:
+  e2e-watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install Playwright & Chromium
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install chromium --with-deps
+
+      - name: Wait for Worker edge propagation on push
+        if: github.event_name == 'push'
+        run: sleep 25
+
+      - name: Run Desktop + Mobile(393px) + Backend 10-Layer Zod Deep Audit
+        run: node tests/e2e-audit.spec.mjs

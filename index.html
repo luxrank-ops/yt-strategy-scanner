@@ -2489,7 +2489,7 @@
           </svg>
         </span>
         <div class="brand-text">
-          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">SPATIAL v18</span></h1>
+          <h1 class="brand-title">유튜브 매매법 주식 종목 스캐너 <span class="pro-badge">SPATIAL v19</span></h1>
           <p class="brand-sub">Spatial Finance · AI 정밀진단 · 실종목 스캔 · A·B·C 자동매매</p>
         </div>
       </div>
@@ -2931,7 +2931,9 @@
           <div id="evoCandidates" class="lib-list mt-10"></div>
           <div class="lib-toolbar">
             <button id="evoRollbackBtn" class="btn btn-ghost btn-sm" type="button">이전 버전 롤백</button>
-            <button id="evoSelfTestBtn" class="btn btn-primary btn-sm" type="button">회귀 자가진단 실행</button>
+            <button id="evoSelfTestBtn" class="btn btn-ghost btn-sm" type="button">추출 품질 자가진단</button>
+            <button id="btnOpenDeepAudit" class="btn btn-primary btn-sm" type="button">🛡️ 16대 전 계층 심층 자가진단 (Zod)</button>
+            <span id="watchdogErrBadge" class="conf-pill hidden" style="background:rgba(239,68,68,0.22);border-color:rgba(248,113,113,0.75);color:#fecaca;"></span>
           </div>
           <div id="evoStatus" class="notice hidden" role="status" aria-live="polite"></div>
         </section>
@@ -3317,10 +3319,34 @@
     </div>
   </div>
 
-  <!-- v14.0 보안·알림 모듈, v16.0 백테스트·차트 모듈 & v18.0 허깅페이스 금융 AI 모듈 -->
+  <!-- v19.0 16대 전 계층 심층 자가진단 & 원클릭 자가치유 워치독 모달 -->
+  <div id="watchdogModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wdModalTitle">
+    <div class="install-modal trade-hub-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill" id="wdScorePill">colinhacks/zod v4 · Self-Healing Watchdog</span>
+          <h3 class="install-modal-title" id="wdModalTitle" style="margin-top:4px;">🛡️ 16대 전 계층 심층 자가진단 &amp; 자동 복구</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseWatchdogModal">✕ 닫기</button>
+      </div>
+
+      <p class="field-hint">프론트엔드 6대 무결성(중복ID · 모달 · 모바일 가로 넘침 · 모듈 · 저장소 · JS 예외)과 백엔드 서버 10대 전 계층(KV · PIN 보안 · 환율 · 안전장치 · 5분 Cron · 스캐너 · 정밀진단 · 1년 백테스트 · 뉴스 AI · Chronos Live Space)을 Zod 스키마로 실시간 교차 검증합니다.</p>
+
+      <div class="install-actions">
+        <button type="button" class="btn btn-primary" id="btnRunDeepAuditExec">🔍 16대 전 계층 다시 진단</button>
+        <button type="button" class="btn btn-ghost" id="btnSelfHealApp">🩹 캐시·세션 자가치유 (자동 복구)</button>
+      </div>
+
+      <div id="wdStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+      <div id="wdResultsList" class="pdf-list" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
   <script src="./js/security-alerts.js"></script>
   <script src="./js/backtest-ui.js" defer></script>
   <script src="./js/huggingface-ui.js" defer></script>
+  <script src="./js/self-healing-watchdog.js" defer></script>
 
   <script>
     (function () {
