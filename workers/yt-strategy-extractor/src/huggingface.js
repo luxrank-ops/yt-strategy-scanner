@@ -386,6 +386,44 @@ async function runHfFinbertBatch(headlines, market, token) {
   }
 }
 
+/** Gemini 2.5 Flash 금융 뉴스 정밀 감성 분석 (HF HTTP 402/지연 시 0원 고정밀 AI 폴백) */
+async function runGeminiFinanceSentiment(headlines, market, env) {
+  if (!env?.GEMINI_API_KEY) throw new Error('no_gemini_key');
+  const numbered = headlines.map((h, i) => `${i + 1}. ${h.title}`).join('\n');
+  const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 9000);
+  try {
+    const res = await fetch(gUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: `당신은 기관 투자자 금융 뉴스 감성 분석 AI입니다. 아래 ${market === 'US' ? '미국' : '국내'} 주식 뉴스 헤드라인 ${headlines.length}개의 주가 영향(호재/중립/악재)을 정확히 판별해 JSON 배열만 출력하세요.\n형식: [{"label":"positive"|"neutral"|"negative","score":-100~100 정수}]\n설명이나 마크다운 없이 정확히 ${headlines.length}개 항목의 JSON 배열만 출력하세요.\n\n${numbered}`,
+          }],
+        }],
+        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+      }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+    const gd = await res.json();
+    const raw = String(gd?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+    const m = raw.match(/\[[\s\S]*\]/);
+    if (!m) throw new Error('gemini_json_missing');
+    const arr = JSON.parse(m[0]);
+    if (!Array.isArray(arr) || arr.length !== headlines.length) throw new Error('gemini_count_mismatch');
+    return arr.map((it) => {
+      const lbl = normalizeHfLabel(it?.label);
+      const sc = Math.max(-100, Math.min(100, Math.round(Number(it?.score) || (lbl === 'positive' ? 55 : lbl === 'negative' ? -55 : 0))));
+      return { label: lbl, score: sc, confidence: Number(Math.min(0.96, 0.62 + Math.abs(sc) / 260).toFixed(2)) };
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** POST /api/hf/sentiment */
 export async function handleHfSentiment(request, env, jsonResponse) {
   let body;
@@ -427,7 +465,16 @@ export async function handleHfSentiment(request, env, jsonResponse) {
       usedHuggingFace = true;
     } catch (e) {
       hfDebug = String(e?.message || e).slice(0, 160);
-      modelUsed = `금융 감성 사전 자동 폴백 (HF 일시 지연)`;
+    }
+  }
+
+  // HF 미연동 또는 HTTP 402/지연 시 Gemini 2.5 Flash 금융 AI로 고정밀 자동 폴백!
+  if (!scoredList && env?.GEMINI_API_KEY) {
+    try {
+      scoredList = await runGeminiFinanceSentiment(headlines, market, env);
+      modelUsed = 'Gemini 2.5 Flash 금융 감성 AI (자동 고성능 폴백)';
+    } catch {
+      modelUsed = '금융 감성 사전 자동 폴백';
     }
   }
 
