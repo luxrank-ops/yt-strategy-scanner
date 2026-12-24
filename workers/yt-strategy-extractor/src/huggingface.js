@@ -468,22 +468,63 @@ export async function handleHfForecast(request, env, jsonResponse) {
   let customForecast = null;
 
   // 사용자가 커스텀 HF Chronos Space/Endpoint를 등록한 경우 우선 호출
+  // 1) 순정 Gradio Space (*.hf.space) 공식 /gradio_api/call/predict 자동 지원
+  // 2) 커스텀 FastAPI 엔드포인트 (/predict)도 함께 지원
   if (hfCfg.chronosEndpoint && hfCfg.token) {
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 7000);
-      const r = await fetch(hfCfg.chronosEndpoint, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ context: closes.slice(-120), prediction_length: horizon }),
-        signal: ctrl.signal,
-      });
-      clearTimeout(timer);
-      if (r.ok) {
-        const cd = await r.json();
-        if (Array.isArray(cd?.p50) && cd.p50.length === horizon) {
-          customForecast = cd;
-          engineUsed = 'Hugging Face · amazon/chronos Live Endpoint';
+      const ep = hfCfg.chronosEndpoint.replace(/\/+$/, '');
+      const ctxSlice = closes.slice(-120);
+      const isGradioSpace = /\.hf\.space(\/|$)/i.test(ep) || /\/gradio_api\//i.test(ep) || !ep.endsWith('/predict');
+
+      if (isGradioSpace) {
+        const base = ep.replace(/\/predict$/i, '').replace(/\/gradio_api\/call\/predict$/i, '');
+        const callUrl = `${base}/gradio_api/call/predict`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 12000);
+        const r1 = await fetch(callUrl, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ data: [JSON.stringify(ctxSlice), horizon] }),
+          signal: ctrl.signal,
+        });
+        if (r1.ok) {
+          const j1 = await r1.json();
+          const eventId = j1?.event_id;
+          if (eventId) {
+            const r2 = await fetch(`${callUrl}/${encodeURIComponent(eventId)}`, {
+              headers: { Authorization: `Bearer ${hfCfg.token}` },
+              signal: ctrl.signal,
+            });
+            if (r2.ok) {
+              const sseText = await r2.text();
+              const dataLines = sseText.split('\n').filter((l) => l.startsWith('data:'));
+              const lastLine = dataLines[dataLines.length - 1] || '';
+              const parsed = JSON.parse(lastLine.slice(5).trim());
+              const outObj = Array.isArray(parsed) ? parsed[0] : parsed;
+              if (outObj && Array.isArray(outObj.p50) && outObj.p50.length === horizon) {
+                customForecast = outObj;
+                engineUsed = `Hugging Face · ${outObj.model || 'amazon/chronos-bolt-tiny'} Live Space`;
+              }
+            }
+          }
+        }
+        clearTimeout(timer);
+      } else {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 10000);
+        const r = await fetch(ep, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${hfCfg.token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ context: ctxSlice, prediction_length: horizon }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (r.ok) {
+          const cd = await r.json();
+          if (Array.isArray(cd?.p50) && cd.p50.length === horizon) {
+            customForecast = cd;
+            engineUsed = 'Hugging Face · amazon/chronos Live Endpoint';
+          }
         }
       }
     } catch {}
