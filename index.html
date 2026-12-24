@@ -5967,7 +5967,12 @@
           saBtnC.addEventListener('click', function () { openTradeHubFromStock(buildSaTradePayload(), 'C'); });
           actRow.appendChild(saBtnC);
 
-          var buyRegBtn = h('button', 'btn btn-primary btn-sm', '💼 매수 포트폴리오 등록');
+          var saPdfBtn = h('button', 'btn btn-primary btn-sm', '📄 매매전략 PDF 다운로드');
+          saPdfBtn.type = 'button';
+          saPdfBtn.addEventListener('click', function () { downloadSingleStockPdf(data, activeMatch); });
+          actRow.appendChild(saPdfBtn);
+
+          var buyRegBtn = h('button', 'btn btn-ghost btn-sm', '💼 매수 포트폴리오 등록');
           buyRegBtn.type = 'button';
           buyRegBtn.addEventListener('click', function () {
             var effPlan = activeMatch.macroAdjustedPlan || p;
@@ -6010,6 +6015,150 @@
             window.__hfOnStockAnalyzed(data, activeMatch);
           }
         }, 30);
+      }
+
+      /** v19.4 임의 종목 정밀진단 한글 A4 PDF 매매전략 리포트 다운로드 (뉴스 감성·Chronos 10일 예측 포함) */
+      function downloadSingleStockPdf(data, activeMatch) {
+        if (!data || !data.stock) return;
+        var st = data.stock;
+        var ind = st.indicators || {};
+        var mkt = st.market || 'KR';
+        var p = (activeMatch && (activeMatch.macroAdjustedPlan || activeMatch.plan)) || {};
+        var fetchedStr = fmtKstFull(data.analyzedAt || data.fetchedAt);
+        var lastCandleDate = getLatestBarDate(st.chart);
+        var safeStock = String(st.name || st.code || 'stock').replace(/[^A-Za-z0-9가-힣_-]/g, '_');
+        var safeStrat = String((activeMatch && activeMatch.name) || '매매전략').replace(/[^A-Za-z0-9가-힣_-]/g, '_').slice(0, 24);
+        var fileName = '정밀진단_' + safeStock + '_' + safeStrat + '_' + fetchedStr.slice(0, 10).replace(/-/g, '') + '.pdf';
+
+        var docWrap = document.createElement('div');
+        docWrap.style.cssText = 'width:760px;padding:24px;background:#ffffff;color:#0f172a;font-family:Pretendard,"Malgun Gothic",sans-serif;font-size:12px;line-height:1.55;';
+
+        function addEl(parent, tag, css, text) {
+          var el = document.createElement(tag);
+          if (css) el.style.cssText = css;
+          if (text !== undefined && text !== null) el.textContent = String(text);
+          parent.appendChild(el);
+          return el;
+        }
+
+        addEl(docWrap, 'h1', 'margin:0 0 6px;font-size:20px;color:#0f172a;border-bottom:2px solid #0f172a;padding-bottom:8px;',
+          st.name + ' (' + (st.code || st.symbol) + ') 정밀진단 매매전략 리포트');
+        var chg = Number(st.changePct) || 0;
+        addEl(docWrap, 'p', 'margin:0 0 12px;font-size:11.5px;color:#475569;',
+          '현재가: ' + fmtPrice(st.price, mkt) + ' (' + (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%) | ' + (st.exchange || mkt) + (st.sector ? ' · ' + st.sector : '') + ' | 국면: ' + (st.regime || '-') + ' | 조회: ' + fetchedStr + ' KST' + (lastCandleDate ? ' (최신봉 ' + lastCandleDate + ')' : ''));
+
+        /* 1. 최적 매매법 실전 매매전략 */
+        if (activeMatch) {
+          addEl(docWrap, 'h2', 'margin:12px 0 6px;font-size:14px;color:#047857;',
+            '1. 최적 추천 매매법: ' + activeMatch.name + ' (' + activeMatch.fitScore + '점 / ' + activeMatch.grade + '등급 · ' + (activeMatch.actionVerdict || '') + ')');
+          var planBox = addEl(docWrap, 'div', 'padding:10px 12px;background:#ecfdf5;border:1px solid #6ee7b7;border-radius:8px;margin-bottom:10px;page-break-inside:avoid;');
+          addEl(planBox, 'div', 'font-weight:800;font-size:12.5px;margin-bottom:5px;color:#065f46;',
+            '매수 밴드: ' + fmtPrice(p.buyLow, mkt) + ' ~ ' + fmtPrice(p.buyHigh, mkt) + '  |  1차 목표: ' + fmtPrice(p.sellTarget, mkt) + '  |  최종 익절: ' + fmtPrice(p.takeProfit, mkt) + '  |  손절 기준: ' + fmtPrice(p.stopLoss, mkt) + (p.rr ? ('  |  손익비 1:' + p.rr) : ''));
+
+          if (Array.isArray(p.splitEntries) && p.splitEntries.length) {
+            var spTxt = p.splitEntries.map(function (sp) {
+              return (sp.step || '') + ' (' + (sp.weightPct || '') + '%): ' + fmtPrice(sp.price, mkt) + (sp.note ? (' — ' + sp.note) : '');
+            }).join('  /  ');
+            addEl(planBox, 'div', 'font-size:11.5px;color:#1e293b;margin-top:4px;', '📌 분할 매수 계획: ' + spTxt);
+          }
+
+          var reasons = Array.isArray(activeMatch.matchedReasons) ? activeMatch.matchedReasons : [];
+          var cautions = Array.isArray(activeMatch.cautionReasons) ? activeMatch.cautionReasons : [];
+          if (reasons.length) {
+            addEl(planBox, 'div', 'font-weight:700;font-size:11.5px;margin-top:6px;color:#065f46;', '✅ 부합 근거');
+            var ul1 = addEl(planBox, 'ul', 'margin:2px 0 0;padding-left:16px;font-size:11px;color:#1e293b;');
+            reasons.forEach(function (r) { addEl(ul1, 'li', '', r); });
+          }
+          if (cautions.length) {
+            addEl(planBox, 'div', 'font-weight:700;font-size:11.5px;margin-top:6px;color:#991b1b;', '⚠️ 주의·리스크 요인');
+            var ul2 = addEl(planBox, 'ul', 'margin:2px 0 0;padding-left:16px;font-size:11px;color:#1e293b;');
+            cautions.forEach(function (c) { addEl(ul2, 'li', '', c); });
+          }
+        }
+
+        /* 2. 6대 기술적 지표 및 국내 수급 */
+        addEl(docWrap, 'h2', 'margin:12px 0 6px;font-size:14px;color:#1e293b;', '2. 핵심 기술적 지표 & 수급 요약');
+        var indBox = addEl(docWrap, 'div', 'padding:10px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px;font-size:11.5px;page-break-inside:avoid;');
+        addEl(indBox, 'div', '', '• 이동평균선(5/20/60): ' + fmtPrice(ind.sma5, mkt) + ' / ' + fmtPrice(ind.sma20, mkt) + ' / ' + fmtPrice(ind.sma60, mkt) + ' (20일선 이격 ' + (ind.distMa20 != null ? (ind.distMa20 + '%') : '-') + ')');
+        addEl(indBox, 'div', '', '• RSI(14): ' + (ind.rsi != null ? ind.rsi : '-') + '  |  MACD: ' + (ind.macd || '-') + '  |  ADX(14): ' + (ind.adx != null ? ind.adx : '-') + '  |  볼린저 %B: ' + (ind.bbPctB != null ? Math.round(ind.bbPctB * 100) + '%' : '-'));
+        addEl(indBox, 'div', '', '• 거래량 배율: ' + (ind.volumeRatio != null ? ind.volumeRatio + '배' : '-') + '  |  지지~저항: ' + fmtPrice(ind.support20, mkt) + ' ~ ' + fmtPrice(ind.resistance20, mkt) + '  |  ATR(14): ' + fmtPrice(ind.atr, mkt));
+        if (st.supplyDemand) {
+          var sd = st.supplyDemand;
+          addEl(indBox, 'div', 'margin-top:4px;font-weight:700;color:#0369a1;',
+            '• 최근 5일 국내 수급 (' + sd.verdict + '): 외국인 ' + Number(sd.foreign5d || 0).toLocaleString('ko-KR') + '주 · 기관 ' + Number(sd.institution5d || 0).toLocaleString('ko-KR') + '주 · 개인 ' + Number(sd.individual5d || 0).toLocaleString('ko-KR') + '주');
+        }
+        if (Array.isArray(st.diagnosticNotes) && st.diagnosticNotes.length) {
+          var dUl = addEl(indBox, 'ul', 'margin:5px 0 0;padding-left:16px;font-size:11px;color:#334155;');
+          st.diagnosticNotes.forEach(function (n) { addEl(dUl, 'li', '', n); });
+        }
+
+        /* 3. 미국 금융 이벤트 영향도 (선택 시) */
+        if (data.macroAnalysis) {
+          var mc = data.macroAnalysis;
+          addEl(docWrap, 'h2', 'margin:12px 0 6px;font-size:14px;color:#b45309;', '3. 미국 금융 이벤트 영향도: ' + mc.event.label + ' (' + mc.outcome.label + ')');
+          var mBox = addEl(docWrap, 'div', 'padding:10px 12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;margin-bottom:10px;font-size:11.5px;page-break-inside:avoid;');
+          addEl(mBox, 'div', 'font-weight:700;', '민감도: ' + mc.impactLevel + ' (' + mc.sensitivityScore + '점) | 예상 방향: ' + mc.expectedDirection + ' | 예상 변동폭: ' + mc.expectedRange);
+          if (Array.isArray(mc.tacticalNotes) && mc.tacticalNotes.length) {
+            var mUl = addEl(mBox, 'ul', 'margin:4px 0 0;padding-left:16px;font-size:11px;');
+            mc.tacticalNotes.forEach(function (t) { addEl(mUl, 'li', '', t); });
+          }
+        }
+
+        /* 4. 뉴스 감성 AI & Amazon Chronos 10일 확률 예측 (로드된 경우 자동 포함) */
+        var hfSent = window.__lastHfSentiment;
+        var hfFc = window.__lastHfForecast;
+        if (hfSent || hfFc) {
+          addEl(docWrap, 'h2', 'margin:12px 0 6px;font-size:14px;color:#4f46e5;', '4. AI 뉴스 감성 & Amazon Chronos 10거래일 확률 예측');
+          var aiBox = addEl(docWrap, 'div', 'padding:10px 12px;background:#eef2ff;border:1px solid #a5b4fc;border-radius:8px;margin-bottom:10px;font-size:11.5px;page-break-inside:avoid;');
+          if (hfSent && hfSent.ok) {
+            addEl(aiBox, 'div', 'font-weight:700;margin-bottom:4px;',
+              '📰 뉴스 감성 (' + (hfSent.modelUsed || '') + '): ' + (hfSent.overallScore >= 0 ? '+' : '') + hfSent.overallScore + '점 · ' + hfSent.verdict + ' (호재 ' + (hfSent.counts?.positive || 0) + ' / 중립 ' + (hfSent.counts?.neutral || 0) + ' / 악재 ' + (hfSent.counts?.negative || 0) + ')');
+            var aUl = addEl(aiBox, 'ul', 'margin:2px 0 6px;padding-left:16px;font-size:10.8px;color:#1e293b;');
+            (hfSent.articles || []).slice(0, 5).forEach(function (art) {
+              addEl(aUl, 'li', '', '[' + art.labelKo + '] ' + art.title);
+            });
+          }
+          if (hfFc && hfFc.ok && hfFc.summary) {
+            var s = hfFc.summary;
+            addEl(aiBox, 'div', 'font-weight:700;color:#065f46;',
+              '🔮 10거래일 확률 주가 밴드 (' + (hfFc.engineUsed || '') + '): 보수(P10) ' + fmtPrice(s.p10End, mkt) + ' (' + (s.p10Pct >= 0 ? '+' : '') + s.p10Pct + '%) ~ 중앙(P50) ' + fmtPrice(s.p50End, mkt) + ' ~ 낙관(P90) ' + fmtPrice(s.p90End, mkt) + ' (+' + s.p90Pct + '%)'
+              + (s.targetReachProbPct != null ? (' | 10일내 목표도달 ' + s.targetReachProbPct + '% · 손절이탈 ' + s.stopHitProbPct + '%') : ''));
+          }
+        }
+
+        addEl(docWrap, 'p', 'margin-top:14px;font-size:10px;color:#64748b;border-top:1px solid #e2e8f0;padding-top:6px;',
+          '※ 본 리포트는 기술적 지표·수급·뉴스 감성·시계열 통계 기반 개인 학습·참고 자료이며 투자 권유가 아닙니다. 최종 투자 판단과 책임은 투자자 본인에게 있습니다.');
+
+        function execPdf() {
+          if (window.html2pdf && typeof window.html2pdf === 'function') {
+            setNotice('saStatus', 'wait', '📄 ‘' + st.name + '’ 한글 A4 PDF 매매전략 리포트 생성 중…');
+            window.html2pdf()
+              .set({
+                margin: 8,
+                filename: fileName,
+                image: { type: 'jpeg', quality: 0.96 },
+                html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+              })
+              .from(docWrap)
+              .save()
+              .then(function () { setNotice('saStatus', 'ok', '📄 매매전략 PDF 다운로드 완료: ' + fileName); })
+              .catch(function () { window.print(); });
+          } else {
+            window.print();
+          }
+        }
+
+        if (window.html2pdf) {
+          execPdf();
+        } else {
+          setNotice('saStatus', 'wait', 'PDF 생성 라이브러리(html2pdf.js) 불러오는 중…');
+          var sc = document.createElement('script');
+          sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js';
+          sc.onload = execPdf;
+          sc.onerror = function () { window.print(); };
+          document.head.appendChild(sc);
+        }
       }
 
       function runSingleStockAnalysis(overrideQuery) {

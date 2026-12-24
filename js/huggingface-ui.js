@@ -137,6 +137,8 @@
     var st = data.stock;
     var plan = activeMatch && activeMatch.plan ? activeMatch.plan : {};
     var mkt = st.market || 'KR';
+    window.__lastHfSentiment = null;
+    window.__lastHfForecast = null;
 
     var box = document.createElement('div');
     box.id = 'hfSuiteBox';
@@ -189,6 +191,7 @@
       .then(function (d) {
         var el = $('hfSentBody');
         if (!el || !d || !d.ok) return;
+        window.__lastHfSentiment = d;
         el.innerHTML = '';
 
         var topLine = document.createElement('div');
@@ -254,6 +257,7 @@
       .then(function (fc) {
         var el = $('hfFcBody');
         if (!el || !fc || !fc.ok || !fc.summary) return;
+        window.__lastHfForecast = fc;
         var s = fc.summary;
         var probTxt = '';
         if (s.targetReachProbPct != null) probTxt += ' | 10일내 목표가 도달 확률 ' + s.targetReachProbPct + '%';
