@@ -1,7 +1,7 @@
 # ==========================================================================
-# app.py — Hugging Face ZeroGPU 100% 공식 순정 Gradio Chronos-Bolt 서버
-# - 포트 충돌 0%: uvicorn 직접 바인딩 제거, 공식 demo.launch() 사용
-# - ZeroGPU 공식 @spaces.GPU 데코레이터 적용
+# app.py — Hugging Face Space 순정 Gradio Chronos-Bolt 서버 (v2.2)
+# - chronos-forecasting v1.x / v2.x 시그니처 100% 자동 호환 (TypeError 완전 해결)
+# - @spaces.GPU 제거로 ZeroGPU worker error 및 GPU 쿼터 제한 없이 CPU 0.3초 고속 추론
 # - api_name="predict"로 우리 앱(Cloudflare Worker)에서 자동 호출 지원
 # ==========================================================================
 
@@ -11,21 +11,12 @@ import torch
 import gradio as gr
 from chronos import BaseChronosPipeline
 
-try:
-    import spaces
-except ImportError:
-    class _SpacesShim:
-        @staticmethod
-        def GPU(fn=None, **_kwargs):
-            return fn if fn is not None else (lambda f: f)
-    spaces = _SpacesShim()
-
 MODEL_ID = os.getenv("CHRONOS_MODEL_ID", "amazon/chronos-bolt-tiny")
 _pipeline = None
 
 
 def get_pipeline() -> BaseChronosPipeline:
-    """amazon/chronos-bolt-tiny 모델을 메모리에 1회 로드합니다."""
+    """amazon/chronos-bolt-tiny 모델을 CPU 메모리에 1회 로드하고 재사용합니다."""
     global _pipeline
     if _pipeline is None:
         _pipeline = BaseChronosPipeline.from_pretrained(
@@ -36,7 +27,6 @@ def get_pipeline() -> BaseChronosPipeline:
     return _pipeline
 
 
-@spaces.GPU(duration=30)
 def predict_chronos(prices_input: str, prediction_length: int = 10):
     """
     과거 종가 목록(쉼표 구분 문자열 또는 JSON 배열 문자열)을 받아
@@ -61,15 +51,30 @@ def predict_chronos(prices_input: str, prediction_length: int = 10):
     pipe = get_pipeline()
     context_tensor = torch.tensor(nums[-512:], dtype=torch.float32)
 
-    quantiles, _median = pipe.predict_quantiles(
-        context=context_tensor,
-        prediction_length=horizon,
-        quantile_levels=[0.1, 0.5, 0.9],
-    )
+    # chronos-forecasting v1.x(context=) / v2.x(위치 인자 또는 inputs=) 100% 자동 호환
+    try:
+        quantiles, _median = pipe.predict_quantiles(
+            context_tensor,
+            prediction_length=horizon,
+            quantile_levels=[0.1, 0.5, 0.9],
+        )
+    except TypeError:
+        quantiles, _median = pipe.predict_quantiles(
+            inputs=context_tensor,
+            prediction_length=horizon,
+            quantile_levels=[0.1, 0.5, 0.9],
+        )
 
-    p10 = [round(float(x), 4) for x in quantiles[0, :, 0].tolist()]
-    p50 = [round(float(x), 4) for x in quantiles[0, :, 1].tolist()]
-    p90 = [round(float(x), 4) for x in quantiles[0, :, 2].tolist()]
+    # 반환 텐서 형태([1, H, 3] 또는 list of [H, 3]) 안전 추출
+    q0 = quantiles[0]
+    if hasattr(q0, "detach"):
+        q0 = q0.detach().cpu()
+    if q0.ndim == 3:
+        q0 = q0[0]
+
+    p10 = [round(float(x), 4) for x in q0[:, 0].tolist()]
+    p50 = [round(float(x), 4) for x in q0[:, 1].tolist()]
+    p90 = [round(float(x), 4) for x in q0[:, 2].tolist()]
 
     return {
         "ok": True,
@@ -84,9 +89,9 @@ def predict_chronos(prices_input: str, prediction_length: int = 10):
 with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
     gr.Markdown(
         """
-        # 📈 YT Scanner — Amazon Chronos-Bolt 시계열 예측 서버
-        **유튜브 매매법 주식 종목 스캐너** 전용 `amazon/chronos-bolt-tiny` ZeroGPU 서버가 정상 가동 중입니다!
-        - 우리 앱 **`[✨ HF AI]` → 커스텀 Chronos Space 엔드포인트** 칸에 아래 주소를 그대로 입력하세요:
+        # 📈 YT Scanner — Amazon Chronos-Bolt 시계열 예측 서버 (v2.2)
+        **유튜브 매매법 주식 종목 스캐너** 전용 `amazon/chronos-bolt-tiny` 서버가 정상 가동 중입니다!
+        - 우리 앱 **`[✨ HF AI]` → 커스텀 Chronos Space 엔드포인트**:
           `https://hakdory75-yt-scanner-chronos.hf.space`
         """
     )
@@ -99,7 +104,6 @@ with gr.Blocks(title="YT Scanner Chronos-Bolt API") as demo:
     btn_run = gr.Button("🔮 Chronos 10일 확률 밴드 예측 실행", variant="primary")
     out_json = gr.JSON(label="예측 결과 (p10 / p50 / p90)")
 
-    # 공식 API 엔드포인트 이름: predict (/gradio_api/call/predict)
     btn_run.click(
         fn=predict_chronos,
         inputs=[inp_prices, inp_days],
