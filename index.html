@@ -6018,8 +6018,28 @@
         }, 30);
       }
 
-      /** v19.4 임의 종목 정밀진단 한글 A4 PDF 매매전략 리포트 다운로드 (뉴스 감성·Chronos 10일 예측 포함) */
+      /** v19.8 임의 종목 정밀진단 네이티브 벡터 한글 A4 PDF 다운로드
+       *  - 1순위: GitHub bpampuch/pdfmake + google/fonts NanumGothic 벡터 PDF (백지·잘림 0%, 텍스트 복사·무한 확대 지원)
+       *  - 2순위: 오프라인/폰트 CDN 차단 시 독립 794px A4 iframe + html2canvas + jsPDF 자동 폴백
+       */
       function downloadSingleStockPdf(data, activeMatch) {
+        if (!data || !data.stock) return;
+        if (window.PdfReportEngine && typeof window.PdfReportEngine.downloadSingleStockVectorPdf === 'function') {
+          window.PdfReportEngine.downloadSingleStockVectorPdf(data, activeMatch, {
+            setNotice: setNotice,
+            fmtPrice: fmtPrice,
+            fmtKstFull: fmtKstFull,
+            getLatestBarDate: getLatestBarDate
+          }).catch(function (err) {
+            console.warn('[PdfReportEngine Fallback -> Canvas]', err);
+            downloadSingleStockCanvasFallback(data, activeMatch);
+          });
+          return;
+        }
+        downloadSingleStockCanvasFallback(data, activeMatch);
+      }
+
+      function downloadSingleStockCanvasFallback(data, activeMatch) {
         if (!data || !data.stock) return;
         var st = data.stock;
         var ind = st.indicators || {};
@@ -6703,12 +6723,27 @@
           });
       }
 
-      /** GitHub 검증 html2pdf.js (v0.14.0)로 한글 깨짐 없는 프리미엄 A4 PDF 리포트 다운로드 */
+      /** v19.8 장마감 수급·시황 업그레이드 전략 네이티브 벡터 한글 A4 PDF 다운로드 (bpampuch/pdfmake 최우선 + 자동 폴백) */
       function downloadEodPdfReport() {
         if (!lastEodData || !lastEodData.eod) {
           setNotice('eodStatus', 'warn', '먼저 [정규장 마감 분석]을 실행해 리포트를 생성해 주세요.');
           return;
         }
+        if (window.PdfReportEngine && typeof window.PdfReportEngine.downloadEodVectorPdf === 'function') {
+          window.PdfReportEngine.downloadEodVectorPdf(lastEodData.eod, lastEodData.aiBriefing || '', {
+            setNotice: setNotice,
+            fmtPrice: fmtPrice
+          }).catch(function (err) {
+            console.warn('[PdfReportEngine EOD Fallback -> Canvas]', err);
+            downloadEodCanvasFallback();
+          });
+          return;
+        }
+        downloadEodCanvasFallback();
+      }
+
+      function downloadEodCanvasFallback() {
+        if (!lastEodData || !lastEodData.eod) return;
         var d = lastEodData.eod;
         var today = window.dayjs ? window.dayjs().format('YYYY-MM-DD HH:mm') : new Date().toISOString().slice(0, 16).replace('T', ' ');
         var fileName = '업그레이드_매매전략_리포트_' + (window.dayjs ? window.dayjs().format('YYYYMMDD') : new Date().toISOString().slice(0, 10).replace(/-/g, '')) + '.pdf';
@@ -7717,6 +7752,8 @@
   </button>
 </nav>
 
+<!-- v19.8 GitHub bpampuch/pdfmake + google/fonts NanumGothic 네이티브 벡터 한글 PDF 엔진 -->
+<script src="./js/pdf-report-engine.js"></script>
 <!-- v12.0 GitHub 검증 디자인 엔진 (Lucide Icons + Notyf Toast + 듀얼 테마 + 상용 앱 탭 컨트롤러) -->
 <script src="https://cdn.jsdelivr.net/npm/lucide@1/dist/umd/lucide.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/notyf@3/notyf.min.js" defer></script>
