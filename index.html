@@ -2515,6 +2515,10 @@
           <span class="h-name">3단계 시세</span>
           <span class="h-state">확인 중</span>
         </button>
+        <button type="button" class="health-badge theme-toggle-btn" id="btnAlertConfig" title="장중 5분 자동감시 Cron 및 텔레그램 실시간 알림 설정">
+          <i data-lucide="bell" class="lucide"></i>
+          <span class="h-name" id="alertNavLabel">실시간 알림</span>
+        </button>
         <button type="button" class="health-badge theme-toggle-btn" id="btnSecurityLock" title="개인 PIN 잠금 및 서버 JWT 보안 설정">
           <i data-lucide="lock" class="lucide"></i>
           <span class="h-name" id="secLockLabel">보안 설정</span>
@@ -3179,6 +3183,52 @@
       </div>
 
       <div id="secModalStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- v15.0 장중 5분 Cron 자동 감시 & 텔레그램 실시간 알림 설정 모달 -->
+  <div id="alertModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle">
+    <div class="install-modal trade-hub-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill">Cloudflare 5분 Cron · AES-GCM 암호화</span>
+          <h3 class="install-modal-title" id="alertModalTitle" style="margin-top:4px;">🔔 장중 자동 감시 &amp; 텔레그램 실시간 알림</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseAlertModal">✕ 닫기</button>
+      </div>
+
+      <div class="d-v3-box" id="alertCronSummary" style="font-size:12.5px;margin-bottom:10px;">
+        장중 5분 자동 감시 상태 불러오는 중…
+      </div>
+
+      <div class="pf-form-grid" style="margin-top:0;">
+        <div>
+          <label for="tgBotTokenInput">텔레그램 Bot Token (AES-GCM 암호화 저장)</label>
+          <input id="tgBotTokenInput" class="input" type="password" autocomplete="off" placeholder="123456:ABC-DEF..." />
+        </div>
+        <div>
+          <label for="tgChatIdInput">텔레그램 Chat ID</label>
+          <input id="tgChatIdInput" class="input" type="text" autocomplete="off" placeholder="예: 5123456789" />
+        </div>
+      </div>
+
+      <div class="install-actions">
+        <button type="button" class="btn btn-primary" id="btnSaveAlertCfg">💾 암호화 저장</button>
+        <button type="button" class="btn btn-ghost" id="btnSendTestAlert">📨 테스트 알림 보내기</button>
+        <button type="button" class="btn btn-ghost" id="btnRunCronNow">🛰️ 지금 즉시 감시 실행</button>
+      </div>
+
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#7dd3fc;">📘 텔레그램 봇 1분 무료 발급 방법</summary>
+        <div class="install-steps" style="margin-top:6px;">
+          <div><strong>1단계</strong>: 텔레그램에서 <b>@BotFather</b> 검색 → <code>/newbot</code> 입력 → 봇 이름 정하고 발급된 <b>HTTP API Token</b> 복사</div>
+          <div><strong>2단계</strong>: 생성된 내 봇 채팅방에 들어가 <b>[시작(Start)]</b>을 꼭 1번 눌러주세요.</div>
+          <div><strong>3단계</strong>: 텔레그램에서 <b>@userinfobot</b> 검색 → <code>/start</code> 누르면 나오는 숫자 <b>Id</b>를 위 Chat ID에 입력하고 저장!</div>
+        </div>
+      </details>
+
+      <div id="alertModalStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+      <div id="alertHistoryList" class="pdf-list" style="margin-top:10px;"></div>
     </div>
   </div>
 

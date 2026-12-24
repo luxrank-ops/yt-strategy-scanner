@@ -12,6 +12,10 @@ id = "5d988fcb80e64c13a049e124315162c7"
 name = "ANALYZER_MEMORY"
 class_name = "AnalyzerMemory"
 
+# 평일 장중 5분 자동 감시 Cron Trigger (v15.0: 한국장 09:00~15:35 & 미국장 22:25~05:10 KST)
+[triggers]
+crons = ["*/5 * * * 1-5"]
+
 # Secrets (코드에 직접 적지 말고 Cloudflare Dashboard 또는 wrangler secret put 으로만 등록):
 # - GEMINI_API_KEY (필수 — 이미 등록됨)
 # - YOUTUBE_API_KEY (선택 — 권장)

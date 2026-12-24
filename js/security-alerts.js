@@ -303,7 +303,125 @@
     if ($('btnSecDisableConfirm')) $('btnSecDisableConfirm').addEventListener('click', handleDisableLock);
     if ($('btnSecLockNow')) $('btnSecLockNow').addEventListener('click', handleLockNow);
 
+    /* ── 5. v15.0 텔레그램 알림 & 5분 Cron 자동감시 UI 컨트롤러 ── */
+    function setAlertMsg(type, msg) {
+      var el = $('alertModalStatus');
+      if (!el) return;
+      if (!msg) { el.className = 'notice hidden'; el.textContent = ''; return; }
+      el.className = 'notice ' + (type || 'ok');
+      el.textContent = msg;
+    }
+
+    function refreshAlertModalData() {
+      window.fetch(EXTRACTOR_API + '/api/alerts/config', { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.ok) return;
+          var lbl = $('alertNavLabel');
+          var btn = $('btnAlertConfig');
+          if (lbl && btn) {
+            lbl.textContent = d.configured ? '알림 ON' : '실시간 알림';
+            btn.classList.toggle('ok', Boolean(d.configured));
+          }
+          var sum = $('alertCronSummary');
+          if (sum) {
+            var last = d.lastCronRun;
+            var lastTxt = last
+              ? ('최근 자동감시: ' + String(last.kst || last.ts || '').slice(0, 19).replace('T', ' ') + (last.skipped ? (' (장 외 대기)') : (' · 가상 ' + (last.checkedPaper || 0) + '건 / C안 ' + (last.checkedRules || 0) + '건 점검, 발동 ' + (last.triggeredCount || 0) + '건')))
+              : '아직 실행된 감시 기록이 없습니다. 아래 [지금 즉시 감시 실행]으로 테스트해 보세요.';
+            sum.textContent = '📡 ' + (d.cronSchedule || '평일 5분 자동감시') + ' | 텔레그램: ' + (d.configured ? ('연동됨 (' + (d.maskedChatId || 'OK') + ')') : '미연동') + ' | ' + lastTxt;
+          }
+          var list = $('alertHistoryList');
+          if (list) {
+            list.innerHTML = '';
+            (d.history || []).slice(0, 6).forEach(function (it) {
+              var row = document.createElement('div');
+              row.className = 'pdf-item';
+              var info = document.createElement('div');
+              info.className = 'pdf-item-info';
+              info.textContent = (it.delivered ? '✅ ' : '📝 ') + '[' + (it.tag || 'ALERT') + '] ' + (it.message || '') + (it.note ? (' (' + it.note + ')') : '');
+              row.appendChild(info);
+              list.appendChild(row);
+            });
+          }
+        })
+        .catch(function () {});
+    }
+
+    function openAlertModal() {
+      var bd = $('alertModalBackdrop');
+      if (!bd) return;
+      setAlertMsg('', '');
+      bd.classList.remove('hidden');
+      refreshAlertModalData();
+    }
+    function closeAlertModal() {
+      var bd = $('alertModalBackdrop');
+      if (bd) bd.classList.add('hidden');
+    }
+
+    if ($('btnAlertConfig')) $('btnAlertConfig').addEventListener('click', openAlertModal);
+    if ($('btnCloseAlertModal')) $('btnCloseAlertModal').addEventListener('click', closeAlertModal);
+    if ($('alertModalBackdrop')) {
+      $('alertModalBackdrop').addEventListener('click', function (e) {
+        if (e.target === $('alertModalBackdrop')) closeAlertModal();
+      });
+    }
+    if ($('btnSaveAlertCfg')) {
+      $('btnSaveAlertCfg').addEventListener('click', function () {
+        var tok = String($('tgBotTokenInput') ? $('tgBotTokenInput').value : '').trim();
+        var cid = String($('tgChatIdInput') ? $('tgChatIdInput').value : '').trim();
+        if (!tok || !cid) { setAlertMsg('warn', 'Bot Token과 Chat ID를 모두 입력해 주세요.'); return; }
+        setAlertMsg('wait', 'AES-GCM 암호화 저장 중…');
+        window.fetch(EXTRACTOR_API + '/api/alerts/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ botToken: tok, chatId: cid, enabled: true })
+        })
+          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
+          .then(function (d) {
+            if ($('tgBotTokenInput')) $('tgBotTokenInput').value = '';
+            setAlertMsg('ok', d.message || '저장 완료!');
+            refreshAlertModalData();
+          })
+          .catch(function (err) { setAlertMsg('err', err.message || '저장 실패'); });
+      });
+    }
+    if ($('btnSendTestAlert')) {
+      $('btnSendTestAlert').addEventListener('click', function () {
+        setAlertMsg('wait', '텔레그램 테스트 메시지 발송 중…');
+        window.fetch(EXTRACTOR_API + '/api/alerts/test', { method: 'POST' })
+          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
+          .then(function (d) {
+            setAlertMsg('ok', d.message || '테스트 알림 발송 성공!');
+            refreshAlertModalData();
+          })
+          .catch(function (err) { setAlertMsg('err', err.message || '발송 실패'); });
+      });
+    }
+    if ($('btnRunCronNow')) {
+      $('btnRunCronNow').addEventListener('click', function () {
+        setAlertMsg('wait', '보유 가상 포지션 및 C안 예약 규칙 실시간 시세 감시 실행 중…');
+        window.fetch(EXTRACTOR_API + '/api/alerts/run-now', { method: 'POST' })
+          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
+          .then(function (d) {
+            setAlertMsg('ok', d.message || '즉시 감시 완료!');
+            refreshAlertModalData();
+            if ($('btnRefreshTradeCenter')) $('btnRefreshTradeCenter').click();
+          })
+          .catch(function (err) { setAlertMsg('err', err.message || '감시 실행 실패'); });
+      });
+    }
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev && ev.key === 'Escape') {
+        if ($('alertModalBackdrop') && !$('alertModalBackdrop').classList.contains('hidden')) closeAlertModal();
+        if ($('securityModalBackdrop') && !$('securityModalBackdrop').classList.contains('hidden')) closeSecurityModal();
+      }
+    });
+
     checkAuthStatus(true);
+    setTimeout(refreshAlertModalData, 900);
   }
 
   if (document.readyState === 'loading') {

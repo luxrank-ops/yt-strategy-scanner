@@ -4,6 +4,13 @@
 // KV Binding: LEARNING_KV
 
 import {
+  handleGetAlertsConfig,
+  handleSaveAlertsConfig,
+  handleTestAlert,
+  handleRunMonitorNow,
+  runScheduledMonitor,
+} from './alerts-cron.js';
+import {
   handleAuthStatus,
   handleAuthSetup,
   handleAuthLogin,
@@ -32,7 +39,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '14.0.0';
+const VERSION = '15.0.0';
 const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2140,6 +2147,7 @@ export default {
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
+          'GET /api/alerts/config', 'POST /api/alerts/config', 'POST /api/alerts/test', 'POST /api/alerts/run-now',
           'GET /api/trade/status', 'POST /api/trade/kill-switch',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
           'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
@@ -2177,6 +2185,23 @@ export default {
     if (isProtectedRoute) {
       const authDenied = await requireAuthIfEnabled(request, env, jsonResponse);
       if (authDenied) return authDenied;
+    }
+
+    // ── v15.0 장중 5분 Cron 자동감시 & 텔레그램 실시간 알림 라우트 ──
+    if (url.pathname === '/api/alerts/config') {
+      try {
+        if (method === 'GET') return await handleGetAlertsConfig(env, jsonResponse);
+        if (method === 'POST') return await handleSaveAlertsConfig(request, env, jsonResponse);
+        return jsonResponse({ error: 'method_not_allowed' }, 405);
+      } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/alerts/test') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleTestAlert(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/alerts/run-now') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleRunMonitorNow(env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     // ── A·B·C 통합 매매 실행 & 6중 안전 킬스위치 라우트 ──
@@ -2325,5 +2350,10 @@ export default {
     }
 
     return jsonResponse({ error: 'not_found' }, 404);
+  },
+
+  /** Cloudflare Workers 5분 Cron 자동 감시 진입점 (v15.0) */
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runScheduledMonitor(env, { force: false }).catch(() => {}));
   },
 };
