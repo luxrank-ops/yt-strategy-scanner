@@ -1443,10 +1443,13 @@
             </div>
           </details>
 
-          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 파일 업로드">
-            <strong>PDF 매매법 문서 첨부</strong> (드래그 앤 드롭 또는 클릭 · 최대 10개, 파일당 10MB)
-            <div class="field-hint">유튜브만 / PDF만 / 유튜브 + PDF 통합 분석 지원</div>
-            <input id="pdfFileInput" type="file" accept=".pdf,application/pdf" multiple class="hidden" />
+          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 및 이미지 파일 업로드 또는 Ctrl+V 붙여넣기">
+            <strong>PDF · 이미지 매매법 문서 첨부</strong> (드래그 앤 드롭 · 클릭 · <b>Ctrl+V 이미지 붙여넣기</b> · 최대 10개)
+            <div class="field-hint">유튜브만 / PDF만 / 캡처 이미지만 / 유튜브 + PDF + 이미지 통합 AI 분석 지원</div>
+            <input id="pdfFileInput" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
+          </div>
+          <div class="lib-toolbar" style="margin-top:6px;">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnPasteImage">📋 클립보드 이미지 붙여넣기 (Ctrl+V)</button>
           </div>
           <div id="pdfFileList" class="pdf-list"></div>
           <div id="pdfStatus" class="notice hidden" role="status" aria-live="polite"></div>
@@ -2014,21 +2017,22 @@
         var manual = $('manualTranscript').value.trim();
         var pdfTexts = state.pdfItems.filter(function (p) { return p.mode === 'text' && p.text; }).map(function (p) { return '[' + p.name + ']\n' + p.text; });
         var pdfBins = state.pdfItems.filter(function (p) { return p.mode === 'binary' && p.base64; }).map(function (p) { return { name: p.name, base64: p.base64, size: p.size }; });
-        var pdfNames = state.pdfItems.map(function (p) { return p.name; });
-        if (!url && !manual && !pdfTexts.length && !pdfBins.length) {
-          setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, 또는 PDF 파일 중 하나를 넣어 주세요.');
+        var imageFiles = state.pdfItems.filter(function (p) { return p.mode === 'image' && p.base64; }).map(function (p) { return { name: p.name, mimeType: p.mimeType || 'image/jpeg', base64: p.base64, size: p.size }; });
+        var pdfNames = state.pdfItems.filter(function (p) { return p.mode !== 'image'; }).map(function (p) { return p.name; });
+        if (!url && !manual && !pdfTexts.length && !pdfBins.length && !imageFiles.length) {
+          setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, PDF 파일, 또는 캡처 이미지 중 하나를 넣어 주세요.');
           return;
         }
         writeLS(LS_KEYS.url, url);
 
         state.busyAnalyze = true;
         setBusy($('analyzeBtn'), true, '분석 중…');
-        setNotice('analyzeStatus', 'wait', '유튜브 영상에서 매매법을 분석하고 있습니다…');
+        setNotice('analyzeStatus', 'wait', imageFiles.length ? ('첨부 이미지(' + imageFiles.length + '장) 및 자료에서 매매법을 AI 정밀 판독 중입니다…') : '유튜브·문서에서 매매법을 분석하고 있습니다…');
 
         safeFetch(USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/extract-strategy') : 'api/extract-strategy', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url, manualTranscript: manual, pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins })
+          body: JSON.stringify({ url: url, manualTranscript: manual, pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins, imageFiles: imageFiles })
         })
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (data) {
@@ -3642,6 +3646,48 @@
         r.readAsDataURL(file);
       }
 
+      function compressImageToBase64(file, cb) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          var dataUrl = String(reader.result || '');
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var MAX_DIM = 1600;
+              var w = img.width || 1, h = img.height || 1;
+              if (w > MAX_DIM || h > MAX_DIM) {
+                if (w >= h) { h = Math.round((h * MAX_DIM) / w); w = MAX_DIM; }
+                else { w = Math.round((w * MAX_DIM) / h); h = MAX_DIM; }
+              }
+              var cv = document.createElement('canvas');
+              cv.width = w;
+              cv.height = h;
+              var ctx = cv.getContext('2d');
+              if (ctx) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                var outUrl = cv.toDataURL('image/jpeg', 0.86);
+                var b64 = outUrl.slice(outUrl.indexOf(',') + 1);
+                cb(null, { mimeType: 'image/jpeg', base64: b64, previewUrl: outUrl, size: Math.floor((b64.length * 3) / 4) });
+                return;
+              }
+            } catch (e) {}
+            var rawIdx = dataUrl.indexOf(',');
+            var rawB64 = rawIdx >= 0 ? dataUrl.slice(rawIdx + 1) : dataUrl;
+            cb(null, { mimeType: file.type || 'image/png', base64: rawB64, previewUrl: dataUrl, size: file.size || Math.floor((rawB64.length * 3) / 4) });
+          };
+          img.onerror = function () {
+            var rawIdx = dataUrl.indexOf(',');
+            var rawB64 = rawIdx >= 0 ? dataUrl.slice(rawIdx + 1) : dataUrl;
+            cb(null, { mimeType: file.type || 'image/png', base64: rawB64, previewUrl: dataUrl, size: file.size || 0 });
+          };
+          img.src = dataUrl;
+        };
+        reader.onerror = function () { cb(new Error('이미지 읽기 실패')); };
+        reader.readAsDataURL(file);
+      }
+
       function renderPdfList() {
         var wrap = $('pdfFileList');
         if (!wrap) return;
@@ -3649,10 +3695,21 @@
         state.pdfItems.forEach(function (item, idx) {
           var row = h('div', 'pdf-item');
           var info = h('div', 'pdf-item-info');
+          info.style.display = 'flex';
+          info.style.alignItems = 'center';
+          info.style.gap = '8px';
+          if (item.mode === 'image' && item.previewUrl) {
+            var thumb = document.createElement('img');
+            thumb.src = item.previewUrl;
+            thumb.alt = item.name || '첨부 이미지';
+            thumb.style.cssText = 'width:36px;height:36px;object-fit:cover;border-radius:6px;border:1px solid rgba(148,163,184,0.35);flex-shrink:0;';
+            info.appendChild(thumb);
+          }
           var kb = Math.max(1, Math.round((Number(item.size) || 0) / 1024));
-          info.textContent = item.name + ' (' + kb + 'KB)';
-          var badge = h('span', 'pdf-badge' + (item.mode === 'binary' ? ' bin' : ''), item.mode === 'binary' ? '원본 AI 분석' : '텍스트 추출');
-          info.appendChild(badge);
+          info.appendChild(h('span', '', item.name + ' (' + kb + 'KB)'));
+          var badgeLabel = item.mode === 'image' ? '이미지 AI 분석' : (item.mode === 'binary' ? '원본 AI 분석' : '텍스트 추출');
+          var badgeClass = 'pdf-badge' + (item.mode === 'binary' || item.mode === 'image' ? ' bin' : '');
+          info.appendChild(h('span', badgeClass, badgeLabel));
           row.appendChild(info);
           var del = h('button', 'btn btn-ghost btn-sm', '삭제');
           del.type = 'button';
@@ -3670,16 +3727,34 @@
         if (!files.length) return;
         files.forEach(function (file) {
           if (state.pdfItems.length >= MAX_PDF_COUNT) {
-            setNotice('pdfStatus', 'warn', 'PDF 파일은 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.');
+            setNotice('pdfStatus', 'warn', '문서·이미지는 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.');
             return;
           }
-          var isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(String(file.name || ''));
-          if (!isPdf) {
-            setNotice('pdfStatus', 'err', 'PDF 파일(.pdf)만 업로드할 수 있습니다.');
+          var mime = String(file.type || '').toLowerCase();
+          var fname = String(file.name || '');
+          var isPdf = mime === 'application/pdf' || /\.pdf$/i.test(fname);
+          var isImg = /^image\/(png|jpeg|jpg|webp|gif)$/.test(mime) || /\.(png|jpe?g|webp|gif)$/i.test(fname);
+          if (!isPdf && !isImg) {
+            setNotice('pdfStatus', 'err', 'PDF 파일(.pdf) 또는 이미지(PNG·JPG·WebP·GIF)만 첨부할 수 있습니다.');
             return;
           }
           if (Number(file.size || 0) > MAX_PDF_UPLOAD_BYTES) {
             setNotice('pdfStatus', 'err', '파일당 최대 10MB까지만 첨부할 수 있습니다.');
+            return;
+          }
+          if (isImg) {
+            var safeName = fname && fname !== 'image.png' ? fname : ('캡처이미지_' + (state.pdfItems.length + 1) + '.jpg');
+            setNotice('pdfStatus', 'wait', '‘' + safeName + '’ 이미지를 최적화해 첨부 중…');
+            compressImageToBase64(file, function (err, res) {
+              if (err || !res || !res.base64) { setNotice('pdfStatus', 'err', '이미지를 읽지 못했습니다.'); return; }
+              if (state.pdfItems.length >= MAX_PDF_COUNT) {
+                setNotice('pdfStatus', 'warn', '문서·이미지는 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.');
+                return;
+              }
+              state.pdfItems.push({ name: safeName, size: res.size, mode: 'image', mimeType: res.mimeType, base64: res.base64, previewUrl: res.previewUrl, text: '' });
+              renderPdfList();
+              setNotice('pdfStatus', 'ok', '📋 ‘' + safeName + '’ 이미지 첨부 완료! (' + state.pdfItems.length + '/' + MAX_PDF_COUNT + '개)');
+            });
             return;
           }
           setNotice('pdfStatus', 'wait', '‘' + file.name + '’ 파일을 읽는 중…');
@@ -4613,6 +4688,56 @@
       }
 
       function wireEvents() {
+        /* Ctrl+V 클립보드 이미지 자동 붙여넣기 (캡처 이미지 즉시 첨부) */
+        document.addEventListener('paste', function (e) {
+          var cd = e.clipboardData || window.clipboardData;
+          if (!cd || !cd.items) return;
+          var imgs = [];
+          for (var i = 0; i < cd.items.length; i++) {
+            var it = cd.items[i];
+            if (it && it.kind === 'file' && /^image\/(png|jpeg|jpg|webp|gif)$/i.test(it.type || '')) {
+              var f = it.getAsFile();
+              if (f) imgs.push(f);
+            }
+          }
+          if (imgs.length) {
+            e.preventDefault();
+            handlePdfFiles(imgs);
+            var dz = $('pdfDropZone');
+            if (dz && dz.scrollIntoView) dz.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+
+        /* [📋 클립보드 이미지 붙여넣기] 버튼 클릭 지원 */
+        if ($('btnPasteImage')) {
+          $('btnPasteImage').addEventListener('click', function () {
+            if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
+              navigator.clipboard.read()
+                .then(function (clipItems) {
+                  var jobs = [];
+                  clipItems.forEach(function (ci) {
+                    var imgType = (ci.types || []).find(function (t) { return /^image\/(png|jpeg|webp|gif)$/.test(t); });
+                    if (imgType) {
+                      jobs.push(ci.getType(imgType).then(function (blob) {
+                        return new File([blob], '클립보드_캡처.' + imgType.split('/')[1], { type: imgType });
+                      }));
+                    }
+                  });
+                  if (!jobs.length) {
+                    setNotice('pdfStatus', 'warn', '클립보드에 복사된 이미지가 없습니다. 화면을 캡처(Win+Shift+S 또는 이미지 복사)한 뒤 다시 눌러 주세요!');
+                    return;
+                  }
+                  Promise.all(jobs).then(function (imgFiles) { handlePdfFiles(imgFiles); });
+                })
+                .catch(function () {
+                  setNotice('pdfStatus', 'warn', '브라우저 클립보드 읽기 권한이 필요합니다. 대신 키보드에서 바로 Ctrl+V를 누르시면 즉시 붙여넣기 됩니다!');
+                });
+            } else {
+              setNotice('pdfStatus', 'ok', '키보드에서 바로 Ctrl+V (맥: Cmd+V)를 누르시면 복사한 이미지가 즉시 첨부됩니다!');
+            }
+          });
+        }
+
         updateMarketClockBadge();
         loadPortfolioLocal();
         renderPortfolioList();

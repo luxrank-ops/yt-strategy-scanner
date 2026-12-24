@@ -63,8 +63,11 @@ function jsonResponse(obj, status = 200) {
 }
 
 const MAX_PDF_FILES = 10;
+const MAX_IMAGE_FILES = 10;
 const MAX_PDF_TEXT_CHARS = 60000;
 const MAX_PDF_RAW_BYTES = 6 * 1024 * 1024; // 6MB raw (≈8MB base64)
+const MAX_IMAGE_RAW_BYTES = 5 * 1024 * 1024; // 5MB raw
+const ALLOWED_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const PDF_MAGIC_B64_PREFIX = 'JVBERi0'; // "%PDF-" in Base64
 
 function sanitizePdfName(raw) {
@@ -118,6 +121,40 @@ function validatePdfInputs(body) {
     }
   }
   return { pdfText: rawPdfText, pdfNames, pdfFiles: validPdfFiles };
+}
+
+function validateImageInputs(body) {
+  const validImages = [];
+  if (!Array.isArray(body?.imageFiles)) return { imageFiles: validImages, imageNames: [] };
+  if (body.imageFiles.length > MAX_IMAGE_FILES) {
+    return { error: 'too_many_images', status: 400, message: `이미지는 최대 ${MAX_IMAGE_FILES}장까지 첨부할 수 있습니다.` };
+  }
+  const imageNames = [];
+  for (const im of body.imageFiles) {
+    if (!im || typeof im !== 'object') continue;
+    const name = sanitizePdfName(im.name || 'capture.jpg');
+    let mimeType = String(im.mimeType || 'image/jpeg').toLowerCase().trim();
+    if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+    let b64 = String(im.base64 || '').trim();
+    if (b64.includes(',')) {
+      const prefix = b64.slice(0, b64.indexOf(',')).toLowerCase();
+      const m = prefix.match(/data:(image\/[a-z+]+);/);
+      if (m && m[1]) mimeType = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
+      b64 = b64.slice(b64.indexOf(',') + 1).trim();
+    }
+    if (!ALLOWED_IMAGE_MIMES.includes(mimeType)) {
+      return { error: 'invalid_image', status: 400, message: `'${name}'은 지원하지 않는 이미지 형식입니다(PNG/JPG/WebP/GIF 지원).` };
+    }
+    b64 = b64.replace(/\s+/g, '');
+    if (!b64) continue;
+    const approxBytes = Math.floor((b64.length * 3) / 4);
+    if (approxBytes > MAX_IMAGE_RAW_BYTES) {
+      return { error: 'payload_too_large', status: 413, message: `'${name}' 이미지가 너무 큽니다(최대 5MB).` };
+    }
+    validImages.push({ name, mimeType, base64: b64, size: approxBytes });
+    imageNames.push(name);
+  }
+  return { imageFiles: validImages, imageNames };
 }
 
 function clampNum(v, min, max, fallback) {
@@ -777,6 +814,10 @@ function buildPrompt({ video, manualTranscript, learning }) {
     parts.push('');
     parts.push(`[첨부 PDF 원본: ${(video.pdfNames || []).join(', ')}] 함께 전달된 PDF 파일을 직접 읽어 전략과 수치를 추출하세요.`);
   }
+  if (video.hasImages) {
+    parts.push('');
+    parts.push(`[첨부 매매법/차트 이미지: ${(video.imageNames || []).join(', ')}] 함께 전달된 이미지 속 글자, 지표 수치(RSI/이평선/거래량/볼린저/손절·익절%), 차트 패턴 및 매매 규칙을 빠짐없이 정밀 판독하여 구조화하세요.`);
+  }
   parts.push('');
   parts.push('[출력 규칙 — 반드시 아래 JSON 객체 하나만 반환]');
   parts.push(`{
@@ -1024,11 +1065,17 @@ async function handleExtract(request, env) {
   if (pdfCheck.error) {
     return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
   }
+  const imgCheck = validateImageInputs(body);
+  if (imgCheck.error) {
+    return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
+  }
   const { pdfText, pdfNames, pdfFiles } = pdfCheck;
+  const { imageFiles, imageNames } = imgCheck;
   const hasPdfText = Boolean(pdfText);
   const hasPdfBinary = pdfFiles.length > 0;
-  if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary) {
-    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 또는 PDF 파일 중 하나는 필요합니다.' }, 400);
+  const hasImages = imageFiles.length > 0;
+  if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages) {
+    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, PDF 파일, 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
   if (!env.GEMINI_API_KEY) {
     return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
@@ -1063,7 +1110,7 @@ async function handleExtract(request, env) {
 
   // Pass 1: 추출
   const pass1Prompt = buildPrompt({
-    video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, pdfNames, hasPdfBinary },
+    video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, pdfNames, hasPdfBinary, imageNames, hasImages },
     manualTranscript,
     learning,
   });
@@ -1073,7 +1120,9 @@ async function handleExtract(request, env) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
         const pdfParts = pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
-        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, pdfParts);
+        const imgParts = imageFiles.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }));
+        const mediaParts = pdfParts.concat(imgParts);
+        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts);
         usedModel = model;
         break;
       } catch (e) {
