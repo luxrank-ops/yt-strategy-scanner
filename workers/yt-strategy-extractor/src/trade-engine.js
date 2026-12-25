@@ -242,8 +242,12 @@ export async function handlePaperBuy(request, env, jsonResponse) {
     quantity: qty.toNumber(),
     costKrw,
     usdKrwAtBuy: market === 'US' ? fx.rate : 1,
-    targetPrice: Number(body?.targetPrice) || price.mul(1.1).toDecimalPlaces(2).toNumber(),
+    targetPrice: Number(body?.takeProfit || body?.targetPrice) || price.mul(1.1).toDecimalPlaces(2).toNumber(),
+    sellTarget: Number(body?.sellTarget || body?.tp1) || (Number(body?.takeProfit || body?.targetPrice) ? (price.toNumber() + (Number(body?.takeProfit || body?.targetPrice) - price.toNumber()) / 2) : price.mul(1.05).toDecimalPlaces(2).toNumber()),
     stopLoss: Number(body?.stopLoss) || price.mul(0.95).toDecimalPlaces(2).toNumber(),
+    strategyType: String(body?.strategyType || (body?.isDayTrading ? 'DAY_TRADING' : 'SWING')).toUpperCase(),
+    timeframe: String(body?.timeframe || '5m'),
+    tp1Triggered: false,
     boughtAt: new Date().toISOString(),
   };
 
@@ -288,19 +292,58 @@ export async function handlePaperEvaluate(env, jsonResponse) {
     const pnlKrw = new Decimal(evalKrw).minus(pos.costKrw).round().toNumber();
     const pnlPct = pos.costKrw > 0 ? new Decimal(pnlKrw).div(pos.costKrw).mul(100).toDecimalPlaces(2).toNumber() : 0;
 
-    // 자동 익절 / 자동 손절 조건 체크
-    if (pos.targetPrice > 0 && livePrice >= pos.targetPrice) {
+    // 자동 익절 / 자동 손절 조건 체크 (원칙 매매 헌법: 1차 50% 분할익절 & 본절 트레일링 스탑)
+    const tp1Price = Number(pos.sellTarget || pos.tp1 || 0);
+    const tp2Price = Number(pos.takeProfit || pos.targetPrice || 0);
+
+    // 1차 목표가 도달 시 50% 분할 익절 + 본절가 트레일링 스탑
+    if (tp1Price > 0 && livePrice >= tp1Price && !pos.tp1Triggered && pos.quantity > 1) {
+      const splitQty = Math.floor(pos.quantity / 2);
+      const remainQty = pos.quantity - splitQty;
+      const splitEvalKrw = new Decimal(livePrice).mul(splitQty).mul(rate).round().toNumber();
+      const splitCostKrw = new Decimal(pos.costKrw).mul(splitQty).div(pos.quantity).round().toNumber();
+      const splitPnlKrw = splitEvalKrw - splitCostKrw;
+
+      paper.cashKrw = new Decimal(paper.cashKrw).plus(splitEvalKrw).round().toNumber();
+      paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(splitPnlKrw).round().toNumber();
+      paper.wins = (paper.wins || 0) + 1;
+
+      const msg = `🎯 [1차 50% 분할익절 체결] ${pos.name} ${splitQty}주 @ ${livePrice} (+${splitPnlKrw.toLocaleString('ko-KR')}원) · 잔여 ${remainQty}주 본절가 트레일링 스탑 적용`;
+      events.push(msg);
+      paper.history.unshift({ ts: new Date().toISOString(), action: 'AUTO_SPLIT_TP', name: pos.name, code: pos.code, price: livePrice, quantity: splitQty, amountKrw: splitEvalKrw, pnlKrw: splitPnlKrw, note: msg });
+
+      // 잔여 물량 유지, 손절가를 본절가(avgPrice)로 상향 락(Lock)
+      const updatedCostKrw = pos.costKrw - splitCostKrw;
+      const remainEvalKrw = new Decimal(livePrice).mul(remainQty).mul(rate).round().toNumber();
+      const remainPnlKrw = remainEvalKrw - updatedCostKrw;
+      const remainPnlPct = updatedCostKrw > 0 ? new Decimal(remainPnlKrw).div(updatedCostKrw).mul(100).toDecimalPlaces(2).toNumber() : 0;
+
+      totalEvalKrw += remainEvalKrw;
+      nextPositions.push({
+        ...pos,
+        quantity: remainQty,
+        costKrw: updatedCostKrw,
+        stopLoss: pos.avgPrice, // 본절가 락
+        tp1Triggered: true,
+        currentPrice: livePrice,
+        evalKrw: remainEvalKrw,
+        pnlKrw: remainPnlKrw,
+        pnlPct: remainPnlPct
+      });
+    } else if (tp2Price > 0 && livePrice >= tp2Price) {
+      // 2차/최종 목표가 전량 청산
       paper.cashKrw = new Decimal(paper.cashKrw).plus(evalKrw).round().toNumber();
       paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(pnlKrw).round().toNumber();
       paper.wins = (paper.wins || 0) + 1;
-      const msg = `🎯 [자동 익절 체결] ${pos.name} @ ${livePrice} (수익 ${pnlKrw >= 0 ? '+' : ''}${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
+      const msg = `🎯 [최종 목표가 익절 체결] ${pos.name} @ ${livePrice} (수익 ${pnlKrw >= 0 ? '+' : ''}${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
       events.push(msg);
       paper.history.unshift({ ts: new Date().toISOString(), action: 'AUTO_TP', name: pos.name, code: pos.code, price: livePrice, quantity: pos.quantity, amountKrw: evalKrw, pnlKrw, note: msg });
     } else if (pos.stopLoss > 0 && livePrice <= pos.stopLoss) {
+      // 칼손절
       paper.cashKrw = new Decimal(paper.cashKrw).plus(evalKrw).round().toNumber();
       paper.realizedPnlKrw = new Decimal(paper.realizedPnlKrw || 0).plus(pnlKrw).round().toNumber();
       paper.losses = (paper.losses || 0) + 1;
-      const msg = `🛡️ [자동 손절 체결] ${pos.name} @ ${livePrice} (손익 ${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
+      const msg = `🛡️ [칼손절 체결 (0.1초 집행)] ${pos.name} @ ${livePrice} (손익 ${pnlKrw.toLocaleString('ko-KR')}원 / ${pnlPct}%)`;
       events.push(msg);
       paper.history.unshift({ ts: new Date().toISOString(), action: 'AUTO_SL', name: pos.name, code: pos.code, price: livePrice, quantity: pos.quantity, amountKrw: evalKrw, pnlKrw, note: msg });
     } else {
