@@ -3,7 +3,7 @@
   "version": "19.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image/Audio AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
+  "description": "YouTube/PDF/Image AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",

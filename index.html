@@ -2537,7 +2537,7 @@
           <span class="h-name">3단계 시세</span>
           <span class="h-state">확인 중</span>
         </button>
-        <button type="button" class="health-badge theme-toggle-btn" id="btnHfConfig" title="Hugging Face 금융 AI (KR-FinBert·Chronos·Whisper) 토큰 설정">
+        <button type="button" class="health-badge theme-toggle-btn" id="btnHfConfig" title="Hugging Face 금융 AI (KR-FinBert·Chronos) 토큰 설정">
           <i data-lucide="sparkles" class="lucide"></i>
           <span class="h-name" id="hfNavLabel">HF AI</span>
         </button>
@@ -2923,15 +2923,10 @@
             </div>
           </details>
 
-          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 및 이미지 파일 업로드 또는 Ctrl+V 붙여넣기">
-            <strong>PDF · 이미지 매매법 문서 첨부</strong> (드래그 앤 드롭 · 클릭 · <b>Ctrl+V 이미지 붙여넣기</b> · 최대 10개)
+          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 및 이미지 파일 업로드">
+            <strong>PDF · 이미지 매매법 문서 첨부</strong> (드래그 앤 드롭 · 클릭 · 최대 10개)
             <div class="field-hint">유튜브만 / PDF만 / 캡처 이미지만 / 유튜브 + PDF + 이미지 통합 AI 분석 지원</div>
             <input id="pdfFileInput" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
-          </div>
-          <div class="lib-toolbar" style="margin-top:6px;">
-            <button type="button" class="btn btn-ghost btn-sm" id="btnPasteImage">📋 클립보드 이미지 붙여넣기 (Ctrl+V)</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btnAudioTranscribe" style="border-color:rgba(129,140,248,0.55);color:var(--indigo);">🎙️ 음성·오디오 매매법 받아쓰기 (Whisper)</button>
-            <input id="audioFileInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.webm,.ogg" class="hidden" />
           </div>
           <div id="pdfFileList" class="pdf-list"></div>
           <div id="pdfStatus" class="notice hidden" role="status" aria-live="polite"></div>
@@ -3420,12 +3415,12 @@
     </div>
   </div>
 
-  <!-- v18.0 허깅페이스(Hugging Face) 금융 AI 3대장 설정 모달 -->
+  <!-- v18.0 허깅페이스(Hugging Face) 금융 AI 설정 모달 -->
   <div id="hfModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hfModalTitle">
     <div class="install-modal trade-hub-modal">
       <div class="install-modal-head">
         <div>
-          <span class="conf-pill">KR-FinBert-SC · FinBERT · Chronos · Whisper</span>
+          <span class="conf-pill">KR-FinBert-SC · FinBERT · Chronos</span>
           <h3 class="install-modal-title" id="hfModalTitle" style="margin-top:4px;">🤗 Hugging Face 금융 AI 연동 설정</h3>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btnCloseHfModal">✕ 닫기</button>
@@ -3453,7 +3448,7 @@
         <div class="install-steps" style="margin-top:6px;">
           <div><strong>1단계</strong>: <b>huggingface.co</b> 무료 가입/로그인 → 우측 상단 프로필 → <b>Settings → Access Tokens</b></div>
           <div><strong>2단계</strong>: <b>[+ Create new token]</b> → <b>Read</b> (또는 Fine-grained에서 <i>Make calls to Inference Providers</i> 체크) → 생성된 <code>hf_...</code> 토큰 복사</div>
-          <div><strong>3단계</strong>: 위 입력창에 붙여넣고 저장하면 즉시 <b>KR-FinBert-SC(국내 뉴스) · ProsusAI/finbert(미국 뉴스) · Whisper-v3-turbo(음성 받아쓰기)</b>가 정밀 모드로 가동됩니다!</div>
+          <div><strong>3단계</strong>: 위 입력창에 붙여넣고 저장하면 즉시 <b>KR-FinBert-SC(국내 뉴스) · ProsusAI/finbert(미국 뉴스)</b>가 정밀 모드로 가동됩니다!</div>
         </div>
       </details>
 
@@ -7762,56 +7757,6 @@
                 setNotice('tradeCenterStatus', 'ok', '총 가상 평가자산: ' + Math.round(d.totalEquityKrw || 0).toLocaleString('ko-KR') + '원 (' + (d.totalReturnPct >= 0 ? '+' : '') + (d.totalReturnPct || 0) + '%)' + evs);
               })
               .catch(function () { setNotice('tradeCenterStatus', 'err', '가상 계좌 평가 실패'); });
-          });
-        }
-
-        /* Ctrl+V 클립보드 이미지 자동 붙여넣기 (캡처 이미지 즉시 첨부) */
-        document.addEventListener('paste', function (e) {
-          var cd = e.clipboardData || window.clipboardData;
-          if (!cd || !cd.items) return;
-          var imgs = [];
-          for (var i = 0; i < cd.items.length; i++) {
-            var it = cd.items[i];
-            if (it && it.kind === 'file' && /^image\/(png|jpeg|jpg|webp|gif)$/i.test(it.type || '')) {
-              var f = it.getAsFile();
-              if (f) imgs.push(f);
-            }
-          }
-          if (imgs.length) {
-            e.preventDefault();
-            handlePdfFiles(imgs);
-            var dz = $('pdfDropZone');
-            if (dz && dz.scrollIntoView) dz.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        });
-
-        /* [📋 클립보드 이미지 붙여넣기] 버튼 클릭 지원 */
-        if ($('btnPasteImage')) {
-          $('btnPasteImage').addEventListener('click', function () {
-            if (navigator.clipboard && typeof navigator.clipboard.read === 'function') {
-              navigator.clipboard.read()
-                .then(function (clipItems) {
-                  var jobs = [];
-                  clipItems.forEach(function (ci) {
-                    var imgType = (ci.types || []).find(function (t) { return /^image\/(png|jpeg|webp|gif)$/.test(t); });
-                    if (imgType) {
-                      jobs.push(ci.getType(imgType).then(function (blob) {
-                        return new File([blob], '클립보드_캡처.' + imgType.split('/')[1], { type: imgType });
-                      }));
-                    }
-                  });
-                  if (!jobs.length) {
-                    setNotice('pdfStatus', 'warn', '클립보드에 복사된 이미지가 없습니다. 화면을 캡처(Win+Shift+S 또는 이미지 복사)한 뒤 다시 눌러 주세요!');
-                    return;
-                  }
-                  Promise.all(jobs).then(function (imgFiles) { handlePdfFiles(imgFiles); });
-                })
-                .catch(function () {
-                  setNotice('pdfStatus', 'warn', '브라우저 클립보드 읽기 권한이 필요합니다. 대신 키보드에서 바로 Ctrl+V를 누르시면 즉시 붙여넣기 됩니다!');
-                });
-            } else {
-              setNotice('pdfStatus', 'ok', '키보드에서 바로 Ctrl+V (맥: Cmd+V)를 누르시면 복사한 이미지가 즉시 첨부됩니다!');
-            }
           });
         }
 
