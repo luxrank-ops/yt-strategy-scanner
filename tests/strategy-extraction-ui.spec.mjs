@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import inputs from '../js/strategy-inputs.js';
+import { zipFixture } from './document-fixtures.mjs';
 
 const ROOT = process.cwd();
 const A = 'AAAAAAAAAAA';
@@ -468,6 +469,71 @@ test('scan results label the applied strategy, keep it through edits and filters
   } finally {
     await browser.close();
     server.close();
+  }
+});
+
+test('document attachments accept Markdown, CSV/CVS and Office files for standalone analysis', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 393, height: 851 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const requests = [], errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.route('**/*', async (route) => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname.endsWith('.workers.dev')) {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Content-Type, Authorization', 'content-type': 'application/json' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.pathname === '/api/extract-strategy') {
+        requests.push(request.postDataJSON());
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ strategy: { name: '문서 전략', summary: '첨부 문서 기준', market: 'KR' }, sourceBreakdown: { hasDocuments: true, documentNames: request.postDataJSON().documentFiles.map((file) => file.name) } }) });
+      }
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, status: 'ok', hasGeminiKey: true, strategies: [], registry: { activePromptVersion: 'p1' } }) });
+    }
+    if (request.resourceType() === 'script') return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+    if (request.resourceType() === 'stylesheet') return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.YTStrategyDocuments));
+    const securityClose = page.locator('#btnCloseSecModal');
+    if (await securityClose.isVisible().catch(() => false)) await securityClose.click();
+    const accept = await page.locator('#pdfFileInput').getAttribute('accept');
+    for (const ext of ['.md', '.csv', '.cvs', '.docx', '.xlsx', '.pptx', '.hwp']) assert.ok(accept.includes(ext));
+    assert.match(await page.locator('#pdfDropZone').textContent(), /Markdown\(\.md\).*CSV\(\.csv\/\.cvs\)/);
+    await page.locator('#pdfFileInput').setInputFiles([
+      { name: 'rules.md', mimeType: 'text/markdown', buffer: Buffer.from('# 전략\n손절 -4%') },
+      { name: 'rules.csv', mimeType: 'text/csv', buffer: Buffer.from('조건,값\n거래량,1.8배') },
+      { name: 'legacy.cvs', mimeType: 'application/octet-stream', buffer: Buffer.from('조건,값\n익절,+8%') },
+      { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('20일선 눌림목 전략') },
+      { name: 'rules.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: zipFixture({ 'word/document.xml': '<w:document><w:p><w:t>Word 문서 전략</w:t></w:p></w:document>' }, 8) },
+    ]);
+    await analyze(page);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].documentFiles.length, 5);
+    assert.equal(await page.locator('#pdfFileList .pdf-item').count(), 5);
+    assert.match(await page.locator('#pdfFileList').textContent(), /Markdown 텍스트/);
+    assert.match(await page.locator('#pdfFileList').textContent(), /CSV 텍스트/);
+    assert.match(await page.locator('#pdfFileList').textContent(), /Word 텍스트/);
+    assert.deepEqual(requests[0].documentFiles.map((file) => file.name), ['rules.md', 'rules.csv', 'legacy.cvs', 'notes.txt', 'rules.docx']);
+    assert.match(requests[0].documentFiles[0].text, /손절 -4%/);
+    assert.match(requests[0].documentFiles[4].text, /Word 문서 전략/);
+    assert.equal(requests[0].pdfFiles.length, 0);
+    assert.match(await page.locator('#strategyCard').textContent(), /문서 rules\.md, rules\.csv/);
+    await page.locator('#pdfFileList button').first().click();
+    assert.equal(await page.locator('#pdfFileList .pdf-item').count(), 4);
+    await page.locator('#pdfFileInput').setInputFiles({ name: 'unsafe.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('bad') });
+    await page.waitForFunction(() => document.querySelector('#pdfStatus')?.textContent.includes('지원하지 않는 파일'));
+    assert.equal(await page.locator('#pdfFileList .pdf-item').count(), 4);
+    while (await page.locator('#pdfFileList button').count()) await page.locator('#pdfFileList button').first().click();
+    await page.locator('#pdfFileInput').setInputFiles(Array.from({ length: 11 }, (_, i) => ({ name: `file${i}.md`, mimeType: 'text/markdown', buffer: Buffer.from('규칙 ' + i) })));
+    await page.waitForFunction(() => document.querySelector('#pdfStatus')?.textContent.includes('최대 10개'));
+    assert.equal(await page.locator('#pdfFileList .pdf-item').count(), 10);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close(); server.close();
   }
 });
 

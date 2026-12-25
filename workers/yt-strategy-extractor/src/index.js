@@ -1,4 +1,4 @@
-// yt-strategy-extractor — YouTube/PDF/Image 매매법 추출 + A·B·C 통합 매매 실행 Worker (v11.0.0)
+// yt-strategy-extractor — YouTube/PDF/Image/문서 매매법 추출 + A·B·C 통합 매매 실행 Worker (v11.0.0)
 // Cloudflare Worker (ES Module).
 // Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택), KIS_APP_KEY/KIS_APP_SECRET/KIS_ACCOUNT_NO (선택)
 // KV Binding: LEARNING_KV
@@ -6,6 +6,7 @@
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
 import '../../../js/strategy-inputs.js';
 import '../../../js/strategy-duplicates.js';
+import '../../../js/strategy-documents.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
   generateAndStoreFvgDailyReport,
@@ -68,6 +69,7 @@ const MAX_TRANSCRIPT_CHARS = 16000;
 const MAX_LESSONS = 15;
 const { parseYouTubeId, parseVideoInputs, splitMemoBlocks, matchMemoBlocks, memoText, publicMemos } = globalThis.YTStrategyInputs;
 const { evidenceFromStrategy } = globalThis.YTStrategyDuplicates;
+const documentTools = globalThis.YTStrategyDocuments;
 const KEYWORDS_RE = /(매수|매도|손절|익절|RSI|이평|이동평균|거래량|돌파|눌림|분할|조건|비중|골든크로스|정배열|지지|저항)/gi;
 
 const MA_CANON = {
@@ -173,6 +175,44 @@ function validatePdfInputs(body) {
     }
   }
   return { pdfText: rawPdfText, pdfNames, pdfFiles: validPdfFiles };
+}
+
+async function validateDocumentInputs(body) {
+  const result = { documentFiles: [], documentNames: [], documentText: '' };
+  if (!Array.isArray(body?.documentFiles)) return result;
+  if (body.documentFiles.length > documentTools.MAX_FILES) return { error: 'too_many_documents', status: 400, message: `문서 파일은 최대 ${documentTools.MAX_FILES}개까지 첨부할 수 있습니다.` };
+  const parts = [];
+  for (const file of body.documentFiles) {
+    if (!file || typeof file !== 'object') continue;
+    const format = documentTools.detect(file.name || '', file.mimeType);
+    let name = sanitizePdfName(file.name || ('document.' + (format?.extension || 'txt')));
+    if (!format) return { error: 'invalid_document', status: 400, message: `'${name}'은 지원하지 않는 문서 형식입니다.` };
+    if (file.name && !name.toLowerCase().endsWith('.' + format.extension)) name = name.slice(0, 120 - format.extension.length - 1) + '.' + format.extension;
+    if (Number(file.size || 0) > documentTools.MAX_UPLOAD_BYTES) return { error: 'payload_too_large', status: 413, message: `'${name}' 파일이 너무 큽니다(파일당 최대 10MB).` };
+    let text = String(file.text || '').trim();
+    if (text) text = documentTools.limit(text);
+    if (!text && file.base64) {
+      const raw = String(file.base64 || '').trim().replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+      if (Math.floor(raw.length * 3 / 4) > documentTools.MAX_RAW_BYTES) return { error: 'payload_too_large', status: 413, message: `'${name}' 원본 문서가 너무 큽니다(최대 6MB). 텍스트를 추출해 다시 첨부해 주세요.` };
+      const bytes = documentTools.base64Bytes(file.base64);
+      if (!bytes) return { error: 'invalid_document', status: 400, message: `'${name}' 문서 데이터가 올바르지 않습니다.` };
+      try { text = (await documentTools.parse(bytes, name, file.mimeType || format.mime)).text; }
+      catch (e) { return { error: 'invalid_document', status: 400, message: `'${name}' ${documentTools.message(e)}` }; }
+    }
+    if (!text) return { error: 'invalid_document', status: 400, message: `'${name}'에서 읽을 수 있는 텍스트가 없습니다. 암호·손상 여부를 확인하거나 PDF/TXT로 저장해 주세요.` };
+    result.documentFiles.push({ name, mimeType: format.mime, format: format.extension, label: format.label, text });
+    result.documentNames.push(name);
+    parts.push(`[${name}]\n${text}`);
+  }
+  result.documentText = fitDocumentParts(parts, documentTools.MAX_TOTAL_TEXT_CHARS);
+  return result;
+}
+
+function validateAttachmentCount(pdfCheck, imgCheck, docCheck) {
+  const pdfCount = Math.max((pdfCheck.pdfNames || []).length, (pdfCheck.pdfFiles || []).length, pdfCheck.pdfText ? 1 : 0);
+  const count = pdfCount + (imgCheck.imageFiles || []).length + (docCheck.documentFiles || []).length;
+  if (count > documentTools.MAX_FILES) return { error: 'too_many_attachments', status: 400, message: `문서·이미지는 합쳐서 최대 ${documentTools.MAX_FILES}개까지 첨부할 수 있습니다.` };
+  return null;
 }
 
 function validateImageInputs(body) {
@@ -429,6 +469,46 @@ async function saveLearningUpdate(env, { videoId, author, strategy, hasTranscrip
 
   await Promise.all(tasks);
   return true;
+}
+
+// 문서의 줄·표 구분을 유지하고, 긴 문서는 파일별로 고르게 샘플링합니다.
+function sampleDocumentPart(part, budget) {
+  if (part.length <= budget) return part;
+  if (budget < 20) return part.slice(0, budget);
+  const match = part.match(/^\[[^\]\n]+\]\n/);
+  const heading = match ? match[0] : '';
+  const content = part.slice(heading.length), available = budget - heading.length;
+  if (available < 20) return heading.slice(0, budget).trimEnd();
+  const tail = Math.min(Math.floor(available * 0.25), 1200), head = available - tail - 5;
+  const first = content.slice(0, head), last = content.slice(-tail);
+  const headBoundary = first.lastIndexOf('\n'), tailBoundary = last.indexOf('\n');
+  const beginning = headBoundary >= 0 ? first.slice(0, headBoundary) : first;
+  const ending = tailBoundary >= 0 ? last.slice(tailBoundary + 1) : last;
+  return heading + beginning + '\n...\n' + ending;
+}
+
+function fitDocumentParts(parts, maxChars) {
+  const valid = parts.filter(Boolean);
+  if (valid.join('\n\n').length <= maxChars) return valid.join('\n\n');
+  const budgets = valid.map(() => 0);
+  let pending = valid.map((_, i) => i), remaining = Math.max(0, maxChars - (valid.length - 1) * 2);
+  while (pending.length && remaining > 0) {
+    const share = Math.floor(remaining / pending.length);
+    const small = pending.filter((i) => valid[i].length <= share);
+    if (!small.length) {
+      pending.forEach((i, n) => { budgets[i] = share + (n < remaining % pending.length ? 1 : 0); });
+      break;
+    }
+    small.forEach((i) => { budgets[i] = valid[i].length; remaining -= valid[i].length; });
+    pending = pending.filter((i) => !small.includes(i));
+  }
+  return valid.map((part, i) => sampleDocumentPart(part, budgets[i])).join('\n\n');
+}
+
+function sampleDocumentText(rawText, maxChars = 45000) {
+  const text = String(rawText || '').trim();
+  if (text.length <= maxChars) return text;
+  return fitDocumentParts(text.split(/\n\n(?=\[[^\]\n]+\]\n)/), maxChars);
 }
 
 // 긴 자막 스마트 샘플링: 도입부 + 핵심 키워드 주변 구간 + 마무리 요약 (최대 16,000자)
@@ -831,7 +911,7 @@ function normalizeNoteLevel(v) {
 function buildPrompt({ video, manualTranscript, learning }) {
   const parts = [];
   parts.push('당신은 한국/미국 주식 단타·스윙 매매법을 정밀 구조화하는 퀀트 애널리스트입니다 (v4.0 Pass 1 추출).');
-  parts.push('아래 유튜브 영상 정보와 자막/설명/직접입력 텍스트만 근거로, 종목 스캐너용 조건과 상세 매매 시나리오를 JSON으로 정리하세요.');
+  parts.push('아래 유튜브 영상 정보, 자막/설명/직접입력 텍스트 및 첨부 문서·이미지만 근거로, 종목 스캐너용 조건과 상세 매매 시나리오를 JSON으로 정리하세요.');
 
   if (learning && Array.isArray(learning.activeRules) && learning.activeRules.length) {
     parts.push('');
@@ -882,6 +962,11 @@ function buildPrompt({ video, manualTranscript, learning }) {
     parts.push('');
     parts.push(`[첨부 매매법/차트 이미지: ${(video.imageNames || []).join(', ')}] 함께 전달된 이미지 속 글자, 지표 수치(RSI/이평선/거래량/볼린저/손절·익절%), 차트 패턴 및 매매 규칙을 빠짐없이 정밀 판독하여 구조화하세요.`);
   }
+  if (video.documentText) {
+    parts.push('');
+    parts.push(`[첨부 문서: ${(video.documentNames || []).join(', ')}] 아래는 Word·Excel·PowerPoint·한글·Markdown·CSV·텍스트 등에서 추출한 원문입니다. 파일명과 표의 행·열을 구분하고, 문서에 명시된 조건만 근거로 사용하세요.`);
+    parts.push(sampleDocumentText(video.documentText, documentTools.MAX_TOTAL_TEXT_CHARS));
+  }
   parts.push('');
   parts.push('[출력 규칙 — 반드시 아래 JSON 객체 하나만 반환]');
   parts.push(`{
@@ -905,12 +990,12 @@ function buildPrompt({ video, manualTranscript, learning }) {
   "avoidConditions": ["영상에서 경고한 진입 금지·주의 상황(최대 4개)"],
   "positionSizing": "분할 매수·비중 관리 힌트(한국어 1~2문장)",
   "confidenceScore": 정수 0~100,
-  "conflicts": ["유튜브와 PDF 사이 상충되는 수치/조건 (없으면 빈 배열)"],
-  "missingInfo": ["영상/PDF에서 확인되지 않은 항목 목록"],
+  "conflicts": ["유튜브·PDF·문서·이미지 사이 상충되는 수치/조건 (없으면 빈 배열)"],
+  "missingInfo": ["영상·첨부 자료에서 확인되지 않은 항목 목록"],
   "notes": [{"level": "확정 | 추정 | 미확인", "text": "근거 한 줄"}]
 }`);
   parts.push('');
-  parts.push('반-환각 및 출처 구분 규칙: 원문에 직접 등장한 수치만 "확정"으로 적고, PDF 수치를 영상에서 말한 것처럼 섞지 말고 출처(영상/PDF/미확인)를 구분하세요. 두 소스가 다르면 conflicts 배열에 기록하세요.');
+  parts.push('반-환각 및 출처 구분 규칙: 원문에 직접 등장한 수치만 "확정"으로 적고, 문서·이미지 수치를 영상에서 말한 것처럼 섞지 말고 출처(영상/PDF/문서/이미지/미확인)를 구분하세요. 두 소스가 다르면 conflicts 배열에 기록하세요.');
   return parts.join('\n');
 }
 
@@ -920,6 +1005,8 @@ function buildAuditPrompt({ pass1, video, manualTranscript }) {
     video.description ? `[설명]\n${String(video.description).slice(0, 3000)}` : '',
     video.transcript ? `[자막]\n${sampleTranscript(video.transcript, 9000)}` : '',
     manualTranscript ? `[직접입력]\n${sampleTranscript(manualTranscript, 9000)}` : '',
+    video.pdfText ? `[PDF]\n${sampleTranscript(video.pdfText, 9000)}` : '',
+    video.documentText ? `[문서]\n${sampleDocumentText(video.documentText, 9000)}` : '',
   ].filter(Boolean).join('\n\n');
 
   return [
@@ -954,7 +1041,7 @@ function runLocalAudit(strategy, notes, ctx) {
   const filledGaps = [];
   const refinementNotes = [];
 
-  if (!ctx.hasTranscript && !ctx.manualTranscript) {
+  if (!ctx.hasTranscript && !ctx.manualTranscript && !ctx.hasPdfText && !ctx.hasPdfBinary && !ctx.hasDocuments && !ctx.hasImages) {
     for (const n of notes) {
       if (n.level === '확정' && !n.text.includes('사용자 직접 입력') && !n.text.includes('영상 자막')) {
         n.level = ctx.transcriptSource === 'description' ? '추정' : '미확인';
@@ -1046,7 +1133,7 @@ function sanitizeStrategy(raw, ctx) {
   const marketRaw = String(r.market || '').trim().toUpperCase();
   const market = VALID_MARKETS.includes(marketRaw) ? marketRaw : 'ALL';
 
-  const hasRichSource = ctx.manualTranscript || ctx.hasTranscript;
+  const hasRichSource = ctx.manualTranscript || ctx.hasTranscript || ctx.hasPdfText || ctx.hasPdfBinary || ctx.hasDocuments || ctx.hasImages;
   let confidenceScore = Math.round(clampNum(
     r.confidenceScore,
     0,
@@ -1098,6 +1185,8 @@ function sanitizeStrategy(raw, ctx) {
   if (ctx.hasPdfText || ctx.hasPdfBinary) {
     notes.push({ level: '확정', text: ctx.hasPdfBinary ? '첨부 PDF 원본(멀티모달)을 분석에 포함했습니다.' : '첨부 PDF 텍스트를 추출해 분석에 포함했습니다.' });
   }
+  if (ctx.hasDocuments) notes.push({ level: '확정', text: '첨부 문서에서 텍스트를 추출해 분석에 포함했습니다.' });
+  if (ctx.hasImages) notes.push({ level: '확정', text: '첨부 이미지를 분석에 포함했습니다.' });
   if (ctx.manualTranscript) {
     notes.push({ level: '확정', text: '사용자 직접 입력 텍스트를 기반으로 정밀 분석했습니다.' });
   } else if (ctx.hasTranscript) {
@@ -1106,7 +1195,7 @@ function sanitizeStrategy(raw, ctx) {
     notes.push({ level: '추정', text: '영상 자막 미확보 — 영상 설명란(제목·챕터·요약)만 참고해 추정했습니다.' });
   } else if (ctx.videoId) {
     notes.push({ level: '미확인', text: '영상 자막·설명을 확보하지 못해 제목/채널 정보만으로 추정했습니다.' });
-  } else {
+  } else if (!ctx.hasPdfText && !ctx.hasPdfBinary && !ctx.hasDocuments && !ctx.hasImages) {
     notes.push({ level: '미확인', text: '영상 정보 없이 최소 입력만으로 추정했습니다.' });
   }
   for (const n of rawNotes) {
@@ -1142,6 +1231,7 @@ function inputVideoList(body) {
 
 function emptyPdfInputs() { return { pdfText: '', pdfNames: [], pdfFiles: [] }; }
 function emptyImageInputs() { return { imageFiles: [], imageNames: [] }; }
+function emptyDocumentInputs() { return { documentFiles: [], documentNames: [], documentText: '' }; }
 
 function publicUnmatched(notes) {
   return publicMemos(notes).map((note, index) => ({ ...note, reason: String(notes[index]?.reason || '').slice(0, 40), candidates: Array.isArray(notes[index]?.candidates) ? notes[index].candidates.slice(0, 20) : [] }));
@@ -1159,21 +1249,25 @@ async function handleExtract(request, env) {
   if (pdfCheck.error) return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
   const imgCheck = validateImageInputs(body);
   if (imgCheck.error) return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
-  const hasAttachments = Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length);
+  const docCheck = await validateDocumentInputs(body);
+  if (docCheck.error) return jsonResponse({ error: docCheck.error, message: docCheck.message }, docCheck.status || 400);
+  const countError = validateAttachmentCount(pdfCheck, imgCheck, docCheck);
+  if (countError) return jsonResponse({ error: countError.error, message: countError.message }, countError.status);
+  const hasAttachments = Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length || docCheck.documentFiles.length);
   if (!parsed.videos.length && !manualTranscript && !hasAttachments) {
     if (parsed.invalid.length) return jsonResponse({ error: 'invalid_url', message: '유효한 유튜브 영상 URL이 아닙니다.', invalid: parsed.invalid }, 400);
-    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, PDF 파일, 또는 이미지 중 하나는 필요합니다.' }, 400);
+    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 문서 파일 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
   if (parsed.videos.length > 1 || (parsed.videos.length && parsed.invalid.length)) {
-    return handleBatchExtract({ ...body, manualTranscript }, parsed, pdfCheck, imgCheck, env);
+    return handleBatchExtract({ ...body, manualTranscript }, parsed, pdfCheck, imgCheck, docCheck, env);
   }
   if (parsed.videos.length === 1) {
     const video = parsed.videos[0];
     const blocks = splitMemoBlocks(manualTranscript);
     const autoMemo = body?.memoMode !== 'selected' && (blocks.length > 1 || blocks.some((block) => block.title || block.videoId || block.videoIds?.length > 1));
-    return extractSingle({ ...body, url: video.inputUrl, manualTranscript }, env, { pdfCheck, imgCheck, video, autoMemo, overrides: body?.memoOverrides, matchedMemos: body?.memoMode === 'selected' ? publicMemos(body?.matchedMemos) : [] });
+    return extractSingle({ ...body, url: video.inputUrl, manualTranscript }, env, { pdfCheck, imgCheck, docCheck, video, autoMemo, overrides: body?.memoOverrides, matchedMemos: body?.memoMode === 'selected' ? publicMemos(body?.matchedMemos) : [] });
   }
-  return extractSingle({ ...body, url: '', manualTranscript }, env, { pdfCheck, imgCheck, invalid: parsed.invalid });
+  return extractSingle({ ...body, url: '', manualTranscript }, env, { pdfCheck, imgCheck, docCheck, invalid: parsed.invalid });
 }
 
 async function handleVideoMetadata(request, env) {
@@ -1185,7 +1279,7 @@ async function handleVideoMetadata(request, env) {
   return jsonResponse({ videos, invalid: parsed.invalid, duplicates: parsed.duplicates });
 }
 
-async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, env) {
+async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, docCheck, env) {
   const videos = await resolveVideoTitles(parsed.videos, env);
   let blocks = splitMemoBlocks(body.manualTranscript, videos);
   let matching = matchMemoBlocks(blocks, videos, body?.memoOverrides);
@@ -1193,7 +1287,7 @@ async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, env) {
   const jobs = new Map();
   const run = async (video) => {
     const notes = matching.byVideo[video.videoId] || [];
-    const options = { video, matchedMemos: notes, pdfCheck: allowAttachments ? pdfCheck : emptyPdfInputs(), imgCheck: allowAttachments ? imgCheck : emptyImageInputs(), memoMode: 'selected' };
+    const options = { video, matchedMemos: notes, pdfCheck: allowAttachments ? pdfCheck : emptyPdfInputs(), imgCheck: allowAttachments ? imgCheck : emptyImageInputs(), docCheck: allowAttachments ? docCheck : emptyDocumentInputs(), memoMode: 'selected' };
     try {
       const response = await extractSingle({ ...body, url: video.inputUrl, manualTranscript: memoText(notes), memoMode: 'selected' }, env, options);
       const data = await response.json();
@@ -1217,7 +1311,7 @@ async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, env) {
   const results = videos.map((video) => jobs.get(video.videoId).result);
   parsed.invalid.forEach((entry) => results.push({ status: 'error', ok: false, error: 'invalid_url', message: entry.message, input: entry.input, video: { title: '', url: entry.input, videoId: null } }));
   const succeeded = results.filter((result) => result.ok).length;
-  const attachmentsSkipped = !allowAttachments && Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length);
+  const attachmentsSkipped = !allowAttachments && Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length || docCheck.documentFiles.length);
   return jsonResponse({
     batch: true,
     results,
@@ -1236,15 +1330,21 @@ async function extractSingle(body, env, options = {}) {
   let manualTranscript = String(body?.manualTranscript || '').trim();
   const pdfCheck = options.pdfCheck || validatePdfInputs(body);
   const imgCheck = options.imgCheck || validateImageInputs(body);
+  const docCheck = options.docCheck || await validateDocumentInputs(body);
   if (pdfCheck.error) return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
   if (imgCheck.error) return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
+  if (docCheck.error) return jsonResponse({ error: docCheck.error, message: docCheck.message }, docCheck.status || 400);
+  const countError = validateAttachmentCount(pdfCheck, imgCheck, docCheck);
+  if (countError) return jsonResponse({ error: countError.error, message: countError.message }, countError.status);
   const { pdfText, pdfNames, pdfFiles } = pdfCheck;
   const { imageFiles, imageNames } = imgCheck;
+  const { documentText, documentNames } = docCheck;
   const hasPdfText = Boolean(pdfText);
   const hasPdfBinary = pdfFiles.length > 0;
   const hasImages = imageFiles.length > 0;
-  if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages) {
-    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, PDF 파일, 또는 이미지 중 하나는 필요합니다.' }, 400);
+  const hasDocuments = docCheck.documentFiles.length > 0;
+  if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages && !hasDocuments) {
+    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 문서 파일 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
   if (!env.GEMINI_API_KEY) return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
 
@@ -1256,7 +1356,7 @@ async function extractSingle(body, env, options = {}) {
   if (options.video?.title && !meta.title) meta.title = options.video.title;
   if (options.video?.author && !meta.author) meta.author = options.video.author;
   if (options.video?.thumbnailUrl && !meta.thumbnailUrl) meta.thumbnailUrl = options.video.thumbnailUrl;
-  if (videoId && !meta.title && !meta.description && !meta.hasTranscript && (meta.watchStatus === 404 || meta.watchStatus === 410) && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages) {
+  if (videoId && !meta.title && !meta.description && !meta.hasTranscript && (meta.watchStatus === 404 || meta.watchStatus === 410) && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages && !hasDocuments) {
     return jsonResponse({ error: 'video_unavailable', message: '영상을 찾을 수 없거나 비공개·삭제된 영상입니다. URL을 확인해 주세요.', video: { title: '', url: `https://www.youtube.com/watch?v=${videoId}`, inputUrl: options.video?.inputUrl || url, videoId } }, 404);
   }
 
@@ -1298,7 +1398,7 @@ async function extractSingle(body, env, options = {}) {
 
   // Pass 1: 추출
   const pass1Prompt = buildPrompt({
-    video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, pdfNames, hasPdfBinary, imageNames, hasImages },
+    video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, pdfNames, hasPdfBinary, imageNames, hasImages, documentText, documentNames, hasDocuments },
     manualTranscript,
     learning,
   });
@@ -1365,11 +1465,13 @@ async function extractSingle(body, env, options = {}) {
     hasTranscript: meta.hasTranscript,
     hasPdfText,
     hasPdfBinary,
+    hasDocuments,
+    hasImages,
     transcriptSource: meta.transcriptSource,
     captionLang: meta.captionLang,
     captionKind: meta.captionKind,
     videoId: videoId || '',
-    sourceText: [manualTranscript, meta.description, meta.transcript, pdfText].filter(Boolean).join('\n').slice(0, 24000),
+    sourceText: [manualTranscript, meta.description, meta.transcript, pdfText, documentText].filter(Boolean).join('\n').slice(0, 24000),
   };
 
   let { strategy, notes } = sanitizeStrategy(parsed, ctx);
@@ -1377,13 +1479,13 @@ async function extractSingle(body, env, options = {}) {
 
   // Pass 2: 자체 검수·보강 (자막/설명/수동입력 확보 & 시간 예산 여유가 있을 때만 LLM 호출)
   const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  const canRunLlmPass2 = (ctx.hasTranscript || ctx.manualTranscript || (meta.description && meta.description.length > 80)) && remainingMs >= 5500;
+  const canRunLlmPass2 = (ctx.hasTranscript || ctx.manualTranscript || ctx.hasPdfText || ctx.hasDocuments || (meta.description && meta.description.length > 80)) && remainingMs >= 5500;
 
   if (canRunLlmPass2) {
     try {
       const auditPrompt = buildAuditPrompt({
         pass1: { ...strategy, notes },
-        video: { ...video, description: meta.description, transcript: meta.transcript },
+        video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, documentText },
         manualTranscript,
       });
       const pass2Raw = await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs), [], env);
@@ -1438,6 +1540,10 @@ async function extractSingle(body, env, options = {}) {
     hasPdfText,
     hasPdfBinary,
     pdfNames,
+    hasDocuments,
+    documentNames,
+    hasImages,
+    imageNames,
     conflicts: sanitizeStringList(parsed.conflicts, 5, 140),
   };
   if (videoId) {
@@ -1626,7 +1732,7 @@ function evaluateStrategyQuality(strategy, notes, ctx, channelProfile) {
   const s = strategy && typeof strategy === 'object' ? strategy : {};
   const nList = Array.isArray(notes) ? notes : [];
   const weakPoints = [];
-  const hasRich = Boolean(ctx?.hasTranscript || ctx?.manualTranscript || ctx?.hasPdfText || ctx?.hasPdfBinary);
+  const hasRich = Boolean(ctx?.hasTranscript || ctx?.manualTranscript || ctx?.hasPdfText || ctx?.hasPdfBinary || ctx?.hasDocuments || ctx?.hasImages);
   const hasDesc = ctx?.transcriptSource === 'description';
 
   // 1. 근거 명확성 (0..25)

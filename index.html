@@ -2648,7 +2648,7 @@
       <button type="button" class="bento-tile b-emerald" data-bento-tab="scan">
         <span class="bento-k"><span>03 · 실종목 스캔 포착</span><i data-lucide="scan-search" class="lucide lucide-sm"></i></span>
         <span class="bento-v" id="bentoScanVal">조건 스캔 준비 완료</span>
-        <span class="bento-sub" id="bentoScanSub">유튜브·PDF·이미지 전략 → A·B·C 실행</span>
+        <span class="bento-sub" id="bentoScanSub">유튜브·PDF·문서·이미지 전략 → A·B·C 실행</span>
       </button>
       <button type="button" class="bento-tile b-amber" data-bento-tab="portfolio">
         <span class="bento-k"><span>02 · A·B·C 안전 관제</span><i data-lucide="shield-check" class="lucide lucide-sm"></i></span>
@@ -2974,15 +2974,15 @@
             </div>
           </details>
 
-          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF 및 이미지 파일 업로드">
-            <strong>PDF · 이미지 매매법 문서 첨부</strong> (드래그 앤 드롭 · 클릭 · 최대 10개)
-            <div class="field-hint">유튜브만 / PDF만 / 캡처 이미지만 / 유튜브 + PDF + 이미지 통합 AI 분석 지원</div>
-            <input id="pdfFileInput" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif" multiple class="hidden" />
+          <div id="pdfDropZone" class="pdf-drop" role="button" tabindex="0" aria-label="PDF, 이미지, Word, Excel, PowerPoint, 한글, Markdown, CSV 및 텍스트 문서 파일 업로드">
+            <strong>PDF · 이미지 · 문서 파일 첨부</strong> (드래그 앤 드롭 · 클릭 · 최대 10개)
+            <div class="field-hint">Word·Excel·PowerPoint·한글·Markdown(.md)·CSV(.csv/.cvs)·TXT 등 지원 · 유튜브와 함께 또는 파일만 AI 분석</div>
+            <input id="pdfFileInput" type="file" accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif,.txt,.log,.md,.markdown,.csv,.cvs,.tsv,.json,.xml,.html,.htm,.rtf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.hwp,.hwpx,text/plain,text/x-log,text/markdown,text/x-markdown,text/csv,text/x-csv,application/csv,text/tab-separated-values,application/json,application/xml,text/xml,text/html,application/rtf,text/rtf,application/msword,application/vnd.ms-excel,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.oasis.opendocument.text,application/vnd.oasis.opendocument.spreadsheet,application/vnd.oasis.opendocument.presentation,application/x-hwp,application/vnd.hancom.hwp,application/hwp+zip,application/vnd.hancom.hwpx" multiple class="hidden" />
           </div>
           <div id="pdfFileList" class="pdf-list"></div>
           <div id="pdfStatus" class="notice hidden" role="status" aria-live="polite"></div>
 
-          <button id="analyzeBtn" class="btn btn-primary btn-block mt-12" type="button">유튜브 / PDF 전략 분석하기</button>
+          <button id="analyzeBtn" class="btn btn-primary btn-block mt-12" type="button">유튜브 / PDF·문서·이미지 전략 분석하기</button>
           <div id="analyzeStatus" class="notice hidden" role="status" aria-live="polite"></div>
           <div id="extractionJobs" class="extraction-list hidden" aria-label="영상별 추출 상태" aria-live="polite"></div>
           <div id="extractionUnmatched" class="hidden" aria-label="매칭되지 않은 메모" aria-live="polite"></div>
@@ -3633,6 +3633,7 @@
   <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
   <script src="./js/strategy-inputs.js"></script>
   <script src="./js/strategy-duplicates.js"></script>
+  <script src="./js/strategy-documents.js"></script>
   <script src="./js/security-alerts.js"></script>
   <script src="./js/backtest-ui.js" defer></script>
   <script src="./js/huggingface-ui.js" defer></script>
@@ -4042,16 +4043,17 @@
       function safeVideoUrl(value) { var raw = String(value || '').trim(); if (!window.YTStrategyInputs || (/^[a-z-]{11}$/.test(raw) && raw.indexOf('-') >= 0)) return ''; return raw && window.YTStrategyInputs.parseYouTubeId(raw) ? (raw.indexOf('://') >= 0 ? raw : window.YTStrategyInputs.canonicalVideoUrl(window.YTStrategyInputs.parseYouTubeId(raw))) : ''; }
 
       function extractionAttachments() {
-        var pdfTexts = state.pdfItems.filter(function (p) { return p.mode === 'text' && p.text; }).map(function (p) { return '[' + p.name + ']\n' + p.text; });
-        var pdfBins = state.pdfItems.filter(function (p) { return p.mode === 'binary' && p.base64; }).map(function (p) { return { name: p.name, base64: p.base64, size: p.size }; });
+        var pdfTexts = state.pdfItems.filter(function (p) { return p.kind !== 'document' && p.mode === 'text' && p.text; }).map(function (p) { return '[' + p.name + ']\n' + p.text; });
+        var pdfBins = state.pdfItems.filter(function (p) { return p.kind !== 'document' && p.mode === 'binary' && p.base64; }).map(function (p) { return { name: p.name, base64: p.base64, size: p.size }; });
         var imageFiles = state.pdfItems.filter(function (p) { return p.mode === 'image' && p.base64; }).map(function (p) { return { name: p.name, mimeType: p.mimeType || 'image/jpeg', base64: p.base64, size: p.size }; });
-        var pdfNames = state.pdfItems.filter(function (p) { return p.mode !== 'image'; }).map(function (p) { return p.name; });
-        return { pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins, imageFiles: imageFiles };
+        var documentFiles = state.pdfItems.filter(function (p) { return p.kind === 'document'; }).map(function (p) { return { name: p.name, mimeType: p.mimeType, text: p.text || '', base64: p.base64 || '', size: p.size }; });
+        var pdfNames = state.pdfItems.filter(function (p) { return p.mode !== 'image' && p.kind !== 'document'; }).map(function (p) { return p.name; });
+        return { pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins, imageFiles: imageFiles, documentFiles: documentFiles };
       }
 
-      function hasExtractionAttachments(files) { return Boolean(files && (files.pdfText || (files.pdfFiles && files.pdfFiles.length) || (files.imageFiles && files.imageFiles.length))); }
+      function hasExtractionAttachments(files) { return Boolean(files && (files.pdfText || (files.pdfFiles && files.pdfFiles.length) || (files.imageFiles && files.imageFiles.length) || (files.documentFiles && files.documentFiles.length))); }
 
-      function extractionError(data, status, hasPdf, url, manual) {
+      function extractionError(data, status, hasFiles, url, manual) {
         var code = data && data.error ? String(data.error) : '';
         var msg = data && data.message ? String(data.message) : '';
         var reason = data && data.reason ? String(data.reason) : '';
@@ -4063,9 +4065,9 @@
           if (msg && msg !== 'Gemini API 호출에 실패했습니다.') return msg;
           return 'Gemini AI 응답 생성에 실패했습니다. 잠시 후 다시 시도하거나 핵심 메모를 함께 입력해 주세요.';
         }
-        if (code === 'missing_input') return (hasPdf && !url && !manual) ? 'PDF 전용 분석을 지원하는 최신 Worker가 필요합니다. 유튜브 URL을 함께 입력하거나 PDF 내용을 메모에 붙여넣어 주세요.' : (msg || '유튜브 URL, 수동 자막/메모, 또는 PDF 파일 중 하나를 입력해 주세요.');
+        if (code === 'missing_input') return (hasFiles && !url && !manual) ? '문서 전용 분석을 지원하는 최신 Worker가 필요합니다. 유튜브 URL을 함께 입력하거나 문서 내용을 메모에 붙여넣어 주세요.' : (msg || '유튜브 URL, 수동 자막/메모, 문서 파일 또는 이미지를 입력해 주세요.');
         if (code === 'parse_failed') return 'AI 응답 JSON 해석에 실패했습니다. 입력 내용을 줄이거나 다시 시도해 주세요.';
-        if (code === 'payload_too_large') return '첨부 PDF/텍스트 용량이 너무 큽니다(최대 10MB). 파일 크기나 페이지 수를 줄여 주세요.';
+        if (code === 'payload_too_large') return '첨부 문서·이미지 용량이 너무 큽니다. 파일 크기나 개수를 줄여 주세요.';
         if (code === 'missing_gemini_key') return '서버에 GEMINI_API_KEY가 설정되어 있지 않습니다.';
         return msg || ('전략 분석 실패 (HTTP ' + status + (code ? ' · ' + code : '') + ')');
       }
@@ -4144,14 +4146,14 @@
         var tools = window.YTStrategyInputs;
         var notes = job.videoId ? (job.notes || []) : [];
         var manual = job.videoId ? tools.memoText(notes) : state.extractionManual;
-        var files = state.extractionAttachmentsSkipped ? { pdfText: '', pdfName: [], pdfFiles: [], imageFiles: [] } : (state.extractionAttachments || extractionAttachments());
-        var body = { url: job.inputUrl || '', manualTranscript: manual, pdfText: files.pdfText, pdfName: files.pdfName, pdfFiles: files.pdfFiles, imageFiles: files.imageFiles };
+        var files = state.extractionAttachmentsSkipped ? { pdfText: '', pdfName: [], pdfFiles: [], imageFiles: [], documentFiles: [] } : (state.extractionAttachments || extractionAttachments());
+        var body = { url: job.inputUrl || '', manualTranscript: manual, pdfText: files.pdfText, pdfName: files.pdfName, pdfFiles: files.pdfFiles, imageFiles: files.imageFiles, documentFiles: files.documentFiles || [] };
         if (job.videoId) { body.memoMode = 'selected'; body.matchedMemos = tools.publicMemos(notes); }
         try {
           var response = await safeFetch(extractionTarget('/api/extract-strategy'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
           var data = await response.json().catch(function () { return {}; });
           if (data && data.video && data.video.title) job.title = String(data.video.title);
-          if (!response.ok) throw new Error(extractionError(data, response.status, Boolean(files.pdfText || files.pdfFiles.length), job.inputUrl, manual));
+          if (!response.ok) throw new Error(extractionError(data, response.status, hasExtractionAttachments(files), job.inputUrl, manual));
           if (!data || !data.strategy || typeof data.strategy !== 'object') throw new Error('서버에서 매매법 결과를 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
           if (data.video && data.video.title) job.title = String(data.video.title);
           if (data.video && data.video.author) job.author = String(data.video.author);
@@ -4200,8 +4202,15 @@
         if (!tools) { setNotice('analyzeStatus', 'err', '입력 분석 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.'); return; }
         var raw = $('ytUrl').value.trim();
         var manual = $('manualTranscript').value.trim();
+        state.busyAnalyze = true;
+        setBusy($('analyzeBtn'), true, '첨부 파일 확인 중…');
+        await attachmentQueue;
         var files = extractionAttachments();
-        if (!raw && !manual && !hasExtractionAttachments(files)) { setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, PDF 파일, 또는 캡처 이미지 중 하나를 넣어 주세요.'); return; }
+        if (!raw && !manual && !hasExtractionAttachments(files)) {
+          state.busyAnalyze = false;
+          setBusy($('analyzeBtn'), false, '유튜브 / PDF·문서·이미지 전략 분석하기');
+          setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, 문서 파일 또는 이미지를 넣어 주세요.'); return;
+        }
         writeLS(LS_KEYS.url, raw);
         var parsed = tools.parseVideoInputs(raw);
         state.extractionJobs = parsed.videos.map(function (video) { return Object.assign({}, video, { id: video.videoId, title: '', author: '', status: 'waiting', notes: [], signature: '', data: null, strategy: null }); });
@@ -4255,7 +4264,7 @@
           if (jobs.some(function (entry) { return entry.status === 'success'; })) refreshEvolution();
         } finally {
           state.busyAnalyze = false;
-          setBusy($('analyzeBtn'), false, '유튜브 / PDF 전략 분석하기');
+          setBusy($('analyzeBtn'), false, '유튜브 / PDF·문서·이미지 전략 분석하기');
           renderExtractionJobs();
           extractionSummary(true);
         }
@@ -4273,7 +4282,7 @@
           if (job.status === 'success') refreshEvolution();
         } finally {
           state.busyAnalyze = false;
-          setBusy($('analyzeBtn'), false, '유튜브 / PDF 전략 분석하기');
+          setBusy($('analyzeBtn'), false, '유튜브 / PDF·문서·이미지 전략 분석하기');
           renderExtractionJobs();
           extractionSummary(true);
         }
@@ -4449,6 +4458,8 @@
           if (sb.hasYoutube) sParts.push('유튜브 원문');
           if (sb.hasPdfText) sParts.push('PDF 텍스트');
           if (sb.hasPdfBinary) sParts.push('PDF 원본(AI 멀티모달)');
+          if (sb.hasDocuments) sParts.push('문서 ' + (Array.isArray(sb.documentNames) && sb.documentNames.length ? sb.documentNames.join(', ') : '첨부'));
+          if (sb.hasImages) sParts.push('이미지 ' + (Array.isArray(sb.imageNames) && sb.imageNames.length ? sb.imageNames.join(', ') : '첨부'));
           sbBox.appendChild(h('h4', '', '분석 출처: ' + (sParts.length ? sParts.join(' + ') : '최소 정보')));
           if (Array.isArray(sb.conflicts) && sb.conflicts.length) {
             sbBox.appendChild(h('p', 'sc-summary', '상충 주의: ' + sb.conflicts.join(' / ')));
@@ -6105,10 +6116,11 @@
           .catch(function (e) { setNotice('evoStatus', 'err', friendlyNetErr(e, USE_DIRECT_WORKER)); });
       }
 
-      /* ── PDF 업로드 & 클라이언트 추출 (PDF.js + Base64 폴백) ── */
+      /* ── 문서·이미지 업로드 & 클라이언트 추출 (PDF.js + 문서 텍스트/ZIP 파서) ── */
       var MAX_PDF_COUNT = 10;
       var MAX_PDF_UPLOAD_BYTES = 10 * 1024 * 1024;
       var MAX_PDF_BIN_BYTES = 6 * 1024 * 1024;
+      var attachmentQueue = Promise.resolve();
 
       function tryLoadPdfJs(cb) {
         /* v8.0 성능 봉인 해제: 브라우저 내 Mozilla PDF.js 고속 텍스트 추출 활성화 (스캔 PDF는 Base64 자동 폴백) */
@@ -6205,7 +6217,7 @@
           }
           var kb = Math.max(1, Math.round((Number(item.size) || 0) / 1024));
           info.appendChild(h('span', '', item.name + ' (' + kb + 'KB)'));
-          var badgeLabel = item.mode === 'image' ? '이미지 AI 분석' : (item.mode === 'binary' ? '원본 AI 분석' : '텍스트 추출');
+          var badgeLabel = item.mode === 'image' ? '이미지 AI 분석' : (item.kind === 'document' ? ((item.label || '문서') + (item.mode === 'binary' ? ' 원본 분석' : ' 텍스트')) : (item.mode === 'binary' ? '원본 AI 분석' : '텍스트 추출'));
           var badgeClass = 'pdf-badge' + (item.mode === 'binary' || item.mode === 'image' ? ' bin' : '');
           info.appendChild(h('span', badgeClass, badgeLabel));
           row.appendChild(info);
@@ -6220,53 +6232,65 @@
         });
       }
 
-      function handlePdfFiles(fileList) {
-        var files = Array.prototype.slice.call(fileList || []);
-        if (!files.length) return;
-        files.forEach(function (file) {
+      function processAttachment(file) {
+        return new Promise(function (resolve) {
+          var finished = false;
+          function done() { if (!finished) { finished = true; resolve(); } }
           if (state.pdfItems.length >= MAX_PDF_COUNT) {
-            setNotice('pdfStatus', 'warn', '문서·이미지는 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.');
-            return;
+            setNotice('pdfStatus', 'warn', '문서·이미지는 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.'); done(); return;
           }
-          var mime = String(file.type || '').toLowerCase();
-          var fname = String(file.name || '');
+          var mime = String(file.type || '').toLowerCase(), fname = String(file.name || '');
           var isPdf = mime === 'application/pdf' || /\.pdf$/i.test(fname);
           var isImg = /^image\/(png|jpeg|jpg|webp|gif)$/.test(mime) || /\.(png|jpe?g|webp|gif)$/i.test(fname);
-          if (!isPdf && !isImg) {
-            setNotice('pdfStatus', 'err', 'PDF 파일(.pdf) 또는 이미지(PNG·JPG·WebP·GIF)만 첨부할 수 있습니다.');
-            return;
+          var docs = window.YTStrategyDocuments;
+          var format = !isPdf && !isImg && docs ? docs.detect(fname, mime) : null;
+          if (!isPdf && !isImg && !format) {
+            setNotice('pdfStatus', 'err', '지원하지 않는 파일입니다. PDF·이미지·Word·Excel·PowerPoint·한글·Markdown·CSV·TXT 등을 첨부해 주세요.'); done(); return;
           }
           if (Number(file.size || 0) > MAX_PDF_UPLOAD_BYTES) {
-            setNotice('pdfStatus', 'err', '파일당 최대 10MB까지만 첨부할 수 있습니다.');
-            return;
+            setNotice('pdfStatus', 'err', '파일당 최대 10MB까지만 첨부할 수 있습니다.'); done(); return;
           }
           if (isImg) {
             var safeName = fname && fname !== 'image.png' ? fname : ('캡처이미지_' + (state.pdfItems.length + 1) + '.jpg');
             setNotice('pdfStatus', 'wait', '‘' + safeName + '’ 이미지를 최적화해 첨부 중…');
             compressImageToBase64(file, function (err, res) {
-              if (err || !res || !res.base64) { setNotice('pdfStatus', 'err', '이미지를 읽지 못했습니다.'); return; }
-              if (state.pdfItems.length >= MAX_PDF_COUNT) {
-                setNotice('pdfStatus', 'warn', '문서·이미지는 최대 ' + MAX_PDF_COUNT + '개까지 첨부할 수 있습니다.');
-                return;
-              }
+              if (err || !res || !res.base64) { setNotice('pdfStatus', 'err', '이미지를 읽지 못했습니다.'); done(); return; }
               state.pdfItems.push({ name: safeName, size: res.size, mode: 'image', mimeType: res.mimeType, base64: res.base64, previewUrl: res.previewUrl, text: '' });
-              renderPdfList();
-              setNotice('pdfStatus', 'ok', '📋 ‘' + safeName + '’ 이미지 첨부 완료! (' + state.pdfItems.length + '/' + MAX_PDF_COUNT + '개)');
+              renderPdfList(); setNotice('pdfStatus', 'ok', '📋 ‘' + safeName + '’ 이미지 첨부 완료! (' + state.pdfItems.length + '/' + MAX_PDF_COUNT + '개)'); done();
             });
             return;
           }
-          setNotice('pdfStatus', 'wait', '‘' + file.name + '’ 파일을 읽는 중…');
+          if (format) {
+            setNotice('pdfStatus', 'wait', '‘' + fname + '’ 문서 텍스트를 읽는 중…');
+            var read = typeof file.arrayBuffer === 'function' ? file.arrayBuffer() : new Promise(function (ok, fail) { var reader = new FileReader(); reader.onload = function () { ok(reader.result); }; reader.onerror = fail; reader.readAsArrayBuffer(file); });
+            read.then(function (buffer) { return docs.parse(new Uint8Array(buffer), fname, mime); })
+              .then(function (result) {
+                state.pdfItems.push({ name: fname, size: file.size, kind: 'document', mode: 'text', mimeType: result.mimeType, format: result.format, label: result.label, text: result.text });
+                renderPdfList(); setNotice('pdfStatus', 'ok', '‘' + fname + '’ ' + result.label + ' 텍스트 추출 완료 (' + state.pdfItems.length + '/' + MAX_PDF_COUNT + '개)'); done();
+              })
+              .catch(function (err) {
+                if (err && err.message === 'zip_unavailable' && Number(file.size || 0) <= MAX_PDF_BIN_BYTES) {
+                  readFileAsBase64(file, function (readErr, b64) {
+                    if (readErr || !b64) { setNotice('pdfStatus', 'err', docs.message(err)); done(); return; }
+                    state.pdfItems.push({ name: fname, size: file.size, kind: 'document', mode: 'binary', mimeType: format.mime, format: format.extension, label: format.label, base64: b64, text: '' });
+                    renderPdfList(); setNotice('pdfStatus', 'ok', '‘' + fname + '’ 원본 문서로 첨부했습니다. 서버에서 텍스트를 추출합니다.'); done();
+                  });
+                  return;
+                }
+                setNotice('pdfStatus', 'err', '‘' + fname + '’ ' + docs.message(err)); done();
+              });
+            return;
+          }
+          setNotice('pdfStatus', 'wait', '‘' + fname + '’ PDF를 읽는 중…');
           tryLoadPdfJs(function (pdfjsLib) {
             var fallbackBinary = function () {
               if (Number(file.size || 0) > MAX_PDF_BIN_BYTES) {
-                setNotice('pdfStatus', 'warn', '텍스트 추출이 불가능한 대용량 파일입니다(원본 AI 분석은 6MB 이하 지원).');
-                return;
+                setNotice('pdfStatus', 'warn', '텍스트 추출이 불가능한 대용량 파일입니다(원본 AI 분석은 6MB 이하 지원).'); done(); return;
               }
               readFileAsBase64(file, function (err, b64) {
-                if (err || !b64) { setNotice('pdfStatus', 'err', 'PDF 파일을 읽지 못했습니다.'); return; }
-                state.pdfItems.push({ name: file.name, size: file.size, mode: 'binary', base64: b64, text: '' });
-                renderPdfList();
-                setNotice('pdfStatus', 'ok', '‘' + file.name + '’ 원본 AI 분석 모드로 첨부했습니다.');
+                if (err || !b64) { setNotice('pdfStatus', 'err', 'PDF 파일을 읽지 못했습니다.'); done(); return; }
+                state.pdfItems.push({ name: fname, size: file.size, mode: 'binary', base64: b64, text: '' });
+                renderPdfList(); setNotice('pdfStatus', 'ok', '‘' + fname + '’ 원본 AI 분석 모드로 첨부했습니다.'); done();
               });
             };
             if (!pdfjsLib || typeof pdfjsLib.getDocument !== 'function') { fallbackBinary(); return; }
@@ -6274,28 +6298,27 @@
             reader.onload = function () {
               pdfjsLib.getDocument({ data: new Uint8Array(reader.result) }).promise
                 .then(function (pdf) {
-                  var pages = Math.min(pdf.numPages || 1, 20);
-                  var jobs = [];
-                  for (var p = 1; p <= pages; p++) {
-                    jobs.push(pdf.getPage(p).then(function (pg) {
-                      return pg.getTextContent().then(function (tc) {
-                        return tc.items.map(function (it) { return it.str || ''; }).join(' ');
-                      });
-                    }));
-                  }
+                  var pages = Math.min(pdf.numPages || 1, 20), jobs = [];
+                  for (var p = 1; p <= pages; p++) jobs.push(pdf.getPage(p).then(function (pg) { return pg.getTextContent().then(function (tc) { return tc.items.map(function (it) { return it.str || ''; }).join(' '); }); }));
                   return Promise.all(jobs).then(function (texts) {
                     var joined = texts.join('\n').replace(/\s+/g, ' ').trim();
                     if (joined.length < 40) { fallbackBinary(); return; }
-                    state.pdfItems.push({ name: file.name, size: file.size, mode: 'text', text: joined.slice(0, 16000), pages: pdf.numPages || pages });
-                    renderPdfList();
-                    setNotice('pdfStatus', 'ok', '‘' + file.name + '’ ' + (pdf.numPages || pages) + '페이지 텍스트 추출 완료(' + joined.length + '자).');
+                    state.pdfItems.push({ name: fname, size: file.size, mode: 'text', text: joined.slice(0, 16000), pages: pdf.numPages || pages });
+                    renderPdfList(); setNotice('pdfStatus', 'ok', '‘' + fname + '’ ' + (pdf.numPages || pages) + '페이지 텍스트 추출 완료(' + joined.length + '자).'); done();
                   });
-                })
-                .catch(fallbackBinary);
+                }).catch(fallbackBinary);
             };
             reader.onerror = fallbackBinary;
             reader.readAsArrayBuffer(file);
           });
+        });
+      }
+
+      function handlePdfFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []);
+        if (!files.length) return;
+        files.forEach(function (file) {
+          attachmentQueue = attachmentQueue.then(function () { return processAttachment(file); }).catch(function () { setNotice('pdfStatus', 'err', '첨부 파일을 읽지 못했습니다. 다시 시도해 주세요.'); });
         });
       }
 
@@ -8558,7 +8581,7 @@
         if ($('evoSelfTestBtn')) $('evoSelfTestBtn').addEventListener('click', runEvoSelfTest);
 
         if ($('pdfDropZone') && $('pdfFileInput')) {
-          $('pdfDropZone').addEventListener('click', function () { $('pdfFileInput').click(); });
+          $('pdfDropZone').addEventListener('click', function (ev) { if (ev.target !== $('pdfFileInput')) $('pdfFileInput').click(); });
           $('pdfDropZone').addEventListener('keydown', function (ev) {
             if (ev && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); $('pdfFileInput').click(); }
           });
