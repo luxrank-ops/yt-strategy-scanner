@@ -342,6 +342,12 @@
       var nameEl = document.createElement('strong');
       nameEl.style.fontSize = '14px';
       nameEl.textContent = it.name + ' (' + it.code + ') · ' + fmtMoney(it.price, mkt) + ' (' + (it.changePct >= 0 ? '+' : '') + it.changePct + '%)';
+      var tfPill = document.createElement('span');
+      tfPill.className = 'conf-pill';
+      tfPill.style.cssText = 'background:rgba(147,51,234,0.25);color:#d8b4fe;border:1px solid rgba(168,85,247,0.4);font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;';
+      tfPill.textContent = '⏱️ 5분봉 데이';
+      left.appendChild(nameEl);
+      left.appendChild(tfPill);
       var tierPill = document.createElement('span');
       tierPill.className = 'conf-pill';
       tierPill.textContent = '등급 ' + it.tier + ' (' + it.score + '점)';
@@ -431,7 +437,10 @@
           sellTarget: p.tp1Split,
           takeProfit: p.tp2Final,
           stopLoss: p.stopLoss,
-          strategyName: 'FVG SMC Pro 1:2 (' + it.tier + ')'
+          strategyName: 'FVG SMC Pro 1:2 (' + it.tier + ')',
+          strategyType: 'DAY_TRADING',
+          isDayTrading: true,
+          timeframe: '5m'
         };
       }
 

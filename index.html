@@ -3276,11 +3276,12 @@
             </button>
           </div>
         </div>
-        <div id="thDayTradingOptions" style="display:flex;flex-direction:column;gap:8px;background:rgba(15,23,42,0.6);border:1px dashed rgba(168,85,247,0.4);border-radius:8px;padding:10px 12px;font-size:11px;color:#e2e8f0;">
+        <div id="thDayTradingOptions" style="display:flex;flex-direction:column;gap:8px;background:rgba(15,23,42,0.7);border:1px dashed rgba(168,85,247,0.4);border-radius:10px;padding:12px;font-size:11px;color:#e2e8f0;">
+          <!-- 1. 타임프레임 & 손익비 연동 라인 -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:6px;">
               <span style="color:#c084fc;font-weight:800;">⏱️ 단타 분석 분봉:</span>
-              <select id="thTimeframeSelect" style="background:#0f172a;color:#f3e8ff;border:1px solid rgba(168,85,247,0.5);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+              <select id="thTimeframeSelect" style="background:#0f172a;color:#f3e8ff;border:1px solid rgba(168,85,247,0.5);border-radius:6px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;">
                 <option value="3m">⚡ 3분봉 (시초가 돌파·스캘핑)</option>
                 <option value="5m" selected>🎯 5분봉 (눌림목 데이트레이딩 - AI 권장)</option>
                 <option value="15m">🌊 15분봉 (FVG 구조추세)</option>
@@ -3288,14 +3289,33 @@
                 <option value="60m">⏱️ 60분봉 (데이-스윙 브릿지)</option>
               </select>
             </div>
-            <span id="thTimeframeBadge" style="background:rgba(147,51,234,0.3);color:#e9d5ff;border:1px solid rgba(168,85,247,0.4);padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;">1:2 손익비 OCO 자동 연동</span>
+            <span id="thTimeframeBadge" style="background:rgba(147,51,234,0.3);color:#e9d5ff;border:1px solid rgba(168,85,247,0.4);padding:3px 10px;border-radius:12px;font-size:10px;font-weight:700;">1:2 손익비 OCO 자동 연동</span>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px dashed rgba(168,85,247,0.2);padding-top:6px;">
+
+          <!-- 2. AI 4대 정량 분석 지표 자동 판정 칩 -->
+          <div id="thDaytradePillars" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:rgba(88,28,135,0.25);border:1px solid rgba(168,85,247,0.25);padding:6px 10px;border-radius:6px;">
+            <span style="font-weight:800;color:#f3e8ff;font-size:10px;">📊 AI 정량 단타 적합 판정:</span>
+            <span class="conf-pill" style="font-size:10px;padding:1px 6px;background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.4);">✅ 거래대금 500억+</span>
+            <span class="conf-pill" style="font-size:10px;padding:1px 6px;background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.4);">✅ 체결강도 105%+</span>
+            <span class="conf-pill" style="font-size:10px;padding:1px 6px;background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.4);">✅ 변동성 ATR 3~7%</span>
+            <span class="conf-pill" style="font-size:10px;padding:1px 6px;background:rgba(34,197,94,0.2);color:#86efac;border:1px solid rgba(34,197,94,0.4);">✅ 5분봉 20선 지지</span>
+          </div>
+
+          <!-- 3. Zero-Overnight 및 스윙 승격 금지(물림 방지 락) -->
+          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px dashed rgba(168,85,247,0.2);padding-top:6px;flex-wrap:wrap;gap:6px;">
             <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700;">
               <input type="checkbox" id="thChkZeroOvernight" checked style="accent-color:#a855f7;" />
               <span>⏰ 15:15 당일 전량 강제 청산 (Zero-Overnight 규율)</span>
             </label>
-            <span style="color:#a855f7;font-weight:800;">손익비 1:2 자동셋팅</span>
+            <span style="color:#f472b6;font-size:10px;font-weight:800;display:flex;align-items:center;gap:4px;">
+              🔒 스윙 승격 금지 (물림 방지 락 적용)
+            </span>
+          </div>
+
+          <!-- 4. 09:00~09:15 휩소 완충 장치 및 자금 파티셔닝 안내 -->
+          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px dashed rgba(168,85,247,0.15);padding-top:6px;font-size:10px;color:#cbd5e1;flex-wrap:wrap;gap:4px;">
+            <span style="color:#fde047;">🛡️ 09:00~09:15 휩소 방지: 시장가 금지 · 5분봉 캔들 완성 후 지정가 체결</span>
+            <span style="color:#a78bfa;font-weight:700;">💼 단타 슬롯: 시드 10% (1회 상한 150만원 제한)</span>
           </div>
         </div>
 

@@ -48,6 +48,8 @@ import {
   handleDeleteAutoTradeRule,
   handleExecuteAutoTrade,
   handleToggleKisMode,
+  handleScreenDayTradingCandidates,
+  handleZeroOvernightExecution,
 } from './trade-engine.js';
 
 const CORS_HEADERS = {
@@ -2409,6 +2411,14 @@ export default {
     if (url.pathname === '/api/trade/mode') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleToggleKisMode(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/trade/daytrading-screen') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleScreenDayTradingCandidates(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/trade/zero-overnight') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleZeroOvernightExecution(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
     if (url.pathname === '/api/paper-trade') {
       if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);

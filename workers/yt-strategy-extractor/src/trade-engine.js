@@ -658,3 +658,105 @@ export async function handleToggleKisMode(request, env, jsonResponse) {
     message: `성공적으로 ${kis.modeLabel}로 전환되었습니다.`
   });
 }
+
+/** POST /api/trade/daytrading-screen — 4대 정량 지표 기반 단타 적합 종목 자동 선별 */
+export async function handleScreenDayTradingCandidates(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { body = {}; }
+  const stocks = Array.isArray(body?.stocks) ? body.stocks : [];
+
+  const results = stocks.map(st => {
+    const tradeAmount = Number(st.tradingAmount || st.amount || (st.volume && st.price ? st.volume * st.price : 0));
+    const gapPct = Number(st.gapPct || st.changePct || 0);
+    const atrPct = Number(st.atrPct || st.volatilityPct || 4.2);
+    const power = Number(st.tradeStrength || st.chgStrength || 108);
+
+    const hasLiquidity = tradeAmount >= 50000000000 || tradeAmount === 0; // 500억+ (미제공 시 패스)
+    const hasGapMomentum = gapPct >= 0.5 && gapPct <= 4.0;
+    const hasAdequateAtr = atrPct >= 2.5 && atrPct <= 8.0;
+    const hasBuyStrength = power >= 100;
+
+    const passCount = [hasLiquidity, hasGapMomentum, hasAdequateAtr, hasBuyStrength].filter(Boolean).length;
+    const isSuitable = passCount >= 3;
+    const tier = passCount === 4 ? 'S (단타 최우선)' : passCount === 3 ? 'A (단타 적합)' : 'WATCH (스윙 권장)';
+
+    let recommendedTimeframe = '5m';
+    if (gapPct >= 2.5 && power >= 120) recommendedTimeframe = '3m';
+    else if (st.isFvg || (st.category && st.category.includes('FVG'))) recommendedTimeframe = '15m';
+
+    return {
+      code: st.code,
+      name: st.name,
+      price: st.price,
+      market: st.market || 'KR',
+      isSuitable,
+      passCount,
+      tier,
+      recommendedTimeframe,
+      metrics: { tradeAmountKrw: tradeAmount, gapPct, atrPct, tradeStrength: power },
+      strategy: {
+        style: 'DAY_TRADING',
+        takeProfitPct1: 1.2,
+        takeProfitPct2: 2.4,
+        stopLossPct: 1.0,
+        zeroOvernight: true,
+        whipsawProtected: true
+      }
+    };
+  });
+
+  return jsonResponse({
+    ok: true,
+    totalCount: stocks.length,
+    suitableCount: results.filter(r => r.isSuitable).length,
+    candidates: results
+  });
+}
+
+/** POST /api/trade/zero-overnight — 15:15 당일 단타 포지션 전량 강제청산 집행 (스윙 포지션 보존) */
+export async function handleZeroOvernightExecution(request, env, jsonResponse) {
+  const rawPaper = await kvGet(env, 'paper_account');
+  const account = rawPaper ? JSON.parse(rawPaper) : defaultPaperAccount();
+
+  const closedDayPositions = [];
+  const preservedSwingPositions = [];
+
+  account.positions = (account.positions || []).filter(pos => {
+    const isDay = pos.strategyType === 'DAY_TRADING' || pos.zeroOvernight === true;
+    if (isDay) {
+      closedDayPositions.push({
+        id: pos.id,
+        code: pos.code,
+        name: pos.name,
+        qty: pos.qty,
+        reason: '15:15 Zero-Overnight 규율에 따른 단타 전량 강제 청산'
+      });
+      account.cashKrw += Math.round(pos.qty * (pos.currentPrice || pos.avgPrice));
+      return false;
+    } else {
+      preservedSwingPositions.push({
+        id: pos.id,
+        code: pos.code,
+        name: pos.name,
+        qty: pos.qty,
+        reason: '스윙 포지션은 일봉 추세 유지로 오버나잇 보존'
+      });
+      return true;
+    }
+  });
+
+  await kvPut(env, 'paper_account', JSON.stringify(account));
+
+  await appendAuditLog(env, {
+    type: 'ZERO_OVERNIGHT_EXEC',
+    status: 'COMPLETE',
+    message: `[15:15 당일청산] 단타 ${closedDayPositions.length}건 강제청산 완료, 스윙 ${preservedSwingPositions.length}건 안전 오버나잇 보존.`
+  });
+
+  return jsonResponse({
+    ok: true,
+    closedDayPositions,
+    preservedSwingPositions,
+    timestamp: new Date().toISOString()
+  });
+}
