@@ -4,6 +4,7 @@
 // KV Binding: LEARNING_KV
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
+import '../../../js/strategy-inputs.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
   generateAndStoreFvgDailyReport,
@@ -61,6 +62,7 @@ const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
 const MAX_TRANSCRIPT_CHARS = 16000;
 const MAX_LESSONS = 15;
+const { parseYouTubeId, parseVideoInputs, splitMemoBlocks, matchMemoBlocks, memoText, publicMemos } = globalThis.YTStrategyInputs;
 const KEYWORDS_RE = /(매수|매도|손절|익절|RSI|이평|이동평균|거래량|돌파|눌림|분할|조건|비중|골든크로스|정배열|지지|저항)/gi;
 
 const MA_CANON = {
@@ -216,29 +218,6 @@ function normalizeAuthorKey(author) {
     .replace(/\s+/g, '_')
     .replace(/[^a-z0-9가-힣_-]/g, '')
     .slice(0, 60);
-}
-
-function parseYouTubeId(rawUrl) {
-  const s = String(rawUrl || '').trim();
-  if (!s) return null;
-  try {
-    const u = new URL(s);
-    const host = u.hostname.replace(/^www\./, '').replace(/^m\./, '');
-    if (host === 'youtu.be') {
-      const id = u.pathname.split('/').filter(Boolean)[0];
-      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
-    }
-    if (host === 'youtube.com' || host === 'music.youtube.com' || host === 'youtube-nocookie.com') {
-      const v = u.searchParams.get('v');
-      if (v && /^[A-Za-z0-9_-]{6,20}$/.test(v)) return v;
-      const parts = u.pathname.split('/').filter(Boolean);
-      if (parts.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(parts[0])) {
-        return /^[A-Za-z0-9_-]{6,20}$/.test(parts[1]) ? parts[1] : null;
-      }
-    }
-  } catch { /* not a URL */ }
-  if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
-  return null;
 }
 
 function decodeHtmlEntities(str) {
@@ -522,13 +501,13 @@ const BROWSER_HEADERS = {
   'Accept-Language': 'ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7',
 };
 
-async function fetchOEmbed(videoId) {
+async function fetchOEmbed(videoId, timeoutMs = 6000) {
   try {
     const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
     const res = await fetchWithTimeout(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
       { headers: { ...BROWSER_HEADERS, Accept: 'application/json' } },
-      6000
+      timeoutMs
     );
     if (!res.ok) return null;
     const data = await res.json();
@@ -568,11 +547,11 @@ async function fetchCaptionText(baseUrl) {
   } catch { return ''; }
 }
 
-async function fetchYouTubeDataApi(videoId, apiKey) {
+async function fetchYouTubeDataApi(videoId, apiKey, timeoutMs = 6500) {
   if (!apiKey) return null;
   try {
     const u = `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(apiKey)}`;
-    const res = await fetchWithTimeout(u, { headers: { Accept: 'application/json' } }, 6500);
+    const res = await fetchWithTimeout(u, { headers: { Accept: 'application/json' } }, timeoutMs);
     if (!res.ok) return null;
     const data = await res.json();
     const snip = data?.items?.[0]?.snippet;
@@ -585,6 +564,41 @@ async function fetchYouTubeDataApi(videoId, apiKey) {
       thumbnailUrl: String(thumb),
     };
   } catch { return null; }
+}
+
+async function fetchWatchTitle(videoId) {
+  try {
+    const res = await fetchWithTimeout(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}&hl=ko`, { headers: { ...BROWSER_HEADERS, Accept: 'text/html' } }, 4000);
+    if (!res.ok) return null;
+    const html = await res.text();
+    const match = html.match(/<meta[^>]+(?:property|name)=["'](?:og:title|title)["'][^>]+content=["']([^"']*)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']*)["'][^>]+(?:property|name)=["'](?:og:title|title)["']/i);
+    return match ? { title: decodeHtmlEntities(match[1]).slice(0, 200) } : null;
+  } catch { return null; }
+}
+
+async function fetchYouTubeTitle(videoId, env) {
+  const jobs = [fetchOEmbed(videoId, 4000)];
+  if (env?.YOUTUBE_API_KEY) jobs.push(fetchYouTubeDataApi(videoId, env.YOUTUBE_API_KEY, 4000));
+  const sources = await Promise.all(jobs);
+  const oembed = sources[0];
+  const api = env?.YOUTUBE_API_KEY ? sources[1] : null;
+  const title = api?.title || oembed?.title || '';
+  if (title) return { title, author: api?.author || oembed?.author || '', thumbnailUrl: api?.thumbnailUrl || oembed?.thumbnailUrl || '' };
+  return await fetchWatchTitle(videoId) || { title: '', author: '', thumbnailUrl: '' };
+}
+
+async function resolveVideoTitles(videos, env) {
+  const result = [];
+  for (let i = 0; i < videos.length; i += 3) {
+    const chunk = videos.slice(i, i + 3);
+    const resolved = await Promise.all(chunk.map(async (video) => {
+      try { return { ...video, ...(await fetchYouTubeTitle(video.videoId, env)) }; }
+      catch { return { ...video, title: '', author: '', thumbnailUrl: '' }; }
+    }));
+    result.push(...resolved);
+  }
+  return result;
 }
 
 async function fetchInnertubePlayer(videoId) {
@@ -1093,22 +1107,112 @@ function sanitizeStrategy(raw, ctx) {
   return { strategy, notes };
 }
 
-async function handleExtract(request, env) {
-  const startedAt = Date.now();
-  const TOTAL_BUDGET_MS = 23000;
+function inputVideoList(body) {
+  const values = [];
+  if (body?.url) values.push(body.url);
+  if (Array.isArray(body?.urls)) values.push(...body.urls);
+  else if (body?.urls) values.push(body.urls);
+  return parseVideoInputs(values);
+}
 
+function emptyPdfInputs() { return { pdfText: '', pdfNames: [], pdfFiles: [] }; }
+function emptyImageInputs() { return { imageFiles: [], imageNames: [] }; }
+
+function publicUnmatched(notes) {
+  return publicMemos(notes).map((note, index) => ({ ...note, reason: String(notes[index]?.reason || '').slice(0, 40), candidates: Array.isArray(notes[index]?.candidates) ? notes[index].candidates.slice(0, 20) : [] }));
+}
+
+function memoSignature(notes) { return (Array.isArray(notes) ? notes : []).map((note) => `${note.id}:${note.method || ''}:${note.text || ''}`).join('\n'); }
+
+async function handleExtract(request, env) {
   let body;
   try { body = await readJsonLimited(request, 24 * 1024 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 10MB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
-  const url = String(body?.url || '').trim();
+  const parsed = inputVideoList(body);
+  const rawUrl = String(body?.url || '').trim();
   const manualTranscript = String(body?.manualTranscript || '').trim();
   const pdfCheck = validatePdfInputs(body);
-  if (pdfCheck.error) {
-    return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
-  }
+  if (pdfCheck.error) return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
   const imgCheck = validateImageInputs(body);
-  if (imgCheck.error) {
-    return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
+  if (imgCheck.error) return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
+  const hasAttachments = Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length);
+  if (!parsed.videos.length && !manualTranscript && !hasAttachments) {
+    if (parsed.invalid.length) return jsonResponse({ error: 'invalid_url', message: '유효한 유튜브 영상 URL이 아닙니다.', invalid: parsed.invalid }, 400);
+    return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, PDF 파일, 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
+  if (parsed.videos.length > 1 || (parsed.videos.length && parsed.invalid.length)) {
+    return handleBatchExtract({ ...body, manualTranscript }, parsed, pdfCheck, imgCheck, env);
+  }
+  if (parsed.videos.length === 1) {
+    const video = parsed.videos[0];
+    const blocks = splitMemoBlocks(manualTranscript);
+    const autoMemo = body?.memoMode !== 'selected' && (blocks.length > 1 || blocks.some((block) => block.title || block.videoId || block.videoIds?.length > 1));
+    return extractSingle({ ...body, url: video.inputUrl, manualTranscript }, env, { pdfCheck, imgCheck, video, autoMemo, overrides: body?.memoOverrides, matchedMemos: body?.memoMode === 'selected' ? publicMemos(body?.matchedMemos) : [] });
+  }
+  return extractSingle({ ...body, url: '', manualTranscript }, env, { pdfCheck, imgCheck, invalid: parsed.invalid });
+}
+
+async function handleVideoMetadata(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 65536); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: '영상 URL 목록을 JSON으로 보내 주세요.' }, e.status || 400); }
+  const parsed = inputVideoList(body);
+  if (!parsed.videos.length) return jsonResponse({ error: 'missing_input', message: '유효한 유튜브 영상 URL을 입력해 주세요.', invalid: parsed.invalid }, 400);
+  const videos = await resolveVideoTitles(parsed.videos, env);
+  return jsonResponse({ videos, invalid: parsed.invalid, duplicates: parsed.duplicates });
+}
+
+async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, env) {
+  const videos = await resolveVideoTitles(parsed.videos, env);
+  let blocks = splitMemoBlocks(body.manualTranscript, videos);
+  let matching = matchMemoBlocks(blocks, videos, body?.memoOverrides);
+  const allowAttachments = videos.length === 1;
+  const jobs = new Map();
+  const run = async (video) => {
+    const notes = matching.byVideo[video.videoId] || [];
+    const options = { video, matchedMemos: notes, pdfCheck: allowAttachments ? pdfCheck : emptyPdfInputs(), imgCheck: allowAttachments ? imgCheck : emptyImageInputs(), memoMode: 'selected' };
+    try {
+      const response = await extractSingle({ ...body, url: video.inputUrl, manualTranscript: memoText(notes), memoMode: 'selected' }, env, options);
+      const data = await response.json();
+      if (data.video?.title) { video.title = data.video.title; video.author = data.video.author || video.author; }
+      return { ...data, status: response.ok ? 'success' : 'error', ok: response.ok, video: { ...video, ...(data.video || {}) }, matchedMemos: publicMemos(notes) };
+    } catch (e) {
+      return { status: 'error', ok: false, error: 'internal_error', message: String(e?.message || e).slice(0, 300), video, matchedMemos: publicMemos(notes) };
+    }
+  };
+  for (const video of videos) {
+    const notes = matching.byVideo[video.videoId] || [];
+    jobs.set(video.videoId, { result: await run(video), signature: memoSignature(notes) });
+  }
+  blocks = splitMemoBlocks(body.manualTranscript, videos);
+  matching = matchMemoBlocks(blocks, videos, body?.memoOverrides);
+  for (const video of videos) {
+    const previous = jobs.get(video.videoId);
+    const notes = matching.byVideo[video.videoId] || [];
+    if (previous.result.ok && memoSignature(notes) !== previous.signature) jobs.set(video.videoId, { result: await run(video), signature: memoSignature(notes) });
+  }
+  const results = videos.map((video) => jobs.get(video.videoId).result);
+  parsed.invalid.forEach((entry) => results.push({ status: 'error', ok: false, error: 'invalid_url', message: entry.message, input: entry.input, video: { title: '', url: entry.input, videoId: null } }));
+  const succeeded = results.filter((result) => result.ok).length;
+  const attachmentsSkipped = !allowAttachments && Boolean(pdfCheck.pdfText || pdfCheck.pdfFiles.length || imgCheck.imageFiles.length);
+  return jsonResponse({
+    batch: true,
+    results,
+    duplicates: parsed.duplicates,
+    invalid: parsed.invalid,
+    unmatchedMemos: publicUnmatched(matching.unmatched),
+    attachmentsSkipped,
+    summary: { total: results.length, succeeded, failed: results.length - succeeded, duplicates: parsed.duplicates.length, invalid: parsed.invalid.length, unmatchedMemos: matching.unmatched.length },
+  });
+}
+
+async function extractSingle(body, env, options = {}) {
+  const startedAt = Date.now();
+  const TOTAL_BUDGET_MS = 23000;
+  const url = String(body?.url || '').trim();
+  let manualTranscript = String(body?.manualTranscript || '').trim();
+  const pdfCheck = options.pdfCheck || validatePdfInputs(body);
+  const imgCheck = options.imgCheck || validateImageInputs(body);
+  if (pdfCheck.error) return jsonResponse({ error: pdfCheck.error, message: pdfCheck.message }, pdfCheck.status || 400);
+  if (imgCheck.error) return jsonResponse({ error: imgCheck.error, message: imgCheck.message }, imgCheck.status || 400);
   const { pdfText, pdfNames, pdfFiles } = pdfCheck;
   const { imageFiles, imageNames } = imgCheck;
   const hasPdfText = Boolean(pdfText);
@@ -1117,15 +1221,33 @@ async function handleExtract(request, env) {
   if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages) {
     return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, PDF 파일, 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
-  if (!env.GEMINI_API_KEY) {
-    return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
-  }
+  if (!env.GEMINI_API_KEY) return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
 
   const videoId = parseYouTubeId(url);
   const meta = videoId ? await fetchYouTubeMeta(videoId, env) : {
     title: '', author: '', description: '', hasTranscript: false, transcriptSource: 'none',
     transcript: '', captionLang: '', captionKind: '', thumbnailUrl: '', watchStatus: null, metaSource: 'none',
   };
+  if (options.video?.title && !meta.title) meta.title = options.video.title;
+  if (options.video?.author && !meta.author) meta.author = options.video.author;
+  if (options.video?.thumbnailUrl && !meta.thumbnailUrl) meta.thumbnailUrl = options.video.thumbnailUrl;
+  if (videoId && !meta.title && !meta.description && !meta.hasTranscript && (meta.watchStatus === 404 || meta.watchStatus === 410) && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages) {
+    return jsonResponse({ error: 'video_unavailable', message: '영상을 찾을 수 없거나 비공개·삭제된 영상입니다. URL을 확인해 주세요.', video: { title: '', url: `https://www.youtube.com/watch?v=${videoId}`, inputUrl: options.video?.inputUrl || url, videoId } }, 404);
+  }
+
+  let matchedMemos = Array.isArray(options.matchedMemos) ? options.matchedMemos : [];
+  let unmatchedMemos = [];
+  if (options.autoMemo && videoId) {
+    const blocks = splitMemoBlocks(manualTranscript, [{ videoId, title: meta.title }]);
+    const matching = matchMemoBlocks(blocks, [{ videoId, title: meta.title }], options.overrides);
+    matchedMemos = matching.byVideo[videoId] || [];
+    unmatchedMemos = matching.unmatched;
+    manualTranscript = memoText(matchedMemos);
+  } else if (body?.memoMode === 'selected' && !matchedMemos.length && manualTranscript) {
+    matchedMemos = splitMemoBlocks(manualTranscript).map((block) => ({ ...block, method: 'manual' }));
+  } else if (manualTranscript && videoId && !matchedMemos.length) {
+    matchedMemos = splitMemoBlocks(manualTranscript).map((block) => ({ ...block, method: 'single' }));
+  }
 
   const learning = await loadLearningContext(env, videoId, meta.author);
   const evoState = await loadEvolutionState(env);
@@ -1137,6 +1259,7 @@ async function handleExtract(request, env) {
     title: meta.title,
     author: meta.author,
     url: videoId ? `https://www.youtube.com/watch?v=${videoId}` : (url || ''),
+    inputUrl: options.video?.inputUrl || (videoId ? url : ''),
     videoId: videoId || null,
     thumbnailUrl: meta.thumbnailUrl || null,
     hasTranscript: Boolean(meta.hasTranscript),
@@ -1202,13 +1325,14 @@ async function handleExtract(request, env) {
       hasPdfBinary,
       message: suggestionMap[reason] || 'Gemini API 호출에 실패했습니다.',
       details: errors.map((e) => e.slice(0, 200)),
+      video,
     }, 502);
   }
 
   let parsed = parseJsonLoose(rawText);
   if (!parsed) {
     await recordEvolutionAfterRun(env, { qualityReport: null, strategy: null, ctx: { hasTranscript: meta.hasTranscript, manualTranscript: Boolean(manualTranscript) }, parseFailed: true, usedFallback: false });
-    return jsonResponse({ error: 'parse_failed', message: 'Gemini 응답을 JSON으로 해석하지 못했습니다.', raw: rawText.slice(0, 500) }, 502);
+    return jsonResponse({ error: 'parse_failed', message: 'Gemini 응답을 JSON으로 해석하지 못했습니다.', raw: rawText.slice(0, 500), video }, 502);
   }
 
   const ctx = {
@@ -1290,6 +1414,11 @@ async function handleExtract(request, env) {
     pdfNames,
     conflicts: sanitizeStringList(parsed.conflicts, 5, 140),
   };
+  if (videoId) {
+    strategy.sourceUrl = video.inputUrl || video.url;
+    strategy.sourceVideoTitle = video.title || '';
+  }
+  if (matchedMemos.length) strategy.matchedMemos = publicMemos(matchedMemos);
 
   return jsonResponse({
     version: VERSION,
@@ -1311,6 +1440,9 @@ async function handleExtract(request, env) {
       savedToKv,
     },
     video,
+    matchedMemos: publicMemos(matchedMemos),
+    unmatchedMemos: publicUnmatched(unmatchedMemos),
+    invalid: options.invalid || [],
     model: usedModel,
     extractedAt: new Date().toISOString(),
   });
@@ -2150,7 +2282,7 @@ export default {
         model: PRIMARY_MODEL,
         fallbackModels: MODELS.slice(1),
         endpoints: [
-          'GET /', 'POST /api/extract-strategy', 'POST /api/feedback', 'GET /api/learning-stats',
+          'GET /', 'POST /api/extract-strategy', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
           'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
@@ -2334,6 +2466,12 @@ export default {
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }
+    }
+
+    if (url.pathname === '/api/extract-video-metadata') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleVideoMetadata(request, env); }
+      catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname === '/api/feedback') {

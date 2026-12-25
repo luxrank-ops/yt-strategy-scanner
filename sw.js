@@ -14,6 +14,7 @@ const CDN_CACHE_NAME = 'yt-strategy-scanner-cdn-v21.0';
 const APP_SHELL = [
   './',
   './index.html',
+  './js/strategy-inputs.js',
   './js/security-alerts.js',
   './js/backtest-ui.js',
   './js/huggingface-ui.js',

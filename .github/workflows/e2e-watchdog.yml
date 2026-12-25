@@ -33,6 +33,15 @@ jobs:
           npm install --no-save playwright
           npx playwright install chromium --with-deps
 
+      - name: Install extraction Worker dependencies
+        run: npm install --prefix workers/yt-strategy-extractor --no-package-lock
+
+      - name: Test multi-video extraction and memo matching (unit + mocked Worker)
+        run: npm test --prefix workers/yt-strategy-extractor
+
+      - name: Test multi-video extraction in the PWA (mocked API)
+        run: node --test tests/strategy-extraction-ui.spec.mjs
+
       - name: Wait for Worker edge propagation on push
         if: github.event_name == 'push'
         run: sleep 25

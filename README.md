@@ -9,6 +9,11 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 - **매매법 보관함**: 서버 동기화 + 불러오기 시 **사용설명법 메모 자동 채움** + 초기 시드 백업(`data/strategies-seed-35.json`, 35건)
 - **최신 Worker 소스 포함**: `workers/yt-strategy-extractor` (v7.1 `inlineData` 수정본), `workers/toss-strategy-scanner` (v7)
 
+## 매매법 추출 운영 지침
+- 여러 유튜브 URL은 줄바꿈·쉼표·공백으로 입력하며, 중복 영상은 한 번만 처리합니다. 각 영상은 별도 매매법으로 추출되고 실패한 영상이 있어도 나머지는 계속 처리합니다.
+- 여러 메모는 제목·번호·줄바꿈으로 구분합니다. 영상 URL을 우선하고, 제목·고유 키워드가 명확할 때만 매칭하며 불명확한 메모는 직접 지정할 수 있습니다. 메모가 없는 영상은 영상만으로 분석합니다.
+- 결과마다 원본 제목·URL과 반영된 메모를 확인할 수 있습니다. 상세 운영 규칙과 검증 항목은 [운영 지침](OPERATING_GUIDELINES.md)을 참고하세요.
+
 ## 3단계 배포 & 앱 설치
 1. **GitHub 저장소 업로드**: 새 저장소(예: `yt-strategy-scanner`)를 만들고 이 폴더의 모든 파일을 `main` 브랜치에 push / 업로드합니다.
 2. **Pages 켜기**: GitHub 저장소 **Settings → Pages → Source**에서 **GitHub Actions**를 선택하면 자동 배포(`.github/workflows/deploy-pages.yml`)가 실행됩니다.
