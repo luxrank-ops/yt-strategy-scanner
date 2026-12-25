@@ -3235,6 +3235,24 @@
       <!-- C안: 한국투자증권(KIS) 자동매매 + 6중 안전장치 -->
       <div id="thPaneC" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
         <div class="macro-box" id="thKisModeNotice" style="font-size:12px;">현재 서버 모드 확인 중…</div>
+        <!-- KIS 매매 모드 전환 토글 컨트롤 (모의 🧪 ⇄ 실전 ⚡) -->
+        <div class="kis-mode-toggle-card" style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:10px 14px;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#f1f5f9;">
+              <span id="thKisModeBadgeIcon">🧪</span>
+              <span id="thKisModeBadgeText">매매 모드 전환 (원클릭 토글)</span>
+            </div>
+            <div id="thKisModeDesc" style="font-size:11px;color:#94a3b8;">원클릭으로 모의투자(VTS)와 실전투자(실주문)를 즉시 전환합니다.</div>
+          </div>
+          <div class="kis-toggle-btn-group" style="display:inline-flex;background:rgba(30,41,59,0.95);border-radius:8px;padding:3px;border:1px solid rgba(148,163,184,0.3);flex-shrink:0;">
+            <button type="button" id="btnThModePaper" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #0284c7, #0369a1);color:#ffffff;">
+              🧪 모의투자 (Paper)
+            </button>
+            <button type="button" id="btnThModeLive" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8;">
+              ⚡ 실전투자 (Live)
+            </button>
+          </div>
+        </div>
         <div class="pf-form-grid" style="margin-top:0;">
           <div>
             <label for="thKisBudget">자동매매 투입 한도 (원)</label>
@@ -7715,6 +7733,73 @@
         if ($('thKisModeNotice')) {
           $('thKisModeNotice').textContent = '현재 서버 모드: [' + tradeState.kis.modeLabel + '] · 계좌: ' + tradeState.kis.maskedAccount + (tradeState.kis.mode === 'simulation' ? ' — 실제 돈 출금 없이 6중 안전장치와 주문 흐름을 100% 미리 체험할 수 있습니다.' : '');
         }
+        updateKisModeToggleUI(tradeState.kis ? tradeState.kis.mode : 'paper');
+      }
+
+      function updateKisModeToggleUI(mode) {
+        var isLive = (mode === 'live');
+        var btnPaper = $('btnThModePaper');
+        var btnLive = $('btnThModeLive');
+        var icon = $('thKisModeBadgeIcon');
+        var desc = $('thKisModeDesc');
+
+        if (btnPaper) {
+          btnPaper.style.background = !isLive ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+          btnPaper.style.color = !isLive ? '#ffffff' : '#94a3b8';
+          btnPaper.style.boxShadow = !isLive ? '0 0 10px rgba(2, 132, 199, 0.4)' : 'none';
+        }
+        if (btnLive) {
+          btnLive.style.background = isLive ? 'linear-gradient(135deg, #ef4444, #b91c1c)' : 'transparent';
+          btnLive.style.color = isLive ? '#ffffff' : '#94a3b8';
+          btnLive.style.boxShadow = isLive ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none';
+        }
+        if (icon) icon.textContent = isLive ? '⚡' : '🧪';
+        if (desc) {
+          desc.innerHTML = isLive
+            ? '<strong style="color:#fca5a5;">🚨 [실전 계좌 모드 가동 중]</strong> 한국투자증권 실전 계좌로 실제 자금 주문이 전송됩니다.'
+            : '<strong style="color:#7dd3fc;">🧪 [모의투자 모드 가동 중]</strong> 안전한 모의투자 서버(VTS)에서 가상 자금으로 안전하게 테스트합니다.';
+        }
+      }
+
+      function switchKisMode(targetMode) {
+        if (targetMode === 'live') {
+          var agree = window.confirm(
+            '⚠️ [실전투자 매매 전환 경고]\n\n' +
+            '정말로 한국투자증권 [실전 계좌] 매매 모드로 전환하시겠습니까?\n\n' +
+            '• 전환 후 C안에서 주문 실행 시 실제 계좌에서 원화가 출금되어 실주문이 체결됩니다.\n' +
+            '• 모의투자로 복귀하려면 언제든 다시 [모의투자] 버튼을 클릭하시면 됩니다.'
+          );
+          if (!agree) return;
+        }
+
+        setNotice('thStatus', 'wait', '🔄 KIS 서버 매매 모드를 [' + (targetMode === 'live' ? '실전투자' : '모의투자') + ']로 전환 중…');
+
+        safeFetch(EXTRACTOR_URL + '/api/trade/mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: targetMode, confirm: 'LIVE_MODE_CONFIRMED' })
+        })
+          .then(function (r) {
+            return r.json().then(function (d) {
+              if (!r.ok) throw new Error(d.message || d.error || '모드 전환 실패');
+              return d;
+            });
+          })
+          .then(function (d) {
+            if (d.kis) {
+              tradeState.kis = d.kis;
+            } else {
+              tradeState.kis.mode = targetMode;
+              tradeState.kis.modeLabel = targetMode === 'live' ? 'KIS 실전 계좌' : 'KIS 모의투자 계좌';
+            }
+            updateKisModeToggleUI(tradeState.kis.mode);
+            recalcTradeHub();
+            renderTradeCenterHeader();
+            setNotice('thStatus', 'ok', '✅ 서버 매매 모드가 [' + tradeState.kis.modeLabel + ']로 성공적으로 변경되었습니다!');
+          })
+          .catch(function (err) {
+            setNotice('thStatus', 'err', '❌ 모드 전환 실패: ' + (err.message || '네트워크 오류'));
+          });
       }
 
       /* v21.0 FVG SMC 카테고리 <-> A·B·C 매매 허브 & 01 정밀진단 시너지 브릿지 */
@@ -7831,6 +7916,19 @@
                 setNotice('thStatus', 'ok', '✅ [B안 가상 매수 완료] ' + st.name + ' ' + qty + '주가 가상 계좌에 체결되었습니다! 목표가/손절가 도달 시 자동 평가됩니다.');
               })
               .catch(function (err) { setNotice('thStatus', 'err', err.message || '가상 매수 실패'); });
+          });
+        }
+
+        if ($('btnThModePaper')) {
+          $('btnThModePaper').addEventListener('click', function () {
+            if (tradeState.kis && tradeState.kis.mode === 'paper') return;
+            switchKisMode('paper');
+          });
+        }
+        if ($('btnThModeLive')) {
+          $('btnThModeLive').addEventListener('click', function () {
+            if (tradeState.kis && tradeState.kis.mode === 'live') return;
+            switchKisMode('live');
           });
         }
 

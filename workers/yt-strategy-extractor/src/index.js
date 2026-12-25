@@ -47,6 +47,7 @@ import {
   handleToggleAutoTradeRule,
   handleDeleteAutoTradeRule,
   handleExecuteAutoTrade,
+  handleToggleKisMode,
 } from './trade-engine.js';
 
 const CORS_HEADERS = {
@@ -2298,7 +2299,7 @@ export default {
           'GET /api/alerts/config', 'POST /api/alerts/config', 'POST /api/alerts/test', 'POST /api/alerts/run-now',
           'GET /api/hf/config', 'POST /api/hf/config', 'POST /api/hf/sentiment', 'POST /api/hf/forecast',
           'POST /api/system/deep-audit',
-          'GET /api/trade/status', 'POST /api/trade/kill-switch',
+          'GET /api/trade/status', 'POST /api/trade/kill-switch', 'POST /api/trade/mode', 'POST /api/trade/mode',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
           'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
           'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
@@ -2330,6 +2331,7 @@ export default {
       url.pathname.startsWith('/api/paper-trade') ||
       url.pathname.startsWith('/api/auto-trade') ||
       url.pathname === '/api/trade/kill-switch' ||
+      url.pathname === '/api/trade/mode' ||
       url.pathname.startsWith('/api/alerts') ||
       (url.pathname === '/api/hf/config' && method !== 'GET') ||
       (url.pathname.startsWith('/api/strategies') && method !== 'GET');
@@ -2389,6 +2391,10 @@ export default {
     if (url.pathname === '/api/trade/kill-switch') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleKillSwitch(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/trade/mode') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleToggleKisMode(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
     if (url.pathname === '/api/paper-trade') {
       if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
