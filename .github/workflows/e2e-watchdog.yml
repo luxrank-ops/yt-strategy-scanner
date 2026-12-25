@@ -36,7 +36,7 @@ jobs:
       - name: Install extraction Worker dependencies
         run: npm install --prefix workers/yt-strategy-extractor --no-package-lock
 
-      - name: Test multi-video extraction and memo matching (unit + mocked Worker)
+      - name: Test multi-video extraction, memo matching and strategy duplicates (unit + mocked Worker)
         run: npm test --prefix workers/yt-strategy-extractor
 
       - name: Test multi-video extraction in the PWA (mocked API)

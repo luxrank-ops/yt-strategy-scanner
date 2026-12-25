@@ -224,3 +224,93 @@ test('PWA isolates multi-video notes, shows failures, allows manual matching and
     server.close();
   }
 });
+
+test('save warns about duplicate and similar strategies and requires explicit separate saving', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 393, height: 851 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const strategy = { market: 'KR', maRule: 'PRICE_NEAR_MA20', rsiMin: 40, rsiMax: 62, volumeRatio: 1.8, buyBandPct: 1.5, stopLossPct: 4, sellTargetPct: 8.5, takeProfitPct: 16, timeframe: '일봉 스윙', entryConditions: ['20일선 지지와 거래량 증가를 확인한다.'] };
+  const existing = { id: 'existing', name: '기존 매매법', category: '기타', strategy: { ...strategy, name: '기존 매매법', sourceUrl: urls[A] }, video: { videoId: A, title: titles[A], url: inputs.canonicalVideoUrl(A) } };
+  const serverItems = [existing];
+  const saves = [];
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await context.addInitScript((item) => localStorage.setItem('scanner_saved_strategies', JSON.stringify([item])), existing);
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname.endsWith('.workers.dev')) {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Content-Type, Authorization', 'content-type': 'application/json' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.pathname === '/api/extract-strategy') {
+        const body = request.postDataJSON();
+        const id = inputs.parseYouTubeId(body.url);
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ version: 'test', strategy: { ...strategy, name: titles[id], ...(id === B ? { stopLossPct: 7 } : {}) }, video: { title: titles[id], url: inputs.canonicalVideoUrl(id), inputUrl: body.url, videoId: id }, analysis_status: { notes: [] } }) });
+      }
+      if (url.pathname === '/api/strategies' && request.method() === 'POST') {
+        const body = request.postDataJSON(); saves.push(body); serverItems.push(body);
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, persisted: true, id: body.id }) });
+      }
+      if (url.pathname === '/api/strategies') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, persisted: true, strategies: serverItems }) });
+      if (url.pathname === '/api/scan') return route.fulfill({ status: 200, headers, body: JSON.stringify({ results: [] }) });
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, status: 'ok', hasGeminiKey: true, strategies: [], registry: { activePromptVersion: 'p1' } }) });
+    }
+    if (request.resourceType() === 'script') return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+    if (request.resourceType() === 'stylesheet') return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 204, body: '' });
+  });
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.YTStrategyDuplicates));
+    const securityClose = page.locator('#btnCloseSecModal');
+    if (await securityClose.isVisible().catch(() => false)) await securityClose.click();
+
+    await fill(page, urls[A], '');
+    await analyze(page);
+    await page.locator('#openSaveBtn').click();
+    await page.locator('#saveNameInput').fill('다른 이름');
+    assert.equal(await page.locator('#saveDuplicatePanel').isVisible(), true);
+    assert.equal(await page.locator('#saveDuplicateList [data-kind="duplicate"]').count(), 1);
+    assert.match(await page.locator('#saveDuplicateList').textContent(), /이미 저장됨.*기존 매매법/);
+    await page.locator('#confirmSaveBtn').click();
+    assert.equal(saves.length, 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('scanner_saved_strategies')).length), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), true);
+
+    await page.locator('#saveDuplicateList button').first().click();
+    assert.equal(await page.locator('body').getAttribute('data-active-tab'), 'vault');
+    assert.equal(await page.locator('#libList [data-library-id="existing"]').evaluate((el) => el.classList.contains('is-duplicate-highlight')), true);
+    assert.equal(await page.locator('#saveNameInput').inputValue(), '다른 이름');
+    await page.locator('.mob-tab-btn[data-tab-target="scan"]').click();
+    await page.locator('#saveAnywayBtn').click();
+    await page.waitForFunction(() => document.querySelector('#saveStatus')?.textContent.includes('저장됨') && !document.querySelector('#confirmSaveBtn')?.disabled);
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].name, '다른 이름');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('scanner_saved_strategies')).length), 2);
+    assert.equal(await page.locator('#saveDuplicatePanel').isVisible(), false);
+
+    await fill(page, urls[B], '');
+    await analyze(page);
+    await page.locator('#openSaveBtn').click();
+    assert.equal(await page.locator('#saveDuplicatePanel').isVisible(), true);
+    assert.ok(await page.locator('#saveDuplicateList [data-kind="similar"]').count() >= 1);
+    assert.match(await page.locator('#saveDuplicateList').textContent(), /다른 출처/);
+    assert.match(await page.locator('#saveDuplicateList').textContent(), /손절: 기존 -4% \/ 새 -7%/);
+    await page.locator('#stopLossPct').fill('4');
+    await page.locator('#stopLossPct').dispatchEvent('input');
+    assert.doesNotMatch(await page.locator('#saveDuplicateList').textContent(), /손절: 기존/);
+    await page.locator('#marketSelect').selectOption('US');
+    assert.equal(await page.locator('#saveDuplicatePanel').isVisible(), false);
+    await page.locator('#confirmSaveBtn').click();
+    await page.waitForFunction(() => document.querySelector('#saveStatus')?.textContent.includes('저장됨') && !document.querySelector('#confirmSaveBtn')?.disabled);
+    assert.equal(saves.length, 2);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), true);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
