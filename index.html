@@ -4162,6 +4162,11 @@
           job.status = 'success';
           job.signature = tools.memoText(notes);
           job.notes = notes;
+          try {
+            autoSaveJobStrategyToLibrary(job);
+          } catch (autoSaveErr) {
+            console.warn('보관함 자동 저장 중 예외 발생 (분석 결과에는 영향 없음):', autoSaveErr);
+          }
         } catch (err) {
           job.status = 'error';
           job.error = err && err.message ? friendlyNetErr(err, USE_DIRECT_WORKER) : '영상 추출에 실패했습니다. 다시 시도해 주세요.';
@@ -5564,6 +5569,103 @@
         refreshSaveDuplicates();
       }
 
+      function determineAutoCategory(strategy, videoTitle, notes) {
+        var text = [
+          strategy && strategy.name,
+          strategy && strategy.summary,
+          strategy && strategy.timeframe,
+          strategy && strategy.maRule,
+          videoTitle,
+          Array.isArray(notes) ? notes.join(' ') : ''
+        ].filter(Boolean).join(' ').toLowerCase();
+
+        if (strategy && (strategy.isDayTrading || strategy.timeframe === 'day' || strategy.timeframe === 'scalping' || strategy.timeframe === '3m' || strategy.timeframe === '5m' || strategy.timeframe === '15m')) {
+          return '⚡ 단타 매매법';
+        }
+        if (/단타|스캘핑|데이트레이딩|초단타|당일청산|시초가|분봉|3분|5분|15분/i.test(text)) {
+          return '⚡ 단타 매매법';
+        }
+        if (/rsi|과매도|과매수|다이버전스/i.test(text) || (strategy && (strategy.rsiMin > 0 || strategy.rsiMax < 100))) {
+          return 'RSI/과매도';
+        }
+        if (/눌림목|스윙|되돌림|pullback|지지/i.test(text)) {
+          return '눌림목/스윙';
+        }
+        if (/이평선|골든크로스|정배열|추세|이동평균|돌파|breakout/i.test(text) || (strategy && strategy.maRule && strategy.maRule !== 'NONE')) {
+          return '추세/이평선';
+        }
+        return '기타';
+      }
+
+      function autoSaveJobStrategyToLibrary(job) {
+        if (!job || !job.strategy) return null;
+        var st = job.strategy;
+        var name = (st.name || (job.title ? ('[추출] ' + job.title) : '분석된 매매법')).trim().slice(0, 60);
+        st.name = name;
+
+        var cat = determineAutoCategory(st, job.title, job.notes);
+
+        var dupTools = window.YTStrategyDuplicates;
+        var candidate = {
+          strategy: st,
+          video: (job.data && job.data.video) || (job.videoId ? { url: job.inputUrl, title: job.title } : null),
+          analysis_status: job.data && job.data.analysis_status ? job.data.analysis_status : null
+        };
+
+        if (dupTools && typeof dupTools.findDuplicates === 'function') {
+          var matches = dupTools.findDuplicates(candidate, state.savedStrategies);
+          if (matches && matches.length) {
+            var exactDup = matches.find(function (m) { return m.kind === 'duplicate'; });
+            if (exactDup) {
+              console.log('이미 보관함에 동일한 전략이 존재하여 중복 저장을 건너뜁니다:', exactDup.item.name);
+              return { skipped: true, reason: 'duplicate', item: exactDup.item };
+            }
+          }
+        }
+
+        var memo = (job.notes && job.notes.length) ? job.notes.join('\n') : (st.summary || '');
+        var item = {
+          id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: name,
+          title: name,
+          category: cat || '기타',
+          memo: memo,
+          note: memo,
+          strategy: st,
+          analysis_status: job.data && job.data.analysis_status ? job.data.analysis_status : null,
+          video: candidate.video,
+          autoSaved: true,
+          updatedAt: new Date().toISOString()
+        };
+
+        if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
+        state.savedStrategies.unshift(item);
+        var localOk = persistLibraryLocal();
+        renderLibrary();
+
+        if (typeof showAppToast === 'function') {
+          showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + name);
+        }
+
+        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
+        safeFetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(item)
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            if (r.ok && (!data || data.ok !== false) && data && data.id) {
+              item.id = data.id;
+              persistLibraryLocal();
+            }
+          });
+        }).catch(function (e) {
+          console.warn('서버 저장 백그라운드 동기화 실패 (로컬 저장은 완료됨):', e);
+        });
+
+        return { success: true, item: item };
+      }
+
       function saveCurrentStrategyToLibrary(forceSeparate) {
         if (state.savingStrategy) return;
         if (forceSeparate !== true && refreshSaveDuplicates().length) {
@@ -5642,6 +5744,11 @@
 
       /* v20.0 백테스트 승률 업그레이드 연구소 <-> 메인 전략·보관함 안전 연동 브릿지 */
       window.__ytStrategyBridge = {
+        autoSaveJobStrategyToLibrary: autoSaveJobStrategyToLibrary,
+        determineAutoCategory: determineAutoCategory,
+        getSavedStrategies: function () {
+          return state.savedStrategies;
+        },
         getStrategy: function () {
           return readForm();
         },
