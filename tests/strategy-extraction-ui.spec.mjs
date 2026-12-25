@@ -56,8 +56,11 @@ async function fill(page, url, memo) {
 }
 
 async function analyze(page) {
-  await page.locator('#analyzeBtn').click();
-  await page.waitForFunction(() => document.querySelector('#analyzeBtn')?.disabled === true);
+  const started = await page.locator('#analyzeBtn').evaluate((button) => {
+    button.click();
+    return button.disabled;
+  });
+  assert.equal(started, true);
   await waitDone(page);
 }
 
@@ -103,6 +106,9 @@ test('PWA isolates multi-video notes, shows failures, allows manual matching and
     const address = `http://127.0.0.1:${server.address().port}/`;
     await page.goto(address, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean(window.YTStrategyInputs));
+    assert.equal(await page.locator('#extractionGuidelines').count(), 0);
+    assert.equal(await page.getByText('운영 지침 · 여러 영상과 메모', { exact: true }).count(), 0);
+    assert.equal(fs.existsSync(path.join(ROOT, 'OPERATING_GUIDELINES.md')), true);
     const securityClose = page.locator('#btnCloseSecModal');
     if (await securityClose.isVisible().catch(() => false)) await securityClose.click();
 
