@@ -112,6 +112,52 @@ test('PWA isolates multi-video notes, shows failures, allows manual matching and
     const securityClose = page.locator('#btnCloseSecModal');
     if (await securityClose.isVisible().catch(() => false)) await securityClose.click();
 
+    assert.equal(await page.locator('#btnPasteImage, #btnAudioTranscribe, #audioFileInput').count(), 0);
+    assert.equal(await page.getByText(/클립보드 이미지 붙여넣기|음성·오디오 매매법 받아쓰기|Whisper/).count(), 0);
+    assert.equal(await page.locator('#pdfDropZone').isVisible(), true);
+    assert.doesNotMatch(await page.locator('#pdfDropZone').textContent(), /Ctrl\+V|클립보드/);
+    assert.doesNotMatch(await page.locator('#pdfDropZone').getAttribute('aria-label'), /Ctrl\+V|클립보드/);
+    assert.match(await page.locator('#pdfFileInput').getAttribute('accept'), /application\/pdf/);
+    assert.match(await page.locator('#pdfFileInput').getAttribute('accept'), /image\/png/);
+    assert.doesNotMatch(await page.locator('#pdfFileInput').getAttribute('accept'), /audio/);
+    assert.equal(await page.locator('#manualWrap').count(), 1);
+    assert.equal(await page.locator('#manualTranscript').count(), 1);
+
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 2;
+      canvas.getContext('2d').fillRect(0, 0, 2, 2);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const paste = await page.evaluate((base64) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'pasted.png', { type: 'image/png' }));
+      const event = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: data });
+      document.querySelector('#manualTranscript').dispatchEvent(event);
+      return event.defaultPrevented;
+    }, png);
+    assert.equal(paste, false);
+    assert.equal(await page.locator('#pdfFileList .pdf-item').count(), 0);
+    assert.equal(await page.locator('#pdfStatus').evaluate((el) => el.classList.contains('hidden')), true);
+
+    const [chooser] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      page.locator('#pdfDropZone').click(),
+    ]);
+    await chooser.setFiles({ name: 'uploaded.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+    await page.waitForFunction(() => document.querySelector('#pdfFileList')?.textContent.includes('uploaded.png'));
+    assert.equal(await page.getByText('이미지 AI 분석', { exact: true }).count(), 1);
+    await page.locator('#pdfFileInput').setInputFiles({ name: 'uploaded.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF') });
+    await page.waitForFunction(() => document.querySelector('#pdfFileList')?.textContent.includes('uploaded.pdf'));
+    assert.equal(await page.getByText('원본 AI 분석', { exact: true }).count(), 1);
+    await fill(page, urls[A], '직접 입력한 메모입니다. 거래량이 1.8배 터질 때 분할 매수.');
+    await analyze(page);
+    assert.equal(requests.at(-1).body.imageFiles[0].name, 'uploaded.png');
+    assert.equal(requests.at(-1).body.pdfFiles[0].name, 'uploaded.pdf');
+    assert.match(requests.at(-1).body.manualTranscript, /직접 입력한 메모/);
+    while (await page.locator('#pdfFileList button').count()) await page.locator('#pdfFileList button').first().click();
+    requests.length = 0;
+
     await fill(page, `${urls[A]}, ${urls[B]}\nhttps://www.youtube.com/watch?v=${A}`, `[${titles[A]}]\nA 전용 진입\n\n[${titles[B]}]\nB 전용 진입`);
     await analyze(page);
     assert.equal(requests.length, 2);

@@ -133,3 +133,21 @@ test('metadata endpoint resolves titles without Gemini and reports duplicates', 
     assert.equal(data.duplicates.length, 1);
   });
 });
+
+test('audio transcription is removed while other Hugging Face models and routes remain', async () => {
+  const root = await worker.fetch(new Request('https://worker.test/'), {});
+  const health = await root.json();
+  assert.equal(root.status, 200);
+  assert.equal(health.endpoints.some((route) => route.includes('/api/hf/transcribe')), false);
+  assert.equal(health.endpoints.includes('POST /api/hf/sentiment'), true);
+  assert.equal(health.endpoints.includes('POST /api/hf/forecast'), true);
+
+  const configResponse = await worker.fetch(new Request('https://worker.test/api/hf/config'), {});
+  const config = await configResponse.json();
+  assert.equal(configResponse.status, 200);
+  assert.deepEqual(Object.keys(config.models), ['sentimentKr', 'sentimentUs', 'forecast']);
+
+  const removed = await worker.fetch(request('/api/hf/transcribe', { audioBase64: 'dGVzdA==' }), {});
+  assert.equal(removed.status, 404);
+  assert.deepEqual(await removed.json(), { error: 'not_found' });
+});

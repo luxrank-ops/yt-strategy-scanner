@@ -1,8 +1,7 @@
 // ==========================================================================
-// js/huggingface-ui.js — v18.0 허깅페이스 금융 AI 3대장 프론트엔드 모듈
+// js/huggingface-ui.js — v18.0 허깅페이스 금융 AI 프론트엔드 모듈
 // 1순위: KR-FinBert-SC / ProsusAI/finbert 실시간 뉴스 호재·악재 감성 카드 & 악재 경고
 // 2순위: Chronos 호환 향후 10거래일 확률 주가 밴드 (Chart.js Fan Chart + 도달 확률)
-// 3순위: Whisper-large-v3-turbo 음성·오디오 파일 매매법 자동 받아쓰기 (STEP 1)
 // ==========================================================================
 (function () {
   'use strict';
@@ -41,8 +40,8 @@
         var box = $('hfConfigSummary');
         if (box) {
           box.textContent = d.configured
-            ? ('✅ Hugging Face API 연동됨 (' + (d.maskedToken || '암호화됨') + ') · 국내 KR-FinBert-SC / 미국 FinBERT / Whisper-v3-turbo 가동 중')
-            : '⚡ 현재 [무료 하이브리드 모드]로 작동 중입니다. 무료 HF_TOKEN을 등록하면 서울대 KR-FinBert-SC · ProsusAI/finbert · Whisper-v3-turbo 정밀 추론으로 자동 업그레이드됩니다!';
+            ? ('✅ Hugging Face API 연동됨 (' + (d.maskedToken || '암호화됨') + ') · 국내 KR-FinBert-SC / 미국 FinBERT 가동 중')
+            : '⚡ 현재 [무료 하이브리드 모드]로 작동 중입니다. 무료 HF_TOKEN을 등록하면 서울대 KR-FinBert-SC · ProsusAI/finbert 정밀 추론으로 자동 업그레이드됩니다!';
         }
       })
       .catch(function () {});
@@ -270,57 +269,6 @@
       });
   }
 
-  /* ── 3순위: STEP 1 음성·오디오 매매법 자동 받아쓰기 (Whisper-v3-turbo / Gemini 폴백) ── */
-  function handleAudioFileSelected(file) {
-    if (!file) return;
-    if (Number(file.size || 0) > 8 * 1024 * 1024) {
-      if ($('pdfStatus')) {
-        $('pdfStatus').className = 'notice err';
-        $('pdfStatus').textContent = '음성·오디오 파일은 최대 8MB까지만 지원합니다.';
-      }
-      return;
-    }
-    var statusEl = $('pdfStatus');
-    if (statusEl) {
-      statusEl.className = 'notice wait';
-      statusEl.textContent = '🎙️ ‘' + file.name + '’ 음성 파일을 Whisper AI로 한국어 텍스트 변환 중… (약 5~15초)';
-    }
-
-    var reader = new FileReader();
-    reader.onload = function () {
-      var dataUrl = String(reader.result || '');
-      var b64 = dataUrl.indexOf(',') >= 0 ? dataUrl.split(',')[1] : dataUrl;
-      var mime = file.type || 'audio/mpeg';
-
-      window.fetch(EXTRACTOR_API + '/api/hf/transcribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audioBase64: b64, mimeType: mime, fileName: file.name })
-      })
-        .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
-        .then(function (d) {
-          var manualWrap = $('manualWrap');
-          var manualTa = $('manualTranscript');
-          if (manualWrap) manualWrap.open = true;
-          if (manualTa) {
-            var prev = manualTa.value ? (manualTa.value.trim() + '\n\n') : '';
-            manualTa.value = prev + '[🎙️ 음성 받아쓰기: ' + file.name + ']\n' + (d.transcript || '');
-          }
-          if (statusEl) {
-            statusEl.className = 'notice ok';
-            statusEl.textContent = (d.message || '🎙️ 음성 텍스트 변환 완료!') + ' (' + (d.engineUsed || '') + ')';
-          }
-        })
-        .catch(function (err) {
-          if (statusEl) {
-            statusEl.className = 'notice err';
-            statusEl.textContent = err.message || '음성 변환에 실패했습니다.';
-          }
-        });
-    };
-    reader.readAsDataURL(file);
-  }
-
   /* ── 초기화 및 이벤트 바인딩 ── */
   function initHfModule() {
     if ($('btnHfConfig')) $('btnHfConfig').addEventListener('click', openHfModal);
@@ -348,15 +296,6 @@
             refreshHfConfig();
           })
           .catch(function (err) { setHfModalMsg('err', err.message || '저장 실패'); });
-      });
-    }
-
-    if ($('btnAudioTranscribe') && $('audioFileInput')) {
-      $('btnAudioTranscribe').addEventListener('click', function () { $('audioFileInput').click(); });
-      $('audioFileInput').addEventListener('change', function () {
-        var f = $('audioFileInput').files && $('audioFileInput').files[0];
-        if (f) handleAudioFileSelected(f);
-        $('audioFileInput').value = '';
       });
     }
 

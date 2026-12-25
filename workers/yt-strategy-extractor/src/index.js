@@ -18,7 +18,6 @@ import {
   handleSaveHfConfig,
   handleHfSentiment,
   handleHfForecast,
-  handleHfTranscribe,
 } from './huggingface.js';
 import {
   handleGetAlertsConfig,
@@ -2288,7 +2287,7 @@ export default {
           'POST /api/upgrade-strategy',
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
           'GET /api/alerts/config', 'POST /api/alerts/config', 'POST /api/alerts/test', 'POST /api/alerts/run-now',
-          'GET /api/hf/config', 'POST /api/hf/config', 'POST /api/hf/sentiment', 'POST /api/hf/forecast', 'POST /api/hf/transcribe',
+          'GET /api/hf/config', 'POST /api/hf/config', 'POST /api/hf/sentiment', 'POST /api/hf/forecast',
           'POST /api/system/deep-audit',
           'GET /api/trade/status', 'POST /api/trade/kill-switch',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
@@ -2323,7 +2322,6 @@ export default {
       url.pathname.startsWith('/api/auto-trade') ||
       url.pathname === '/api/trade/kill-switch' ||
       url.pathname.startsWith('/api/alerts') ||
-      url.pathname === '/api/hf/transcribe' ||
       (url.pathname === '/api/hf/config' && method !== 'GET') ||
       (url.pathname.startsWith('/api/strategies') && method !== 'GET');
     if (isProtectedRoute) {
@@ -2337,7 +2335,7 @@ export default {
       try { return await handleSystemDeepAudit(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
-    // ── v18.0 허깅페이스(Hugging Face) 금융 AI 3대장 라우트 ──
+    // ── v18.0 허깅페이스(Hugging Face) 금융 AI 라우트 ──
     if (url.pathname === '/api/hf/config') {
       try {
         if (method === 'GET') return await handleGetHfConfig(env, jsonResponse);
@@ -2352,10 +2350,6 @@ export default {
     if (url.pathname === '/api/hf/forecast') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleHfForecast(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
-    }
-    if (url.pathname === '/api/hf/transcribe') {
-      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
-      try { return await handleHfTranscribe(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     // ── v15.0 장중 5분 Cron 자동감시 & 텔레그램 실시간 알림 라우트 ──

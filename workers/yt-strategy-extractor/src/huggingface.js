@@ -1,15 +1,13 @@
 // ==========================================================================
-// src/huggingface.js — 허깅페이스(Hugging Face) 금융 AI 3대장 엔진 (v18.0)
+// src/huggingface.js — 허깅페이스(Hugging Face) 금융 AI 엔진 (v18.0)
 // 1순위: snunlp/KR-FinBert-SC (국내) & ProsusAI/finbert (미국) 뉴스 호재/악재 감성 필터
 // 2순위: amazon/chronos 호환 + 500회 부트스트랩 향후 10거래일 확률 주가 밴드 (P10/P50/P90)
-// 3순위: openai/whisper-large-v3-turbo (HF Router v1) + Gemini 2.5 오디오 자동 폴백
 // 보안 : HF_TOKEN은 AES-GCM-256 암호화 저장 또는 Cloudflare Secret 사용 (원문 노출 금지)
 // ==========================================================================
 
 import Decimal from 'decimal.js';
 import pRetry from 'p-retry';
 import { encryptSensitive, decryptSensitive } from './security.js';
-import { fetchGeminiSafe } from './gemini-proxy.js';
 
 const HF_CONFIG_KEY = 'hf_config_v1';
 const HF_ROUTER_BASE = 'https://router.huggingface.co';
@@ -98,7 +96,6 @@ export async function handleGetHfConfig(env, jsonResponse) {
       sentimentKr: 'snunlp/KR-FinBert-SC',
       sentimentUs: 'ProsusAI/finbert',
       forecast: 'amazon/chronos + 500-path Bootstrap Fan',
-      transcribe: 'openai/whisper-large-v3-turbo',
     },
   });
 }
@@ -741,103 +738,4 @@ export async function handleHfForecast(request, env, jsonResponse) {
     series,
     disclaimer: '※ 시계열 확률 구간은 과거 1년 변동성 분포 기반 참고 범위이며 미래 주가를 보장하지 않습니다.',
   });
-}
-
-// ==========================================================================
-// 3순위: 음성·오디오 매매법 자동 받아쓰기 (Whisper-large-v3-turbo + Gemini 폴백)
-// ==========================================================================
-function base64ToUint8(b64) {
-  const clean = String(b64 || '').replace(/^data:[^;]+;base64,/, '');
-  const bin = atob(clean);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
-
-/** POST /api/hf/transcribe */
-export async function handleHfTranscribe(request, env, jsonResponse) {
-  let body;
-  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
-  const audioBase64 = String(body?.audioBase64 || '').replace(/^data:[^;]+;base64,/, '').trim();
-  const mimeType = String(body?.mimeType || 'audio/mpeg').trim().toLowerCase();
-  const fileName = String(body?.fileName || 'recording.mp3').replace(/[^a-zA-Z0-9._-가-힣]/g, '_').slice(0, 60);
-
-  if (!audioBase64 || audioBase64.length < 100) {
-    return jsonResponse({ error: 'missing_audio', message: '변환할 음성·오디오 파일 데이터가 없습니다.' }, 400);
-  }
-  if (audioBase64.length > 11 * 1024 * 1024) {
-    return jsonResponse({ error: 'audio_too_large', message: '오디오 파일은 최대 8MB까지만 지원합니다.' }, 413);
-  }
-
-  const hfCfg = await resolveHfConfig(env);
-
-  // 1) HF_TOKEN이 등록되어 있으면 Hugging Face Router v1 Whisper-large-v3-turbo 최우선 호출
-  if (hfCfg.configured && hfCfg.token) {
-    try {
-      const bytes = base64ToUint8(audioBase64);
-      const form = new FormData();
-      form.append('model', 'openai/whisper-large-v3-turbo');
-      form.append('language', 'ko');
-      form.append('file', new Blob([bytes], { type: mimeType }), fileName);
-
-      const hfRes = await pRetry(async () => {
-        const res = await fetch(`${HF_ROUTER_BASE}/v1/audio/transcriptions`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${hfCfg.token}` },
-          body: form,
-        });
-        if (!res.ok) throw new Error(`HF Whisper HTTP ${res.status}`);
-        return await res.json();
-      }, { retries: 1, minTimeout: 500 });
-
-      const text = String(hfRes?.text || '').trim();
-      if (text.length >= 4) {
-        return jsonResponse({
-          ok: true,
-          engineUsed: 'Hugging Face · openai/whisper-large-v3-turbo',
-          usedHuggingFace: true,
-          transcript: text.slice(0, 15000),
-          message: '🎙️ Hugging Face Whisper-v3-turbo로 음성 받아쓰기를 완료했습니다!',
-        });
-      }
-    } catch {
-      // HF Whisper 일시 장애 시 Gemini 2.5 오디오 인식으로 자동 폴백
-    }
-  }
-
-  // 2) HF_TOKEN 미등록 또는 지연 시 기존 Gemini 2.5 Flash 멀티모달 오디오 인식으로 무중단 폴백
-  if (!env?.GEMINI_API_KEY) {
-    return jsonResponse({
-      error: 'no_asr_key',
-      message: '음성 받아쓰기를 위해 상단 [🤗 HF AI]에서 무료 HF_TOKEN을 등록해 주세요.',
-    }, 400);
-  }
-
-  try {
-    const gRes = await fetchGeminiSafe(env, 'gemini-2.5-flash', {
-      contents: [{
-        parts: [
-          { text: '이 주식·매매법 관련 오디오 내용을 누락 없이 정확한 한국어 텍스트로 받아써 주세요. 숫자(이동평균선, RSI, 손절%, 익절%, 거래량 배수 등)를 특히 정확히 표기하세요. 인사말이나 설명 없이 받아쓴 본문만 출력하세요.' },
-          { inline_data: { mime_type: mimeType, data: audioBase64 } },
-        ],
-      }],
-    }, 20000);
-    const gd = JSON.parse(gRes.text || '{}');
-    const text = String(gd?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('\n') || '').trim();
-    if (!gRes.ok || text.length < 4) {
-      throw new Error(gd?.error?.message || `Gemini Audio HTTP ${gRes.status}`);
-    }
-    return jsonResponse({
-      ok: true,
-      engineUsed: 'Gemini 2.5 Flash Audio Fallback (HF_TOKEN 등록 시 Whisper-v3-turbo 자동 전환)',
-      usedHuggingFace: false,
-      transcript: text.slice(0, 15000),
-      message: '🎙️ 오디오 음성 받아쓰기를 완료했습니다! 아래 [전략 분석하기]를 눌러 매매법을 추출해 보세요.',
-    });
-  } catch (e) {
-    return jsonResponse({
-      error: 'transcribe_failed',
-      message: `음성 변환 실패: ${String(e?.message || e).slice(0, 160)}`,
-    }, 502);
-  }
 }
