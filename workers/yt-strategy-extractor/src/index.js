@@ -894,6 +894,8 @@ function buildPrompt({ video, manualTranscript, learning }) {
   "sellTargetPct": 숫자 1~60,
   "takeProfitPct": 숫자 2~120,
   "timeframe": "일봉 스윙 | 단타(분봉) | 중장기 등",
+  "tradingStyle": "DAY_TRADING | SWING | LONG_TERM 중 하나 (분봉 차트/시초가/당일청산/스캘핑/단타 시 DAY_TRADING)",
+  "isDayTrading": true 또는 false,
   "coreLogic": "영상이 전달하려는 핵심 매매 철학·원리 (한국어 2~3문장)",
   "entryConditions": ["구체적 진입 체크리스트(최대 5개)"],
   "exitConditions": ["구체적 매도/익절/손절 규칙(최대 5개)"],
@@ -1054,8 +1056,17 @@ function sanitizeStrategy(raw, ctx) {
   const rawNotes = Array.isArray(r.notes) ? r.notes
     : (Array.isArray(r.analysis_status?.notes) ? r.analysis_status.notes : []);
 
+  const isDayTrading = Boolean(
+    r.isDayTrading === true ||
+    String(r.tradingStyle || '').toUpperCase() === 'DAY_TRADING' ||
+    /단타|스캘핑|초단타|분봉|당일|시초가|틱봉|1분|3분|5분|15분/i.test(String(r.timeframe || '')) ||
+    /단타|스캘핑|시초가|당일\s*청산|분봉/i.test(String(r.name || '') + ' ' + String(r.summary || ''))
+  );
+  const tradingStyle = isDayTrading ? 'DAY_TRADING' : (String(r.tradingStyle || '').toUpperCase() === 'LONG_TERM' ? 'LONG_TERM' : 'SWING');
+  const defaultCategory = isDayTrading ? '⚡ 단타 매매법' : (r.category || '기타');
+
   const strategy = {
-    name: maxLen(r.name, 30) || '유튜브 추출 전략',
+    name: maxLen(r.name, 30) || (isDayTrading ? '단타 돌파 전략' : '유튜브 추출 전략'),
     summary: maxLen(r.summary, 180) || '영상에서 추출한 매매 조건',
     market,
     maRule,
@@ -1063,16 +1074,19 @@ function sanitizeStrategy(raw, ctx) {
     rsiMin,
     rsiMax,
     volumeRatio: round2(clampNum(r.volumeRatio, 0.5, 10, 1.2)),
-    buyBandPct: round2(clampNum(r.buyBandPct, 0.5, 10, 2.0)),
-    stopLossPct: round1(clampNum(r.stopLossPct, 1, 30, 5.0)),
-    sellTargetPct,
-    takeProfitPct,
-    timeframe: maxLen(r.timeframe, 30) || '일봉 스윙',
+    buyBandPct: round2(clampNum(r.buyBandPct, 0.5, 10, isDayTrading ? 1.0 : 2.0)),
+    stopLossPct: round1(clampNum(r.stopLossPct, 1, 30, isDayTrading ? 1.5 : 5.0)),
+    sellTargetPct: isDayTrading ? round1(clampNum(r.sellTargetPct, 0.5, 60, 2.0)) : sellTargetPct,
+    takeProfitPct: isDayTrading ? round1(clampNum(r.takeProfitPct, 1, 120, 3.5)) : takeProfitPct,
+    timeframe: maxLen(r.timeframe, 30) || (isDayTrading ? '단타 (분봉)' : '일봉 스윙'),
+    tradingStyle,
+    isDayTrading,
+    category: defaultCategory,
     coreLogic: maxLen(r.coreLogic, 420),
     entryConditions: sanitizeStringList(r.entryConditions, 5, 140),
     exitConditions: sanitizeStringList(r.exitConditions, 5, 140),
     avoidConditions: sanitizeStringList(r.avoidConditions, 4, 140),
-    positionSizing: maxLen(r.positionSizing, 240),
+    positionSizing: maxLen(r.positionSizing, 240) || (isDayTrading ? '단타 비중 5~10% 소액 분산 및 당일 전량 청산 권장' : '분할 매수 권장'),
     confidenceScore,
     missingInfo: sanitizeStringList(r.missingInfo, 6, 120),
   };

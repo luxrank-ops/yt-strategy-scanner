@@ -391,6 +391,11 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
     quantity: Math.max(1, Math.floor(Number(body?.quantity) || 1)),
     targetPrice: Number(body?.targetPrice) || 0,
     stopLoss: Number(body?.stopLoss) || 0,
+    strategyType: String(body?.strategyType || 'SWING').toUpperCase() === 'DAY_TRADING' ? 'DAY_TRADING' : 'SWING',
+    zeroOvernight: body?.zeroOvernight !== false,
+    takeProfitPct1: Number(body?.takeProfitPct1) || 1.2,
+    takeProfitPct2: Number(body?.takeProfitPct2) || 2.4,
+    timeframe: String(body?.timeframe || (body?.strategyType === 'DAY_TRADING' ? '3m' : '1d')).slice(0, 10),
     enabled: body?.enabled !== false,
     mode: getKisConfigStatus(env).mode,
     updatedAt: new Date().toISOString(),
@@ -401,10 +406,11 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
   list.unshift(rule);
   const trimmed = list.slice(0, MAX_RULES);
   await kvPut(env, 'auto_trade_rules_v1', trimmed);
+  const typeTag = rule.strategyType === 'DAY_TRADING' ? '⚡단타(15:15당일청산)' : '🌊스윙';
   await appendAuditLog(env, {
     type: 'RULE_SAVED',
     status: rule.mode.toUpperCase(),
-    message: `[${rule.mode}] ${rule.name}(${rule.code}) 자동매매 예약 (${rule.budgetKrw.toLocaleString('ko-KR')}원 · 상한 ${rule.maxOrderKrw.toLocaleString('ko-KR')}원)`,
+    message: `[${rule.mode}][${typeTag}] ${rule.name}(${rule.code}) 자동매매 예약 (${rule.budgetKrw.toLocaleString('ko-KR')}원 · 상한 ${rule.maxOrderKrw.toLocaleString('ko-KR')}원)`,
   });
 
   return jsonResponse({ ok: true, rule, count: trimmed.length });

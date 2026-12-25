@@ -959,6 +959,10 @@
       font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
       background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc;
     }
+    .lib-cat-badge.day-trade-highlight {
+      background: rgba(168, 85, 247, 0.22); border-color: rgba(168, 85, 247, 0.6); color: #e9d5ff;
+      box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
+    }
     .lib-item-memo { font-size: 12px; color: var(--text-2); margin: 0; }
     .lib-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .lib-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -3253,6 +3257,33 @@
             </button>
           </div>
         </div>
+
+        <!-- 단타 매매 ⇄ 스윙 매매 선택 토글 컨트롤 -->
+        <div class="daytrade-style-card" style="display:flex;align-items:center;justify-content:space-between;background:rgba(30,27,75,0.7);border:1px solid rgba(168,85,247,0.35);border-radius:10px;padding:10px 14px;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#f3e8ff;">
+              <span id="thStrategyTypeIcon">⚡</span>
+              <span id="thStrategyTypeTitle">매매 유형: 단타 (분봉·당일청산)</span>
+            </div>
+            <div id="thStrategyTypeDesc" style="font-size:11px;color:#c084fc;">1:2 손익비(익절 +1.2%/+2.4% · 칼손절 -1.0%) · 15:15 당일 전량 강제청산</div>
+          </div>
+          <div class="style-toggle-btn-group" style="display:inline-flex;background:rgba(15,23,42,0.85);border-radius:8px;padding:3px;border:1px solid rgba(168,85,247,0.3);flex-shrink:0;">
+            <button type="button" id="btnThStyleDay" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #9333ea, #7e22ce);color:#ffffff;">
+              ⚡ 단타 매매
+            </button>
+            <button type="button" id="btnThStyleSwing" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8;">
+              🌊 스윙 매매
+            </button>
+          </div>
+        </div>
+        <div id="thDayTradingOptions" style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.6);border:1px dashed rgba(168,85,247,0.4);border-radius:8px;padding:8px 12px;font-size:11px;color:#e2e8f0;">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700;">
+            <input type="checkbox" id="thChkZeroOvernight" checked style="accent-color:#a855f7;" />
+            <span>⏰ 15:15 당일 전량 강제 청산 (Zero-Overnight 규율)</span>
+          </label>
+          <span style="color:#a855f7;font-weight:800;">손익비 1:2 자동셋팅</span>
+        </div>
+
         <div class="pf-form-grid" style="margin-top:0;">
           <div>
             <label for="thKisBudget">자동매매 투입 한도 (원)</label>
@@ -3633,7 +3664,7 @@
         savedStrategies: 'scanner_saved_strategies',
         categories: 'scanner_categories'
       };
-      var DEFAULT_CATEGORIES = ['눌림목/스윙', '단타/돌파', 'RSI/과매도', '추세/이평선', '기타'];
+      var DEFAULT_CATEGORIES = ['⚡ 단타 매매법', '눌림목/스윙', 'RSI/과매도', '추세/이평선', '기타'];
 
       var MA_ALIAS = {
         PRICE_NEAR_MA20: 'PRICE_NEAR_MA20',
@@ -5298,6 +5329,9 @@
           } catch (e) {}
         }
         state.categories = cats;
+        if (state.categories.indexOf('⚡ 단타 매매법') < 0) {
+          state.categories.unshift('⚡ 단타 매매법');
+        }
 
         var rawList = readLS(LS_KEYS.savedStrategies);
         if (rawList) {
@@ -5443,6 +5477,18 @@
         var st = readForm();
         if ($('saveNameInput')) $('saveNameInput').value = st.name || '내 매매법';
         if ($('saveMemoInput')) $('saveMemoInput').value = '';
+
+        // 단타 매매법 자동 판별 시 카테고리를 '⚡ 단타 매매법'으로 기본 프리셋
+        var isDayTrade = Boolean(
+          st.isDayTrading ||
+          st.tradingStyle === 'DAY_TRADING' ||
+          /단타|스캘핑|초단타|분봉|당일|시초가|틱봉|1분|3분|5분|15분/i.test(st.timeframe || '') ||
+          /단타|스캘핑|시초가|당일\s*청산|분봉/i.test((st.name || '') + ' ' + (st.summary || ''))
+        );
+        if (isDayTrade && $('saveCatSelect')) {
+          $('saveCatSelect').value = '⚡ 단타 매매법';
+        }
+
         setNotice('saveStatus', '', '');
         panel.classList.remove('hidden');
         refreshSaveDuplicates();
@@ -5745,13 +5791,20 @@
           card.tabIndex = -1;
           var top = h('div', 'lib-item-top');
           top.appendChild(h('span', 'lib-item-name', item.name || '저장된 매매법'));
-          top.appendChild(h('span', 'lib-cat-badge', item.category || '기타'));
+          var isItemDayTrade = item.category === '⚡ 단타 매매법' || item.isDayTrading || item.tradingStyle === 'DAY_TRADING';
+          var catBadgeClass = 'lib-cat-badge' + (isItemDayTrade ? ' day-trade-highlight' : '');
+          top.appendChild(h('span', catBadgeClass, item.category || '기타'));
           card.appendChild(top);
 
           var st = item.strategy || {};
           var chips = h('div', 'sc-chips');
           chips.appendChild(h('span', 'sc-chip', st.market || 'ALL'));
-          chips.appendChild(h('span', 'sc-chip', maRuleLabel(st.maRule)));
+          if (isItemDayTrade) {
+            chips.appendChild(h('span', 'sc-chip', '⚡ 당일청산(15:15)'));
+            chips.appendChild(h('span', 'sc-chip', st.timeframe || '3분봉'));
+          } else {
+            chips.appendChild(h('span', 'sc-chip', maRuleLabel(st.maRule)));
+          }
           chips.appendChild(h('span', 'sc-chip', 'RSI ' + (st.rsiMin != null ? st.rsiMin : 40) + '~' + (st.rsiMax != null ? st.rsiMax : 62)));
           card.appendChild(chips);
 
@@ -7824,6 +7877,7 @@
         if ($('thSeedInput')) $('thSeedInput').value = getSavedSeedKrw();
         setNotice('thStatus', '', '');
         bd.classList.remove('hidden');
+        if (typeof updateTradeExecutionStyleUI === 'function') updateTradeExecutionStyleUI();
         switchTradeHubTab(tab || 'A');
       }
 
@@ -7919,6 +7973,31 @@
           });
         }
 
+        var tradeExecutionStyle = 'DAY_TRADING'; // 'DAY_TRADING' | 'SWING'
+        function updateTradeExecutionStyleUI() {
+          var isDay = tradeExecutionStyle === 'DAY_TRADING';
+          var btnDay = $('btnThStyleDay'), btnSwing = $('btnThStyleSwing');
+          var titleEl = $('thStrategyTypeTitle'), descEl = $('thStrategyTypeDesc'), iconEl = $('thStrategyTypeIcon');
+          var optEl = $('thDayTradingOptions');
+          if (btnDay) {
+            btnDay.style.background = isDay ? 'linear-gradient(135deg, #9333ea, #7e22ce)' : 'transparent';
+            btnDay.style.color = isDay ? '#ffffff' : '#94a3b8';
+          }
+          if (btnSwing) {
+            btnSwing.style.background = !isDay ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+            btnSwing.style.color = !isDay ? '#ffffff' : '#94a3b8';
+          }
+          if (titleEl) titleEl.textContent = isDay ? '매매 유형: 단타 (분봉·당일청산)' : '매매 유형: 스윙 (일봉·추세보유)';
+          if (iconEl) iconEl.textContent = isDay ? '⚡' : '🌊';
+          if (descEl) descEl.textContent = isDay ? '1:2 손익비(익절 +1.2%/+2.4% · 칼손절 -1.0%) · 15:15 당일 전량 강제청산' : '일봉 추세(목표 +10%~+25% · 손절 -5.0%) · 며칠간 오버나잇 보유';
+          if (optEl) optEl.style.display = isDay ? 'flex' : 'none';
+          if (isDay && $('thKisLossLimit')) {
+            $('thKisLossLimit').value = '2'; // 단타는 타이트한 -2% 킬스위치 권장
+          }
+        }
+        if ($('btnThStyleDay')) $('btnThStyleDay').addEventListener('click', function () { tradeExecutionStyle = 'DAY_TRADING'; updateTradeExecutionStyleUI(); });
+        if ($('btnThStyleSwing')) $('btnThStyleSwing').addEventListener('click', function () { tradeExecutionStyle = 'SWING'; updateTradeExecutionStyleUI(); });
+
         if ($('btnThModePaper')) {
           $('btnThModePaper').addEventListener('click', function () {
             if (tradeState.kis && tradeState.kis.mode === 'paper') return;
@@ -7940,13 +8019,21 @@
             var maxOrd = Number($('thKisMaxOrder') ? $('thKisMaxOrder').value : 1500000) || 1500000;
             var qty = Math.max(1, Math.floor(Number($('thKisQty') ? $('thKisQty').value : 1) || 1));
             var lossLim = Number($('thKisLossLimit') ? $('thKisLossLimit').value : 3) || 3;
+            var isDayTrade = tradeExecutionStyle === 'DAY_TRADING';
+            var zeroOvernight = $('thChkZeroOvernight') ? $('thChkZeroOvernight').checked : true;
             setNotice('thStatus', 'wait', '🤖 C안 자동매매 규칙을 클라우드에 예약 중…');
             safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 code: st.code, symbol: st.symbol || st.code, name: st.name, market: c.mkt,
-                strategyName: st.strategyName || (state.strategy && state.strategy.name) || '스캔 매매법',
+                strategyName: st.strategyName || (state.strategy && state.strategy.name) || (isDayTrade ? '⚡ 단타 돌파 매매' : '스캔 매매법'),
+                strategyType: isDayTrade ? 'DAY_TRADING' : 'SWING',
+                zeroOvernight: isDayTrade ? zeroOvernight : false,
+                takeProfitPct1: isDayTrade ? 1.2 : 5.0,
+                takeProfitPct2: isDayTrade ? 2.4 : 10.0,
+                stopLossPct: isDayTrade ? 1.0 : 3.0,
+                timeframe: isDayTrade ? '3m' : '1d',
                 budgetKrw: budget, maxOrderKrw: maxOrd, dailyLossLimitPct: lossLim,
                 entryPrice: c.p1, quantity: qty, targetPrice: c.sellTarget, stopLoss: c.stopLoss, enabled: true
               })
