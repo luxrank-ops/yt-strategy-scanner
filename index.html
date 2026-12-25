@@ -229,6 +229,21 @@
       box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
     }
     .textarea { min-height: 104px; resize: vertical; font-size: 15px; line-height: 1.5; }
+    #ytUrl { min-height: 64px; }
+    .extraction-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .extraction-job { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(15, 23, 42, 0.65); min-width: 0; }
+    .extraction-job.is-selected { border-color: rgba(52, 211, 153, 0.55); }
+    .extraction-job.is-error { border-color: rgba(248, 113, 113, 0.5); }
+    .extraction-job-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .extraction-job-title { color: var(--text-0); font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+    .extraction-job-link, .sc-video a { color: var(--blue); overflow-wrap: anywhere; }
+    .extraction-job-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .extraction-job-actions .btn { min-height: 34px; padding: 4px 9px; font-size: 12px; }
+    .extraction-memo { margin-top: 6px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+    .extraction-memo summary { cursor: pointer; color: var(--text-1); }
+    .extraction-memo p { white-space: pre-wrap; margin: 6px 0 0; }
+    .extraction-unmatched { margin-top: 8px; padding: 8px 10px; border: 1px dashed var(--line-strong); border-radius: 8px; }
+    .extraction-unmatched select { margin-top: 5px; }
     .select {
       appearance: none;
       -webkit-appearance: none;
@@ -2888,21 +2903,34 @@
             <span class="step-pill">STEP 1</span>
             <h2 class="card-title" id="step1Title">유튜브 매매법 추출</h2>
           </div>
-          <p class="card-desc">유튜브 영상 주소를 넣으면 AI가 영상 설명·자막을 읽고 매매 조건을 뽑아냅니다. 자막이 없는 영상은 ‘수동 자막/메모 입력’에 직접 붙여넣어도 됩니다.</p>
+          <p class="card-desc">유튜브 영상 주소를 넣으면 AI가 영상 설명·자막을 읽고 매매 조건을 뽑아냅니다. 여러 주소는 각각 분석하며, 자막이 없는 영상은 ‘수동 자막/메모 입력’에 직접 붙여넣어도 됩니다.</p>
 
           <div class="field">
             <label class="label" for="ytUrl">유튜브 영상 URL</label>
-            <input id="ytUrl" class="input" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://youtu.be/..." />
+            <textarea id="ytUrl" class="textarea" rows="2" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="ytUrlHint" placeholder="https://youtu.be/...&#10;https://www.youtube.com/watch?v=..."></textarea>
+            <div id="ytUrlHint" class="field-hint">여러 주소는 줄바꿈·쉼표·공백으로 구분하세요. 같은 영상은 한 번만 분석합니다.</div>
           </div>
 
           <details class="manual" id="manualWrap">
             <summary>
-              <span>수동 자막/메모 입력 <span class="summary-sub">(자막이 없을 때)</span></span>
+              <span>수동 자막/메모 입력 <span class="summary-sub">(자막이 없을 때 / 여러 매매법)</span></span>
               <span class="chev" aria-hidden="true">▾</span>
             </summary>
             <div class="manual-body">
               <label class="label" for="manualTranscript">영상 자막 또는 매매법 메모</label>
-              <textarea id="manualTranscript" class="textarea" placeholder="예: 20일선 위에서 거래량이 평소 대비 1.8배 터지며 5일선을 재돌파할 때 분할 매수. 손절 -4%, 1차 매도 +8%, 최종 익절 +15%."></textarea>
+              <textarea id="manualTranscript" class="textarea" aria-describedby="manualTranscriptHint" placeholder="예: 20일선 위에서 거래량이 평소 대비 1.8배 터지며 5일선을 재돌파할 때 분할 매수. 손절 -4%, 1차 매도 +8%, 최종 익절 +15%.&#10;&#10;여러 매매법: [영상 제목] 또는 영상 URL을 적고 줄을 바꿔 설명을 입력하세요."></textarea>
+              <div id="manualTranscriptHint" class="field-hint">여러 메모는 영상 제목·URL 또는 번호로 구분하세요. 제목이 불분명한 메모는 자동으로 다른 영상에 섞지 않습니다.</div>
+            </div>
+          </details>
+
+          <details class="manual" id="extractionGuidelines" style="margin-top:8px;">
+            <summary><span>운영 지침 · 여러 영상과 메모</span><span class="chev" aria-hidden="true">▾</span></summary>
+            <div class="manual-body field-hint">
+              <div>1. URL은 줄바꿈·쉼표·공백으로 구분하며, 일반·공유·Shorts·라이브 링크를 지원합니다. 중복은 한 번만 처리합니다.</div>
+              <div>2. 영상별로 매매법을 따로 만들고, 실패한 영상의 제목·URL과 사유를 표시한 뒤 나머지를 계속 처리합니다.</div>
+              <div>3. 메모는 제목·번호·줄바꿈으로 구분합니다. URL을 우선하고, 제목·고유 키워드가 명확할 때만 매칭합니다.</div>
+              <div>4. 매칭이 불분명한 메모는 표시하고 직접 선택할 수 있습니다. 메모가 없는 영상은 영상만으로 분석하며, 여러 영상에 공통 메모나 첨부 자료를 자동으로 섞지 않습니다.</div>
+              <div>5. 결과마다 원본 제목·URL과 반영된 메모를 확인하고, 원하는 매매법을 선택해 조건을 조정하거나 보관함에 저장하세요.</div>
             </div>
           </details>
 
@@ -2921,6 +2949,8 @@
 
           <button id="analyzeBtn" class="btn btn-primary btn-block mt-12" type="button">유튜브 / PDF 전략 분석하기</button>
           <div id="analyzeStatus" class="notice hidden" role="status" aria-live="polite"></div>
+          <div id="extractionJobs" class="extraction-list hidden" aria-label="영상별 추출 상태" aria-live="polite"></div>
+          <div id="extractionUnmatched" class="hidden" aria-label="매칭되지 않은 메모" aria-live="polite"></div>
           <div id="strategyCard" class="strategy-card hidden" aria-live="polite"></div>
         </section>
 
@@ -3466,6 +3496,7 @@
   </div>
 
   <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
+  <script src="./js/strategy-inputs.js"></script>
   <script src="./js/security-alerts.js"></script>
   <script src="./js/backtest-ui.js" defer></script>
   <script src="./js/huggingface-ui.js" defer></script>
@@ -3591,7 +3622,17 @@
         qualityReport: null,
         activePromptVersion: 'p1',
         pdfItems: [],
-        sourceBreakdown: null
+        sourceBreakdown: null,
+        extractionJobs: [],
+        extractionBlocks: [],
+        extractionUnmatched: [],
+        extractionDuplicates: [],
+        extractionInvalid: [],
+        extractionOverrides: {},
+        extractionAttachments: null,
+        extractionAttachmentsSkipped: false,
+        selectedExtractionId: null,
+        extractionSelectionTouched: false
       };
 
       function $(id) { return document.getElementById(id); }
@@ -3655,7 +3696,10 @@
         var out = {
           name: typeof s.name === 'string' && s.name.trim() ? s.name.trim().slice(0, 80) : (fb.name || '스캔 전략'),
           summary: typeof s.summary === 'string' ? s.summary.slice(0, 400) : (fb.summary || ''),
-          sourceUrl: typeof s.sourceUrl === 'string' ? s.sourceUrl.slice(0, 500) : '',
+          sourceUrl: typeof s.sourceUrl === 'string' ? s.sourceUrl.slice(0, 500) : (fb.sourceUrl || ''),
+          sourceVideoTitle: typeof s.sourceVideoTitle === 'string' ? s.sourceVideoTitle.slice(0, 200) : (fb.sourceVideoTitle || ''),
+          matchedMemos: Array.isArray(s.matchedMemos) ? (window.YTStrategyInputs ? window.YTStrategyInputs.publicMemos(s.matchedMemos) : s.matchedMemos) : (Array.isArray(fb.matchedMemos) ? fb.matchedMemos : []),
+          manualTranscript: typeof s.manualTranscript === 'string' ? s.manualTranscript.slice(0, 16000) : (fb.manualTranscript || ''),
           market: ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'].indexOf(s.market) >= 0 ? s.market : (fb.market || 'ALL'),
           maRule: normalizeMaRule(s.maRule, fb.maRule || 'PRICE_NEAR_MA20'),
           rsiMin: Math.round(clampNum(s.rsiMin, 5, 90, fb.rsiMin != null ? fb.rsiMin : 40)),
@@ -3853,103 +3897,313 @@
       }
 
       /* ── STEP 1: 전략 추출 ── */
-      function runAnalyze() {
-        if (state.busyAnalyze) return;
-        var url = $('ytUrl').value.trim();
-        var manual = $('manualTranscript').value.trim();
+      function extractionTarget(path) { return USE_DIRECT_WORKER ? (EXTRACTOR_URL + path) : path.replace(/^\//, ''); }
+      function validExtractionJobs() { return state.extractionJobs.filter(function (job) { return job.videoId || job.standalone; }); }
+      function extractionJobLabel(job) { return job.title || (job.videoId ? ('영상 ' + job.videoId) : (job.standalone ? '수동 자막 / 문서' : job.inputUrl || '잘못된 URL')); }
+      function safeVideoUrl(value) { var raw = String(value || '').trim(); if (!window.YTStrategyInputs || (/^[a-z-]{11}$/.test(raw) && raw.indexOf('-') >= 0)) return ''; return raw && window.YTStrategyInputs.parseYouTubeId(raw) ? (raw.indexOf('://') >= 0 ? raw : window.YTStrategyInputs.canonicalVideoUrl(window.YTStrategyInputs.parseYouTubeId(raw))) : ''; }
+
+      function extractionAttachments() {
         var pdfTexts = state.pdfItems.filter(function (p) { return p.mode === 'text' && p.text; }).map(function (p) { return '[' + p.name + ']\n' + p.text; });
         var pdfBins = state.pdfItems.filter(function (p) { return p.mode === 'binary' && p.base64; }).map(function (p) { return { name: p.name, base64: p.base64, size: p.size }; });
         var imageFiles = state.pdfItems.filter(function (p) { return p.mode === 'image' && p.base64; }).map(function (p) { return { name: p.name, mimeType: p.mimeType || 'image/jpeg', base64: p.base64, size: p.size }; });
         var pdfNames = state.pdfItems.filter(function (p) { return p.mode !== 'image'; }).map(function (p) { return p.name; });
-        if (!url && !manual && !pdfTexts.length && !pdfBins.length && !imageFiles.length) {
-          setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, PDF 파일, 또는 캡처 이미지 중 하나를 넣어 주세요.');
+        return { pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins, imageFiles: imageFiles };
+      }
+
+      function hasExtractionAttachments(files) { return Boolean(files && (files.pdfText || (files.pdfFiles && files.pdfFiles.length) || (files.imageFiles && files.imageFiles.length))); }
+
+      function extractionError(data, status, hasPdf, url, manual) {
+        var code = data && data.error ? String(data.error) : '';
+        var msg = data && data.message ? String(data.message) : '';
+        var reason = data && data.reason ? String(data.reason) : '';
+        if (code === 'gemini_failed') {
+          if (reason === 'quota_exceeded_429') return 'Gemini API 할당량(429)을 초과했습니다. 잠시 후 다시 시도해 주세요.';
+          if (reason === 'invalid_api_key_403') return 'Gemini API 키 설정/권한 오류입니다. Worker 시크릿을 점검해 주세요.';
+          if (reason === 'model_not_found_404') return 'Gemini 모델명을 찾을 수 없습니다. Worker를 최신 버전으로 재배포해 주세요.';
+          if (reason === 'timeout') return '분석 시간이 초과되었습니다. 긴 PDF·텍스트는 핵심 부분만 나누어 시도해 주세요.';
+          if (msg && msg !== 'Gemini API 호출에 실패했습니다.') return msg;
+          return 'Gemini AI 응답 생성에 실패했습니다. 잠시 후 다시 시도하거나 핵심 메모를 함께 입력해 주세요.';
+        }
+        if (code === 'missing_input') return (hasPdf && !url && !manual) ? 'PDF 전용 분석을 지원하는 최신 Worker가 필요합니다. 유튜브 URL을 함께 입력하거나 PDF 내용을 메모에 붙여넣어 주세요.' : (msg || '유튜브 URL, 수동 자막/메모, 또는 PDF 파일 중 하나를 입력해 주세요.');
+        if (code === 'parse_failed') return 'AI 응답 JSON 해석에 실패했습니다. 입력 내용을 줄이거나 다시 시도해 주세요.';
+        if (code === 'payload_too_large') return '첨부 PDF/텍스트 용량이 너무 큽니다(최대 10MB). 파일 크기나 페이지 수를 줄여 주세요.';
+        if (code === 'missing_gemini_key') return '서버에 GEMINI_API_KEY가 설정되어 있지 않습니다.';
+        return msg || ('전략 분석 실패 (HTTP ' + status + (code ? ' · ' + code : '') + ')');
+      }
+
+      function fetchExtractionTitles(videos) {
+        if (!videos.length) return Promise.resolve([]);
+        var controller = typeof AbortController === 'function' ? new AbortController() : null;
+        var timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+        return safeFetch(extractionTarget('/api/extract-video-metadata'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urls: videos.map(function (video) { return video.inputUrl; }) }),
+          signal: controller ? controller.signal : undefined
+        }).then(function (r) { return r.ok ? r.json().catch(function () { return {}; }) : {}; })
+          .then(function (data) { return Array.isArray(data.videos) ? data.videos : []; })
+          .catch(function () { return []; })
+          .then(function (result) { clearTimeout(timer); return result; });
+      }
+
+      function updateExtractionMatches() {
+        var tools = window.YTStrategyInputs;
+        var videos = state.extractionJobs.filter(function (job) { return job.videoId; });
+        if (!videos.length) { state.extractionBlocks = []; state.extractionUnmatched = []; return; }
+        state.extractionBlocks = tools.splitMemoBlocks(state.extractionManual, videos);
+        var matching = tools.matchMemoBlocks(state.extractionBlocks, videos, state.extractionOverrides);
+        videos.forEach(function (job) { job.notes = matching.byVideo[job.videoId] || []; });
+        state.extractionUnmatched = matching.unmatched;
+      }
+
+      function buildExtractionStrategy(job, data) {
+        var ex = data.strategy && typeof data.strategy === 'object' ? data.strategy : {};
+        var multi = state.extractionJobs.filter(function (entry) { return entry.videoId; }).length > 1;
+        var base = multi ? state.cfg.defaultStrategy : (state.strategy || {});
+        var merged = {};
+        Object.keys(base).forEach(function (key) { merged[key] = base[key]; });
+        Object.keys(ex).forEach(function (key) { merged[key] = ex[key]; });
+        if (!merged.market) merged.market = base.market;
+        if (typeof ex.summary !== 'string' || !ex.summary.trim()) merged.summary = base.summary || '';
+        merged.sourceUrl = job.inputUrl || (data.video && data.video.url) || '';
+        merged.sourceVideoTitle = job.title || (data.video && data.video.title) || '';
+        merged.matchedMemos = job.videoId ? window.YTStrategyInputs.publicMemos(job.notes) : [];
+        merged.manualTranscript = job.standalone ? state.extractionManual : '';
+        return coerceStrategy(merged, state.cfg.defaultStrategy);
+      }
+
+      function applyExtractionJob(job, scan) {
+        if (!job || !job.strategy || !job.data) return;
+        state.selectedExtractionId = job.id;
+        state.strategy = job.strategy;
+        fillForm(job.strategy);
+        persistStrategy();
+        var data = job.data;
+        state.analysisNotes = normalizeNotes(data.analysis_status);
+        state.analysisVersion = typeof data.version === 'string' ? data.version : '';
+        state.qualityAudit = data.qualityAudit && typeof data.qualityAudit === 'object' ? data.qualityAudit : null;
+        state.confidenceDelta = data.confidenceDelta !== null && data.confidenceDelta !== undefined && Number.isFinite(Number(data.confidenceDelta)) ? Number(data.confidenceDelta) : null;
+        state.upgradedFromVersion = typeof data.upgradedFromVersion === 'string' ? data.upgradedFromVersion : null;
+        state.lastVideo = job.videoId && data.video && typeof data.video === 'object' ? data.video : null;
+        if (state.lastVideo && !state.lastVideo.inputUrl && job.inputUrl) state.lastVideo.inputUrl = job.inputUrl;
+        state.learningMeta = data.learning && typeof data.learning === 'object' ? data.learning : null;
+        state.qualityReport = data.qualityReport && typeof data.qualityReport === 'object' ? data.qualityReport : null;
+        state.sourceBreakdown = data.sourceBreakdown && typeof data.sourceBreakdown === 'object' ? data.sourceBreakdown : null;
+        if (data.activePromptVersion) state.activePromptVersion = String(data.activePromptVersion);
+        renderStrategyCard(job.strategy, data.analysis_status, state.lastVideo);
+        renderExtractionJobs();
+        if (scan) runScan({ save: false });
+      }
+
+      async function processExtractionJob(job) {
+        if (!job || (!job.videoId && !job.standalone)) return;
+        job.status = 'processing'; job.error = '';
+        renderExtractionJobs();
+        var tools = window.YTStrategyInputs;
+        var notes = job.videoId ? (job.notes || []) : [];
+        var manual = job.videoId ? tools.memoText(notes) : state.extractionManual;
+        var files = state.extractionAttachmentsSkipped ? { pdfText: '', pdfName: [], pdfFiles: [], imageFiles: [] } : (state.extractionAttachments || extractionAttachments());
+        var body = { url: job.inputUrl || '', manualTranscript: manual, pdfText: files.pdfText, pdfName: files.pdfName, pdfFiles: files.pdfFiles, imageFiles: files.imageFiles };
+        if (job.videoId) { body.memoMode = 'selected'; body.matchedMemos = tools.publicMemos(notes); }
+        try {
+          var response = await safeFetch(extractionTarget('/api/extract-strategy'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          var data = await response.json().catch(function () { return {}; });
+          if (data && data.video && data.video.title) job.title = String(data.video.title);
+          if (!response.ok) throw new Error(extractionError(data, response.status, Boolean(files.pdfText || files.pdfFiles.length), job.inputUrl, manual));
+          if (!data || !data.strategy || typeof data.strategy !== 'object') throw new Error('서버에서 매매법 결과를 받지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          if (data.video && data.video.title) job.title = String(data.video.title);
+          if (data.video && data.video.author) job.author = String(data.video.author);
+          job.data = data;
+          job.strategy = buildExtractionStrategy(job, data);
+          job.status = 'success';
+          job.signature = tools.memoText(notes);
+          job.notes = notes;
+        } catch (err) {
+          job.status = 'error';
+          job.error = err && err.message ? friendlyNetErr(err, USE_DIRECT_WORKER) : '영상 추출에 실패했습니다. 다시 시도해 주세요.';
+        }
+        renderExtractionJobs();
+      }
+
+      function extractionSummary(final) {
+        var jobs = validExtractionJobs();
+        var succeeded = jobs.filter(function (job) { return job.status === 'success'; }).length;
+        var failed = jobs.filter(function (job) { return job.status === 'error'; }).length;
+        var processing = jobs.filter(function (job) { return job.status === 'processing'; }).length;
+        if (!jobs.length) {
+          if (state.extractionInvalid.length) setNotice('analyzeStatus', 'err', '유효한 유튜브 영상 URL이 아닙니다. 주소를 확인해 주세요.');
           return;
         }
-        writeLS(LS_KEYS.url, url);
+        if (!final) {
+          if (jobs.length === 1 && !state.extractionInvalid.length) setNotice('analyzeStatus', 'wait', processing ? '유튜브·문서에서 매매법을 분석하고 있습니다…' : '영상 제목과 메모를 확인하고 있습니다…');
+          else setNotice('analyzeStatus', 'wait', '영상별 추출 중: 완료 ' + succeeded + '개 / 실패 ' + failed + '개 / 전체 ' + jobs.length + '개');
+          return;
+        }
+        if (jobs.length === 1 && !state.extractionInvalid.length && !state.extractionUnmatched.length) {
+          if (succeeded) setNotice('analyzeStatus', 'ok', '「' + jobs[0].strategy.name + '」 조건을 추출했습니다. STEP 2에서 다듬고 스캔할 수 있어요.' + (state.extractionDuplicates.length ? ' 중복 ' + state.extractionDuplicates.length + '개는 제외했습니다.' : ''));
+          else setNotice('analyzeStatus', 'err', jobs[0].error || '매매법 추출에 실패했습니다.');
+          return;
+        }
+        var parts = ['총 ' + jobs.length + '개 중 성공 ' + succeeded + '개 · 실패 ' + failed + '개'];
+        if (state.extractionDuplicates.length) parts.push('중복 ' + state.extractionDuplicates.length + '개 제외');
+        if (state.extractionInvalid.length) parts.push('잘못된 URL ' + state.extractionInvalid.length + '개');
+        if (state.extractionUnmatched.length) parts.push('미매칭 메모 ' + state.extractionUnmatched.length + '개');
+        if (state.extractionAttachmentsSkipped) parts.push('여러 영상에 첨부 자료를 자동으로 섞지 않았습니다. 단일 URL 또는 자료만 입력해 분석해 주세요.');
+        setNotice('analyzeStatus', (!succeeded && (failed || state.extractionInvalid.length)) ? 'err' : ((failed || state.extractionInvalid.length || state.extractionUnmatched.length || state.extractionAttachmentsSkipped) ? 'warn' : 'ok'), parts.join(' · '));
+      }
 
+      async function runAnalyze() {
+        if (state.busyAnalyze) return;
+        var tools = window.YTStrategyInputs;
+        if (!tools) { setNotice('analyzeStatus', 'err', '입력 분석 모듈을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.'); return; }
+        var raw = $('ytUrl').value.trim();
+        var manual = $('manualTranscript').value.trim();
+        var files = extractionAttachments();
+        if (!raw && !manual && !hasExtractionAttachments(files)) { setNotice('analyzeStatus', 'warn', '유튜브 URL, 수동 자막/메모, PDF 파일, 또는 캡처 이미지 중 하나를 넣어 주세요.'); return; }
+        writeLS(LS_KEYS.url, raw);
+        var parsed = tools.parseVideoInputs(raw);
+        state.extractionJobs = parsed.videos.map(function (video) { return Object.assign({}, video, { id: video.videoId, title: '', author: '', status: 'waiting', notes: [], signature: '', data: null, strategy: null }); });
+        state.extractionInvalid = parsed.invalid;
+        state.extractionDuplicates = parsed.duplicates;
+        state.extractionOverrides = {};
+        state.extractionManual = manual;
+        state.extractionAttachments = files;
+        state.extractionAttachmentsSkipped = parsed.videos.length > 1 && hasExtractionAttachments(files);
+        state.selectedExtractionId = null;
+        state.extractionSelectionTouched = false;
+        state.extractionBlocks = tools.splitMemoBlocks(manual);
+        state.extractionUnmatched = [];
+        if (!parsed.videos.length && (manual || hasExtractionAttachments(files))) state.extractionJobs.push({ id: 'manual', standalone: true, title: '수동 자막 / 문서', status: 'waiting', notes: [], signature: '', data: null, strategy: null });
+        parsed.invalid.forEach(function (entry, index) { state.extractionJobs.push({ id: 'invalid-' + index, inputUrl: entry.input, url: entry.input, title: '', status: 'error', error: entry.message, notes: [] }); });
+        if (!validExtractionJobs().length) { state.busyAnalyze = false; renderExtractionJobs(); extractionSummary(true); return; }
         state.busyAnalyze = true;
         setBusy($('analyzeBtn'), true, '분석 중…');
-        setNotice('analyzeStatus', 'wait', imageFiles.length ? ('첨부 이미지(' + imageFiles.length + '장) 및 자료에서 매매법을 AI 정밀 판독 중입니다…') : '유튜브·문서에서 매매법을 분석하고 있습니다…');
-
-        safeFetch(USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/extract-strategy') : 'api/extract-strategy', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: url, manualTranscript: manual, pdfText: pdfTexts.join('\n\n').slice(0, 60000), pdfName: pdfNames, pdfFiles: pdfBins, imageFiles: imageFiles })
-        })
-          .then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (data) {
-              if (!r.ok) {
-                var code = (data && data.error) ? String(data.error) : '';
-                var msg = (data && data.message) ? String(data.message) : '';
-                var reason = (data && data.reason) ? String(data.reason) : '';
-                var hasPdf = !!(pdfTexts.length || pdfBins.length);
-                var friendly = '';
-                if (code === 'gemini_failed') {
-                  if (reason === 'quota_exceeded_429') friendly = 'Gemini API 할당량(429)을 초과했습니다. 잠시 후 다시 시도해 주세요.';
-                  else if (reason === 'invalid_api_key_403') friendly = 'Gemini API 키 설정/권한 오류입니다. Worker 시크릿을 점검해 주세요.';
-                  else if (reason === 'model_not_found_404') friendly = 'Gemini 모델명을 찾을 수 없습니다. Worker를 최신 v7로 재배포해 주세요.';
-                  else if (reason === 'timeout') friendly = '분석 시간이 초과되었습니다. 긴 PDF·텍스트는 핵심 부분만 나누어 시도해 주세요.';
-                  else if (msg && msg !== 'Gemini API 호출에 실패했습니다.') friendly = msg;
-                  else friendly = 'Gemini AI 응답 생성에 실패했습니다. ① 잠시 후 재시도 ② 유튜브 URL과 핵심 메모 함께 입력 ③ PDF는 텍스트로 복사해 "수동 자막/메모" 칸에 붙여넣기를 시도해 주세요.';
-                } else if (code === 'missing_input') {
-                  friendly = (hasPdf && !url && !manual)
-                    ? '현재 라이브 서버(v3.16)는 PDF 전용 분석을 아직 지원하지 않습니다. 유튜브 URL을 함께 입력하거나 PDF 내용을 "수동 자막/메모" 칸에 붙여넣어 주세요. (Worker v7 재배포 시 PDF 단독 분석 가능)'
-                    : (msg || '유튜브 URL, 수동 자막/메모, 또는 PDF 파일 중 하나를 입력해 주세요.');
-                } else if (code === 'parse_failed') {
-                  friendly = 'AI 응답 JSON 해석에 실패했습니다. 입력 내용을 줄이거나 다시 시도해 주세요.';
-                } else if (code === 'payload_too_large') {
-                  friendly = '첨부 PDF/텍스트 용량이 너무 큽니다(최대 10MB). 파일 크기나 페이지 수를 줄여 주세요.';
-                } else if (code === 'missing_gemini_key') {
-                  friendly = '서버에 GEMINI_API_KEY가 설정되어 있지 않습니다.';
-                } else {
-                  friendly = msg || ('전략 분석 실패 (HTTP ' + r.status + (code ? ' · ' + code : '') + ')');
-                }
-                var e = new Error(friendly);
-                e.isFriendly = true;
-                throw e;
+        $('strategyCard').classList.add('hidden');
+        renderExtractionJobs();
+        extractionSummary(false);
+        try {
+          var needsTitles = parsed.videos.length > 1 || (parsed.videos.length === 1 && manual && (state.extractionBlocks.length > 1 || state.extractionBlocks.some(function (block) { return block.title || block.videoId || (block.videoIds && block.videoIds.length > 1); })));
+          if (needsTitles) {
+            var titles = await fetchExtractionTitles(parsed.videos);
+            titles.forEach(function (video) { var job = state.extractionJobs.find(function (entry) { return entry.videoId === video.videoId; }); if (job) { job.title = video.title || job.title; job.author = video.author || job.author; } });
+          }
+          updateExtractionMatches();
+          renderExtractionJobs();
+          var jobs = validExtractionJobs();
+          for (var i = 0; i < jobs.length; i++) {
+            var job = jobs[i];
+            await processExtractionJob(job);
+            if (job.status === 'success' && !state.selectedExtractionId && !state.extractionSelectionTouched) applyExtractionJob(job, false);
+            extractionSummary(false);
+          }
+          if (manual && parsed.videos.length) {
+            updateExtractionMatches();
+            for (var j = 0; j < jobs.length; j++) {
+              var current = jobs[j];
+              if (current.videoId && current.status === 'success' && tools.memoText(current.notes) !== current.signature) {
+                await processExtractionJob(current);
+                if (current.id === state.selectedExtractionId && current.status === 'success') applyExtractionJob(current, false);
               }
-              return data;
-            });
-          })
-          .then(function (data) {
-            var ex = data.strategy && typeof data.strategy === 'object' ? data.strategy : {};
-            var base = state.strategy || {};
-            var mergedRaw = {};
-            Object.keys(base).forEach(function (k) { mergedRaw[k] = base[k]; });
-            Object.keys(ex).forEach(function (k) { mergedRaw[k] = ex[k]; });
-            if (!mergedRaw.market) mergedRaw.market = base.market;
-            if (typeof ex.summary !== 'string' || !ex.summary.trim()) mergedRaw.summary = base.summary || '';
-            mergedRaw.sourceUrl = url;
+            }
+          }
+          if (state.selectedExtractionId) {
+            var selected = jobs.find(function (entry) { return entry.id === state.selectedExtractionId; });
+            if (selected && selected.status === 'success' && !state.extractionSelectionTouched) runScan({ save: false });
+          }
+          if (jobs.some(function (entry) { return entry.status === 'success'; })) refreshEvolution();
+        } finally {
+          state.busyAnalyze = false;
+          setBusy($('analyzeBtn'), false, '유튜브 / PDF 전략 분석하기');
+          renderExtractionJobs();
+          extractionSummary(true);
+        }
+      }
 
-            var merged = coerceStrategy(mergedRaw, state.cfg.defaultStrategy);
-            state.strategy = merged;
+      async function retryExtractionJob(id, select) {
+        if (state.busyAnalyze) return;
+        var job = state.extractionJobs.find(function (entry) { return entry.id === id; });
+        if (!job || (!job.videoId && !job.standalone)) return;
+        state.busyAnalyze = true;
+        setBusy($('analyzeBtn'), true, '분석 중…');
+        try {
+          await processExtractionJob(job);
+          if (job.status === 'success' && (select || state.selectedExtractionId === id)) applyExtractionJob(job, true);
+          if (job.status === 'success') refreshEvolution();
+        } finally {
+          state.busyAnalyze = false;
+          setBusy($('analyzeBtn'), false, '유튜브 / PDF 전략 분석하기');
+          renderExtractionJobs();
+          extractionSummary(true);
+        }
+      }
 
-            fillForm(merged);
-            persistStrategy();
+      function assignExtractionMemo(id, videoId) {
+        if (state.busyAnalyze || !videoId) return;
+        state.extractionOverrides[id] = videoId;
+        updateExtractionMatches();
+        renderExtractionJobs();
+        retryExtractionJob(videoId, true);
+      }
 
-            state.analysisNotes = normalizeNotes(data.analysis_status);
-            state.analysisVersion = typeof data.version === 'string' ? data.version : '';
-            state.qualityAudit = data.qualityAudit && typeof data.qualityAudit === 'object' ? data.qualityAudit : null;
-            state.confidenceDelta = Number.isFinite(Number(data.confidenceDelta)) ? Number(data.confidenceDelta) : null;
-            state.upgradedFromVersion = typeof data.upgradedFromVersion === 'string' ? data.upgradedFromVersion : null;
-            state.lastVideo = data.video && typeof data.video === 'object' ? data.video : null;
-            state.learningMeta = data.learning && typeof data.learning === 'object' ? data.learning : null;
-            state.qualityReport = data.qualityReport && typeof data.qualityReport === 'object' ? data.qualityReport : null;
-            state.sourceBreakdown = data.sourceBreakdown && typeof data.sourceBreakdown === 'object' ? data.sourceBreakdown : null;
-            if (data.activePromptVersion) state.activePromptVersion = String(data.activePromptVersion);
-            refreshEvolution();
-            renderStrategyCard(merged, data.analysis_status, data.video);
-            setNotice('analyzeStatus', 'ok', '「' + merged.name + '」 조건을 추출했습니다. STEP 2에서 다듬고 스캔할 수 있어요.');
+      function memoReason(reason) {
+        if (reason === 'ambiguous') return '여러 영상과 겹쳐 자동 매칭하지 않았습니다.';
+        if (reason === 'url_not_in_input') return '메모의 URL이 입력한 영상 목록에 없습니다.';
+        if (reason === 'multiple_urls') return '한 메모에 여러 영상 URL이 있어 자동 매칭하지 않았습니다.';
+        if (reason === 'missing_title') return '영상 제목을 확인하지 못해 자동 매칭하지 않았습니다.';
+        return '영상 제목·고유 키워드와 연결되지 않아 자동 매칭하지 않았습니다.';
+      }
 
-            runScan({ save: false });
-          })
-          .catch(function (err) {
-            setNotice('analyzeStatus', 'err', (err && err.isFriendly && err.message) ? err.message : friendlyNetErr(err, USE_DIRECT_WORKER));
-          })
-          .then(function () {
-            state.busyAnalyze = false;
-            setBusy($('analyzeBtn'), false, '유튜브 / PDF 전략 분석하기');
+      function renderExtractionJobs() {
+        var list = $('extractionJobs');
+        var unmatchedEl = $('extractionUnmatched');
+        if (!list || !unmatchedEl) return;
+        list.innerHTML = ''; unmatchedEl.innerHTML = '';
+        var visible = state.extractionJobs.length > 1 || state.extractionJobs.some(function (job) { return job.status === 'error'; }) || state.extractionUnmatched.length > 0;
+        list.classList.toggle('hidden', !visible);
+        if (visible) state.extractionJobs.forEach(function (job) {
+          var item = h('div', 'extraction-job' + (job.id === state.selectedExtractionId ? ' is-selected' : '') + (job.status === 'error' ? ' is-error' : ''));
+          item.setAttribute('data-job-id', job.id); item.setAttribute('data-status', job.status);
+          var head = h('div', 'extraction-job-head');
+          head.appendChild(h('strong', 'extraction-job-title', extractionJobLabel(job)));
+          var status = job.status === 'success' ? '완료' : (job.status === 'processing' ? '분석 중' : (job.status === 'error' ? '실패' : '대기'));
+          head.appendChild(h('span', 'note-badge ' + (job.status === 'success' ? 'confirmed' : (job.status === 'error' ? 'unknown' : 'estimated')), status));
+          item.appendChild(head);
+          if (job.inputUrl) {
+            var safeJobUrl = safeVideoUrl(job.inputUrl);
+            if (safeJobUrl) { var link = h('a', 'extraction-job-link field-hint', job.inputUrl); link.href = safeJobUrl; link.target = '_blank'; link.rel = 'noopener noreferrer'; item.appendChild(link); }
+            else item.appendChild(h('div', 'field-hint', job.inputUrl));
+          }
+          if (job.status === 'error' && job.error) item.appendChild(h('div', 'field-hint', job.error));
+          if (job.status === 'success' && job.strategy) item.appendChild(h('div', 'field-hint', '매매법: ' + job.strategy.name));
+          if (job.videoId && job.notes && job.notes.length) item.appendChild(h('div', 'field-hint', '매칭된 메모 ' + job.notes.length + '개 반영'));
+          else if (job.videoId && job.status === 'success') item.appendChild(h('div', 'field-hint', '매칭된 메모 없음 · 영상만 분석'));
+          if (job.status === 'success') {
+            var actions = h('div', 'extraction-job-actions');
+            var view = h('button', 'btn btn-ghost btn-sm', job.id === state.selectedExtractionId ? '선택됨 · 조건 보기' : '조건 보기 / 적용');
+            view.type = 'button'; view.addEventListener('click', function () { state.extractionSelectionTouched = true; applyExtractionJob(job, true); }); actions.appendChild(view);
+            var save = h('button', 'btn btn-ghost btn-sm', '보관함에 저장'); save.type = 'button'; save.addEventListener('click', function () { state.extractionSelectionTouched = true; applyExtractionJob(job, false); openSavePanel(); }); actions.appendChild(save);
+            item.appendChild(actions);
+          } else if (job.status === 'error' && job.videoId) {
+            var retry = h('button', 'btn btn-ghost btn-sm mt-10', '다시 분석'); retry.type = 'button'; retry.disabled = state.busyAnalyze; retry.addEventListener('click', function () { retryExtractionJob(job.id, true); }); item.appendChild(retry);
+          }
+          list.appendChild(item);
+        });
+        unmatchedEl.classList.toggle('hidden', !state.extractionUnmatched.length);
+        if (state.extractionUnmatched.length) {
+          unmatchedEl.appendChild(h('div', 'notice warn', '매칭되지 않은 메모 ' + state.extractionUnmatched.length + '개 — 임의로 다른 영상에 적용하지 않았습니다.'));
+          state.extractionUnmatched.forEach(function (note) {
+            var box = h('div', 'extraction-unmatched');
+            box.setAttribute('data-memo-id', note.id);
+            box.appendChild(h('strong', 'extraction-job-title', note.title || (note.text || '').split('\n')[0].slice(0, 80) || '메모'));
+            box.appendChild(h('div', 'field-hint', memoReason(note.reason)));
+            var detail = h('details', 'extraction-memo'); detail.appendChild(h('summary', '', '메모 내용 보기')); detail.appendChild(h('p', '', note.text)); box.appendChild(detail);
+            var select = h('select', 'select'); select.setAttribute('aria-label', '메모를 적용할 영상 선택');
+            var placeholder = h('option', '', '적용할 영상 선택'); placeholder.value = ''; select.appendChild(placeholder);
+            state.extractionJobs.filter(function (job) { return job.videoId; }).forEach(function (job) { var option = h('option', '', extractionJobLabel(job)); option.value = job.videoId; select.appendChild(option); });
+            select.disabled = state.busyAnalyze; box.appendChild(select);
+            var button = h('button', 'btn btn-ghost btn-sm mt-10', '선택한 영상에 적용'); button.type = 'button'; button.disabled = state.busyAnalyze; button.addEventListener('click', function () { if (select.value) assignExtractionMemo(note.id, select.value); }); box.appendChild(button);
+            unmatchedEl.appendChild(box);
           });
+        }
       }
 
       function normalizeNotes(status) {
@@ -4077,13 +4331,30 @@
         fbWrap.appendChild(fbStatus);
         card.appendChild(fbWrap);
 
-        if (video && (video.title || video.author)) {
+        var sourceTitle = (video && video.title) || st.sourceVideoTitle || '';
+        var sourceUrl = (video && (video.inputUrl || video.url)) || st.sourceUrl || '';
+        if (sourceTitle || sourceUrl || (video && video.author)) {
+          var source = h('div', 'sc-video');
           var parts = [];
-          if (video.title) parts.push(String(video.title));
-          if (video.author) parts.push(String(video.author));
-          if (video.hasTranscript === true) parts.push('자막 확보');
-          else if (video.hasTranscript === false) parts.push('자막 없음');
-          card.appendChild(h('div', 'sc-video', '영상 · ' + parts.join(' · ')));
+          if (sourceTitle) parts.push(String(sourceTitle));
+          if (video && video.author) parts.push(String(video.author));
+          if (video && video.hasTranscript === true) parts.push('자막 확보');
+          else if (video && video.hasTranscript === false) parts.push('자막 없음');
+          if (parts.length) source.appendChild(h('div', '', '영상 · ' + parts.join(' · ')));
+          if (sourceUrl) { var safeSourceUrl = safeVideoUrl(sourceUrl); if (safeSourceUrl) { var sourceLink = h('a', '', sourceUrl); sourceLink.href = safeSourceUrl; sourceLink.target = '_blank'; sourceLink.rel = 'noopener noreferrer'; source.appendChild(sourceLink); } else source.appendChild(h('div', '', sourceUrl)); }
+          card.appendChild(source);
+        }
+        var selectedJob = state.extractionJobs.find(function (job) { return job.id === state.selectedExtractionId; });
+        var displayedMemos = selectedJob && selectedJob.notes && selectedJob.notes.length ? selectedJob.notes : st.matchedMemos;
+        if (Array.isArray(displayedMemos) && displayedMemos.length) {
+          var matched = h('details', 'extraction-memo');
+          matched.appendChild(h('summary', '', '반영된 메모 ' + displayedMemos.length + '개 보기'));
+          displayedMemos.forEach(function (memo) { if (memo.title) matched.appendChild(h('strong', '', memo.title)); matched.appendChild(h('p', '', memo.text)); });
+          card.appendChild(matched);
+        } else if (st.manualTranscript) {
+          var standaloneMemo = h('details', 'extraction-memo'); standaloneMemo.appendChild(h('summary', '', '반영된 수동 메모 보기')); standaloneMemo.appendChild(h('p', '', st.manualTranscript)); card.appendChild(standaloneMemo);
+        } else if (video && video.videoId && state.extractionJobs.filter(function (job) { return job.videoId; }).length > 1) {
+          card.appendChild(h('div', 'field-hint', '이 영상에 매칭된 메모 없음 · 영상만 분석했습니다.'));
         }
       }
 
@@ -4906,7 +5177,8 @@
           if (statusEl) { statusEl.className = 'notice warn'; statusEl.textContent = '교정 내용을 입력해 주세요.'; }
           return;
         }
-        var url = $('ytUrl') ? $('ytUrl').value.trim() : '';
+        var url = state.lastVideo && (state.lastVideo.inputUrl || state.lastVideo.url) ? (state.lastVideo.inputUrl || state.lastVideo.url) : ($('ytUrl') ? $('ytUrl').value.trim() : '');
+        if (state.extractionJobs.filter(function (job) { return job.videoId; }).length > 1 && !state.lastVideo) url = '';
         var channel = state.lastVideo && state.lastVideo.author ? String(state.lastVideo.author) : '';
         var videoId = state.lastVideo && state.lastVideo.videoId ? String(state.lastVideo.videoId) : '';
         if (statusEl) { statusEl.className = 'notice wait'; statusEl.textContent = '교정 내용을 저장하는 중…'; }
@@ -5174,17 +5446,18 @@
         state.strategy = merged;
         if (item.analysis_status && Array.isArray(item.analysis_status.notes)) {
           state.analysisNotes = normalizeNotes(item.analysis_status);
-        }
-        if (item.video) state.lastVideo = item.video;
+        } else state.analysisNotes = [];
+        state.lastVideo = item.video || null;
+        state.selectedExtractionId = null;
+        state.analysisVersion = ''; state.qualityAudit = null; state.confidenceDelta = null; state.upgradedFromVersion = null; state.learningMeta = null; state.qualityReport = null; state.sourceBreakdown = null;
         fillForm(merged);
-        var manualMemo = String(item.memo || item.note || (item.strategy && item.strategy.manualTranscript) || '').trim();
-        if (manualMemo && $('manualTranscript')) {
-          $('manualTranscript').value = manualMemo;
-        }
-        var srcUrl = String(item.sourceUrl || (item.video && item.video.url) || merged.sourceUrl || '').trim();
-        if (srcUrl && $('ytUrl')) {
-          $('ytUrl').value = srcUrl;
-        }
+        renderStrategyCard(merged, item.analysis_status, state.lastVideo);
+        renderExtractionJobs();
+        var matchedMemo = item.strategy && Array.isArray(item.strategy.matchedMemos) ? window.YTStrategyInputs.memoText(item.strategy.matchedMemos) : '';
+        var manualMemo = String(item.memo || item.note || matchedMemo || (item.strategy && item.strategy.manualTranscript) || '').trim();
+        if ($('manualTranscript')) $('manualTranscript').value = manualMemo;
+        var srcUrl = String(merged.sourceUrl || item.sourceUrl || (item.video && (item.video.inputUrl || item.video.url)) || '').trim();
+        if ($('ytUrl')) $('ytUrl').value = srcUrl;
         persistStrategy();
         setNotice('libStatus', 'ok', '‘' + (item.name || item.title || merged.name) + '’ 조건 및 사용설명법 메모를 불러왔습니다.');
         if (autoScan) runScan({ save: true });
@@ -5324,6 +5597,10 @@
           card.appendChild(chips);
 
           if (item.memo) card.appendChild(h('p', 'lib-item-memo', item.memo));
+          var libraryTitle = (item.video && item.video.title) || st.sourceVideoTitle || '';
+          var libraryUrl = st.sourceUrl || (item.video && (item.video.inputUrl || item.video.url)) || '';
+          if (libraryTitle) card.appendChild(h('div', 'field-hint', '영상 · ' + libraryTitle));
+          if (libraryUrl) { var safeLibraryUrl = safeVideoUrl(libraryUrl); if (safeLibraryUrl) { var libraryLink = h('a', 'extraction-job-link field-hint', libraryUrl); libraryLink.href = safeLibraryUrl; libraryLink.target = '_blank'; libraryLink.rel = 'noopener noreferrer'; card.appendChild(libraryLink); } else card.appendChild(h('div', 'field-hint', libraryUrl)); }
 
           var acts = h('div', 'lib-item-actions');
           var loadBtn = h('button', 'btn btn-ghost btn-sm', '불러오기');
@@ -7685,7 +7962,7 @@
         fillForm(strategy);
 
         var storedUrl = readLS(LS_KEYS.url);
-        $('ytUrl').placeholder = cfg.exampleVideoUrl || 'https://youtu.be/...';
+        $('ytUrl').placeholder = (cfg.exampleVideoUrl || 'https://youtu.be/...') + '\nhttps://www.youtube.com/watch?v=...';
         $('ytUrl').value = storedUrl !== null ? storedUrl : (cfg.exampleVideoUrl || '');
 
         wireEvents();
