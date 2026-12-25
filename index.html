@@ -3276,12 +3276,27 @@
             </button>
           </div>
         </div>
-        <div id="thDayTradingOptions" style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.6);border:1px dashed rgba(168,85,247,0.4);border-radius:8px;padding:8px 12px;font-size:11px;color:#e2e8f0;">
-          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700;">
-            <input type="checkbox" id="thChkZeroOvernight" checked style="accent-color:#a855f7;" />
-            <span>⏰ 15:15 당일 전량 강제 청산 (Zero-Overnight 규율)</span>
-          </label>
-          <span style="color:#a855f7;font-weight:800;">손익비 1:2 자동셋팅</span>
+        <div id="thDayTradingOptions" style="display:flex;flex-direction:column;gap:8px;background:rgba(15,23,42,0.6);border:1px dashed rgba(168,85,247,0.4);border-radius:8px;padding:10px 12px;font-size:11px;color:#e2e8f0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="color:#c084fc;font-weight:800;">⏱️ 단타 분석 분봉:</span>
+              <select id="thTimeframeSelect" style="background:#0f172a;color:#f3e8ff;border:1px solid rgba(168,85,247,0.5);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+                <option value="3m">⚡ 3분봉 (시초가 돌파·스캘핑)</option>
+                <option value="5m" selected>🎯 5분봉 (눌림목 데이트레이딩 - AI 권장)</option>
+                <option value="15m">🌊 15분봉 (FVG 구조추세)</option>
+                <option value="30m">⏳ 30분봉 (오전장 완성형 단타)</option>
+                <option value="60m">⏱️ 60분봉 (데이-스윙 브릿지)</option>
+              </select>
+            </div>
+            <span id="thTimeframeBadge" style="background:rgba(147,51,234,0.3);color:#e9d5ff;border:1px solid rgba(168,85,247,0.4);padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;">1:2 손익비 OCO 자동 연동</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px dashed rgba(168,85,247,0.2);padding-top:6px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700;">
+              <input type="checkbox" id="thChkZeroOvernight" checked style="accent-color:#a855f7;" />
+              <span>⏰ 15:15 당일 전량 강제 청산 (Zero-Overnight 규율)</span>
+            </label>
+            <span style="color:#a855f7;font-weight:800;">손익비 1:2 자동셋팅</span>
+          </div>
         </div>
 
         <div class="pf-form-grid" style="margin-top:0;">
@@ -7877,6 +7892,14 @@
         if ($('thSeedInput')) $('thSeedInput').value = getSavedSeedKrw();
         setNotice('thStatus', '', '');
         bd.classList.remove('hidden');
+        if (stock) {
+          if (stock.strategyType === 'DAY_TRADING' || stock.isDayTrading || (stock.category && stock.category.indexOf('단타') !== -1) || (stock.timeframe && stock.timeframe.indexOf('m') !== -1)) {
+            tradeExecutionStyle = 'DAY_TRADING';
+          }
+          if (stock.timeframe && $('thTimeframeSelect')) {
+            $('thTimeframeSelect').value = stock.timeframe;
+          }
+        }
         if (typeof updateTradeExecutionStyleUI === 'function') updateTradeExecutionStyleUI();
         switchTradeHubTab(tab || 'A');
       }
@@ -7979,6 +8002,7 @@
           var btnDay = $('btnThStyleDay'), btnSwing = $('btnThStyleSwing');
           var titleEl = $('thStrategyTypeTitle'), descEl = $('thStrategyTypeDesc'), iconEl = $('thStrategyTypeIcon');
           var optEl = $('thDayTradingOptions');
+          var tfSel = $('thTimeframeSelect'), tfBadge = $('thTimeframeBadge');
           if (btnDay) {
             btnDay.style.background = isDay ? 'linear-gradient(135deg, #9333ea, #7e22ce)' : 'transparent';
             btnDay.style.color = isDay ? '#ffffff' : '#94a3b8';
@@ -7994,6 +8018,18 @@
           if (isDay && $('thKisLossLimit')) {
             $('thKisLossLimit').value = '2'; // 단타는 타이트한 -2% 킬스위치 권장
           }
+          if (tfSel && tfBadge) {
+            var v = tfSel.value;
+            tfBadge.textContent = v === '3m' ? '⚡ 3분봉 스캘핑 (1:2 OCO)' :
+                                  v === '5m' ? '🎯 5분봉 데이 (AI 권장)' :
+                                  v === '15m' ? '🌊 15분봉 FVG 구조추세' :
+                                  v === '30m' ? '⏳ 30분봉 오전장 단타' : '⏱️ 60분봉 브릿지';
+          }
+        }
+        if ($('thTimeframeSelect')) {
+          $('thTimeframeSelect').addEventListener('change', function () {
+            updateTradeExecutionStyleUI();
+          });
         }
         if ($('btnThStyleDay')) $('btnThStyleDay').addEventListener('click', function () { tradeExecutionStyle = 'DAY_TRADING'; updateTradeExecutionStyleUI(); });
         if ($('btnThStyleSwing')) $('btnThStyleSwing').addEventListener('click', function () { tradeExecutionStyle = 'SWING'; updateTradeExecutionStyleUI(); });
@@ -8033,7 +8069,7 @@
                 takeProfitPct1: isDayTrade ? 1.2 : 5.0,
                 takeProfitPct2: isDayTrade ? 2.4 : 10.0,
                 stopLossPct: isDayTrade ? 1.0 : 3.0,
-                timeframe: isDayTrade ? '3m' : '1d',
+                timeframe: isDayTrade ? ($('thTimeframeSelect') ? $('thTimeframeSelect').value : (st.timeframe || '5m')) : '1d',
                 budgetKrw: budget, maxOrderKrw: maxOrd, dailyLossLimitPct: lossLim,
                 entryPrice: c.p1, quantity: qty, targetPrice: c.sellTarget, stopLoss: c.stopLoss, enabled: true
               })
