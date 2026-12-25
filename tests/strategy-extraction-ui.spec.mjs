@@ -314,3 +314,159 @@ test('save warns about duplicate and similar strategies and requires explicit se
     server.close();
   }
 });
+
+test('scan results label the applied strategy, keep it through edits and filters, and fit mobile and desktop', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 393, height: 851 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const initialName = '서버 확정 전략';
+  const libraryName = '저장된 거래량 돌파 전략';
+  const emptyName = '빈 결과 확인 전략';
+  const longName = '장기추세확인후20일선눌림목에서분할매수하고거래량이평균대비두배이상증가하면추가진입' + 'LONGSTRATEGY'.repeat(2);
+  const libraryItem = { id: 'scan-library', name: libraryName, category: '기타', strategy: { name: libraryName, market: 'KR', maRule: 'MA5_ABOVE_MA20', rsiMin: 45, rsiMax: 70, volumeRatio: 1.8, stopLossPct: 7 } };
+  const stock = { code: '005930', symbol: '005930.KS', name: '삼성전자', market: 'KR', exchange: 'KOSPI', sector: '반도체', grade: 'S', score: 93, price: 70000, changePct: 1.2, rsi: 55, volRatio: 1.8, macd: '상승', rr: 3.2, buyLow: 69000, buyHigh: 71000, stopLoss: 66500, sellTarget: 75000, takeProfit: 80000, reasons: ['테스트 진입 조건'], chart: [{ date: '2026-12-23', open: 68000, high: 70000, low: 67500, close: 69000 }, { date: '2026-12-24', open: 69000, high: 71000, low: 68500, close: 70000 }] };
+  const secondStock = { ...stock, code: '000660', symbol: '000660.KS', name: 'SK하이닉스', grade: 'A', score: 85 };
+  const requests = [];
+  const errors = [];
+  let mode = 'initial';
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname.endsWith('.workers.dev')) {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Content-Type, Authorization', 'content-type': 'application/json' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (url.pathname === '/api/scan') {
+        requests.push(request.postDataJSON().strategy);
+        if (mode === 'fail') return route.fulfill({ status: 503, headers, body: JSON.stringify({ error: '스캔 실패 테스트' }) });
+        const base = { scannedAt: '2026-12-25T01:30:00Z', source: 'yahoo-finance-live', failedCount: 0 };
+        if (mode === 'fallback') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ...base, count: 1, stocks: [stock] }) });
+        if (mode === 'empty') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ...base, count: 0, strategy: { name: emptyName }, results: [] }) });
+        if (mode === 'blank') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ...base, count: 0, strategy: { name: '   ' }, results: [] }) });
+        if (mode === 'long') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ...base, count: 1, strategy: { name: longName }, results: [stock] }) });
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ...base, count: 2, strategy: { name: initialName, stopLossPct: 5 }, results: [stock, secondStock] }) });
+      }
+      if (url.pathname === '/api/strategies') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, persisted: true, strategies: [libraryItem] }) });
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, status: 'ok', hasGeminiKey: true, strategies: [], registry: { activePromptVersion: 'p1' } }) });
+    }
+    if (request.resourceType() === 'script') return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+    if (request.resourceType() === 'stylesheet') return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 204, body: '' });
+  });
+
+  async function scan(button, count) {
+    await page.locator(button).click();
+    await page.waitForFunction(() => !document.querySelector('#scanBtn').disabled && !document.querySelector('#rescanBtn').disabled);
+    assert.equal(requests.length, count);
+  }
+
+  async function assertNoOverflow() {
+    const fits = await page.evaluate(() => {
+      const selectors = ['#step3Card', '#scanStrategy', '#scanStrategyName', '#resultList .stock-card', '#resultList .stock-strategy', '#resultList .stock-strategy-name'];
+      return { document: document.documentElement.scrollWidth <= window.innerWidth + 2, elements: selectors.every((selector) => {
+        const el = document.querySelector(selector);
+        return !el || el.scrollWidth <= el.clientWidth + 2;
+      }) };
+    });
+    assert.deepEqual(fits, { document: true, elements: true });
+  }
+
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.YTStrategyDuplicates) && Boolean(window.__ytStrategyBridge));
+    const securityClose = page.locator('#btnCloseSecModal');
+    if (await securityClose.isVisible().catch(() => false)) await securityClose.click();
+    assert.equal(await page.locator('#scanStrategy').isVisible(), false);
+    assert.equal(await page.locator('#resultList .stock-card').count(), 0);
+    assert.equal(requests.length, 0);
+
+    await scan('#scanBtn', 1);
+    assert.equal(requests[0].name, '20일선 눌림목 스윙');
+    assert.equal(await page.locator('#scanStrategy').isVisible(), true);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    assert.match(await page.locator('#step3Card .card-head-left').textContent(), /실종목 스캔 결과\s*적용 매매법:\s*서버 확정 전략/);
+    assert.deepEqual(await page.locator('#resultList .stock-strategy-name').allTextContents(), [initialName, initialName]);
+    assert.equal(await page.locator('#resultList .stock-card').count(), 2);
+    assert.match(await page.locator('#resultList .stock-card').first().getAttribute('aria-label'), /적용 매매법: 서버 확정 전략/);
+    assert.match(await page.locator('#scanMeta').textContent(), /2종목/);
+    await assertNoOverflow();
+
+    await page.locator('#gradeFilter [data-grade="A"]').click();
+    assert.equal(await page.locator('#resultList .stock-card').count(), 1);
+    assert.equal(await page.locator('#resultList .stock-name').textContent(), 'SK하이닉스85점');
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    assert.equal(await page.locator('#resultList .stock-strategy-name').textContent(), initialName);
+    await page.locator('#gradeFilter [data-grade="B"]').click();
+    assert.match(await page.locator('#resultEmpty').textContent(), /선택한 등급/);
+    assert.equal(await page.locator('#scanStrategy').isVisible(), true);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    await page.locator('#gradeFilter [data-grade="ALL"]').click();
+
+    await page.locator('#stopLossPct').fill('8');
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    assert.deepEqual(await page.locator('#resultList .stock-strategy-name').allTextContents(), [initialName, initialName]);
+    await page.locator('#resultList .detail-open-btn').first().click();
+    const detail = page.locator('#detailSheet .d-sec-title').filter({ hasText: '실행 매매전략 시나리오' });
+    assert.match(await detail.textContent(), /서버 확정 전략/);
+    assert.match(await page.locator('#detailSheet .d-kpi.stop').textContent(), /-5%/);
+    await page.locator('#detailBackBtn').click();
+
+    await page.locator('.mob-tab-btn[data-tab-target="vault"]').click();
+    await page.locator('#libList [data-library-id="scan-library"] button').first().click();
+    await page.locator('.mob-tab-btn[data-tab-target="scan"]').click();
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    assert.deepEqual(await page.locator('#resultList .stock-strategy-name').allTextContents(), [initialName, initialName]);
+    assert.equal(requests.length, 1);
+
+    mode = 'fail';
+    await scan('#rescanBtn', 2);
+    assert.equal(requests[1].name, libraryName);
+    assert.match(await page.locator('#scanStatus').textContent(), /스캔 실패 테스트/);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), initialName);
+    assert.deepEqual(await page.locator('#resultList .stock-strategy-name').allTextContents(), [initialName, initialName]);
+
+    mode = 'fallback';
+    await scan('#rescanBtn', 3);
+    assert.equal(requests[2].name, libraryName);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), libraryName);
+    assert.deepEqual(await page.locator('#resultList .stock-strategy-name').allTextContents(), [libraryName]);
+    assert.match(await page.locator('#scanMeta').textContent(), /1종목/);
+
+    mode = 'empty';
+    await scan('#rescanBtn', 4);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), emptyName);
+    assert.equal(await page.locator('#scanStrategy').isVisible(), true);
+    assert.equal(await page.locator('#resultList .stock-card').count(), 0);
+    assert.match(await page.locator('#resultEmpty').textContent(), /표시할 종목이 없습니다/);
+    await page.locator('#gradeFilter [data-grade="S"]').click();
+    assert.equal(await page.locator('#scanStrategyName').textContent(), emptyName);
+    await page.locator('#gradeFilter [data-grade="ALL"]').click();
+    mode = 'blank';
+    await scan('#rescanBtn', 5);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), libraryName);
+    assert.equal(await page.locator('#resultList .stock-card').count(), 0);
+
+    mode = 'long';
+    await scan('#rescanBtn', 6);
+    assert.equal(await page.locator('#scanStrategyName').textContent(), longName);
+    assert.equal(await page.locator('#resultList .stock-strategy-name').textContent(), longName);
+    await assertNoOverflow();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await assertNoOverflow();
+    mode = 'initial';
+    await scan('#rescanBtn', 7);
+    const adjacent = await page.evaluate(() => {
+      const title = document.querySelector('#step3Title').getBoundingClientRect();
+      const badge = document.querySelector('#scanStrategy').getBoundingClientRect();
+      return badge.left >= title.right && Math.abs(badge.top - title.top) < 15;
+    });
+    assert.equal(adjacent, true);
+    await assertNoOverflow();
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
