@@ -19,7 +19,7 @@ service = "toss-strategy-scanner"
 
 # 평일 장중 5분 자동 감시 + 매일 16:00 KST(07:00 UTC) FVG 리포트 + 선택 06:30 KST(21:30 UTC) 미국장 리포트
 [triggers]
-crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 0-4"]
+crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5"]
 
 # Secrets (코드에 직접 적지 말고 Cloudflare Dashboard 또는 wrangler secret put 으로만 등록):
 # - GEMINI_API_KEY (필수 — 이미 등록됨)

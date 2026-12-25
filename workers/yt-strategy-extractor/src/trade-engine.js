@@ -98,9 +98,9 @@ async function fetchLatestQuote(symbol) {
 }
 
 /** KIS 연동 모드 및 계좌 상태 판별 (API 키 값은 절대 외부 반환 금지!) */
-export function getKisConfigStatus(env) {
+export function getKisConfigStatus(env, overrideMode = null) {
   const hasKey = Boolean(env?.KIS_APP_KEY && env?.KIS_APP_SECRET && env?.KIS_ACCOUNT_NO);
-  const rawMode = String(env?.KIS_MODE || '').toLowerCase().trim();
+  const rawMode = String(overrideMode || env?.KIS_MODE || '').toLowerCase().trim();
   let mode = 'simulation';
   if (hasKey) {
     mode = rawMode === 'live' ? 'live' : 'paper';
@@ -119,15 +119,16 @@ export function getKisConfigStatus(env) {
 
 /** GET /api/trade/status (PIN 잠금 활성 & 미인증 시 민감 계좌·감사로그 자동 마스킹) */
 export async function handleTradeStatus(env, jsonResponse, isAuthorized = true) {
-  const [fx, killSwitch, rules, paper, audit] = await Promise.all([
+  const [fx, killSwitch, rules, paper, audit, modeOverride] = await Promise.all([
     fetchUsdKrwRate(),
     kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
     kvGet(env, 'auto_trade_rules_v1', []),
     kvGet(env, 'paper_account_v1', defaultPaperAccount()),
     kvGet(env, 'trade_audit_log', []),
+    kvGet(env, 'kis_mode_override', null),
   ]);
 
-  const kis = getKisConfigStatus(env);
+  const kis = getKisConfigStatus(env, modeOverride);
   const activeRules = (Array.isArray(rules) ? rules : []).filter((r) => r && r.enabled).length;
 
   return jsonResponse({
@@ -359,13 +360,14 @@ export async function handlePaperClosePosition(posId, env, jsonResponse) {
 // C안: 한국투자증권(KIS) 자동매매 규칙 관리 & 6중 안전 주문 실행
 // ==========================================
 export async function handleGetAutoTradeRules(env, jsonResponse) {
-  const [rules, killSwitch] = await Promise.all([
+  const [rules, killSwitch, modeOverride] = await Promise.all([
     kvGet(env, 'auto_trade_rules_v1', []),
     kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
+    kvGet(env, 'kis_mode_override', null),
   ]);
   return jsonResponse({
     ok: true,
-    kis: getKisConfigStatus(env),
+    kis: getKisConfigStatus(env, modeOverride),
     killSwitch,
     rules: Array.isArray(rules) ? rules : [],
   });
@@ -374,6 +376,7 @@ export async function handleGetAutoTradeRules(env, jsonResponse) {
 export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+  const modeOverride = await kvGet(env, 'kis_mode_override', null);
 
   const rule = {
     id: String(body?.id || (`atr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48),
@@ -389,8 +392,13 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
     quantity: Math.max(1, Math.floor(Number(body?.quantity) || 1)),
     targetPrice: Number(body?.targetPrice) || 0,
     stopLoss: Number(body?.stopLoss) || 0,
+    strategyType: String(body?.strategyType || 'SWING').toUpperCase() === 'DAY_TRADING' ? 'DAY_TRADING' : 'SWING',
+    zeroOvernight: body?.zeroOvernight !== false,
+    takeProfitPct1: Number(body?.takeProfitPct1) || 1.2,
+    takeProfitPct2: Number(body?.takeProfitPct2) || 2.4,
+    timeframe: String(body?.timeframe || (body?.strategyType === 'DAY_TRADING' ? '3m' : '1d')).slice(0, 10),
     enabled: body?.enabled !== false,
-    mode: getKisConfigStatus(env).mode,
+    mode: getKisConfigStatus(env, modeOverride).mode,
     updatedAt: new Date().toISOString(),
   };
 
@@ -399,10 +407,11 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
   list.unshift(rule);
   const trimmed = list.slice(0, MAX_RULES);
   await kvPut(env, 'auto_trade_rules_v1', trimmed);
+  const typeTag = rule.strategyType === 'DAY_TRADING' ? '⚡단타(15:15당일청산)' : '🌊스윙';
   await appendAuditLog(env, {
     type: 'RULE_SAVED',
     status: rule.mode.toUpperCase(),
-    message: `[${rule.mode}] ${rule.name}(${rule.code}) 자동매매 예약 (${rule.budgetKrw.toLocaleString('ko-KR')}원 · 상한 ${rule.maxOrderKrw.toLocaleString('ko-KR')}원)`,
+    message: `[${rule.mode}][${typeTag}] ${rule.name}(${rule.code}) 자동매매 예약 (${rule.budgetKrw.toLocaleString('ko-KR')}원 · 상한 ${rule.maxOrderKrw.toLocaleString('ko-KR')}원)`,
   });
 
   return jsonResponse({ ok: true, rule, count: trimmed.length });
@@ -528,7 +537,8 @@ async function fetchKisBalanceEndpoint(env, isLive, token, path, trId, params) {
 
 /** GET /api/auto-trade/balance — KIS 공식 잔고/매수가능 조회 (주문 전송 없음) */
 export async function handleKisBalance(request, env, jsonResponse) {
-  const kis = getKisConfigStatus(env);
+  const modeOverride = await kvGet(env, 'kis_mode_override', null);
+  const kis = getKisConfigStatus(env, modeOverride);
   if (kis.mode === 'simulation') {
     return jsonResponse({ ok: false, error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않습니다. 서버의 KIS 연결 설정을 확인해 주세요.', kis }, 503);
   }
@@ -603,8 +613,11 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
 
-  const kis = getKisConfigStatus(env);
-  const killSwitch = await kvGet(env, 'trade_kill_switch', { active: false });
+  const [modeOverride, killSwitch] = await Promise.all([
+    kvGet(env, 'kis_mode_override', null),
+    kvGet(env, 'trade_kill_switch', { active: false }),
+  ]);
+  const kis = getKisConfigStatus(env, modeOverride);
 
   // [안전장치 1] 긴급 킬스위치 확인
   if (killSwitch && killSwitch.active) {
@@ -760,4 +773,34 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     await appendAuditLog(env, { type: 'KIS_ORDER_ERROR', status: 'FAILED', message: `${name} 주문 오류: ${errMsg}` });
     return jsonResponse({ error: 'kis_order_failed', message: `KIS 주문 처리 실패: ${errMsg}` }, 502);
   }
+}
+
+/** POST /api/trade/mode — KIS 모의투자 / 실전투자 모드 전환 토글 */
+export async function handleToggleKisMode(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+  const targetMode = String(body?.mode || '').toLowerCase().trim();
+  if (targetMode !== 'paper' && targetMode !== 'live' && targetMode !== 'simulation') {
+    return jsonResponse({ error: 'invalid_mode', message: '허용되는 모드는 paper 또는 live 입니다.' }, 400);
+  }
+
+  // 실전 모드로 변경 시 안전 확인 검증
+  if (targetMode === 'live' && body?.confirm !== 'LIVE_MODE_CONFIRMED') {
+    return jsonResponse({ error: 'confirm_required', message: '실전 모드 전환을 위해 confirm: "LIVE_MODE_CONFIRMED"가 필요합니다.' }, 400);
+  }
+
+  await kvPut(env, 'kis_mode_override', targetMode);
+  const kis = getKisConfigStatus(env, targetMode);
+
+  await appendAuditLog(env, {
+    type: 'KIS_MODE_CHANGE',
+    status: targetMode.toUpperCase(),
+    message: `[서버 모드 전환] KIS ${kis.modeLabel}로 전환되었습니다.`
+  });
+
+  return jsonResponse({
+    ok: true,
+    kis,
+    message: `성공적으로 ${kis.modeLabel}로 전환되었습니다.`
+  });
 }

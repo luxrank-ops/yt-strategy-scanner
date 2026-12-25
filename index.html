@@ -959,6 +959,10 @@
       font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
       background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.4); color: #7dd3fc;
     }
+    .lib-cat-badge.day-trade-highlight {
+      background: rgba(168, 85, 247, 0.22); border-color: rgba(168, 85, 247, 0.6); color: #e9d5ff;
+      box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);
+    }
     .lib-item-memo { font-size: 12px; color: var(--text-2); margin: 0; }
     .lib-item-actions { display: flex; flex-wrap: wrap; gap: 6px; }
     .lib-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -3258,6 +3262,66 @@
             </div>
           </div>
         </div>
+        <!-- KIS 매매 모드 전환 토글 컨트롤 (모의 🧪 ⇄ 실전 ⚡) -->
+        <div class="kis-mode-toggle-card" style="display:flex;align-items:center;justify-content:space-between;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.3);border-radius:10px;padding:10px 14px;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#f1f5f9;">
+              <span id="thKisModeBadgeIcon">🧪</span>
+              <span id="thKisModeBadgeText">매매 모드 전환 (원클릭 토글)</span>
+            </div>
+            <div id="thKisModeDesc" style="font-size:11px;color:#94a3b8;">원클릭으로 모의투자(VTS)와 실전투자(실주문)를 즉시 전환합니다.</div>
+          </div>
+          <div class="kis-toggle-btn-group" style="display:inline-flex;background:rgba(30,41,59,0.95);border-radius:8px;padding:3px;border:1px solid rgba(148,163,184,0.3);flex-shrink:0;">
+            <button type="button" id="btnThModePaper" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #0284c7, #0369a1);color:#ffffff;">
+              🧪 모의투자 (Paper)
+            </button>
+            <button type="button" id="btnThModeLive" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8;">
+              ⚡ 실전투자 (Live)
+            </button>
+          </div>
+        </div>
+
+        <!-- 단타 매매 ⇄ 스윙 매매 선택 토글 컨트롤 -->
+        <div class="daytrade-style-card" style="display:flex;align-items:center;justify-content:space-between;background:rgba(30,27,75,0.7);border:1px solid rgba(168,85,247,0.35);border-radius:10px;padding:10px 14px;gap:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);flex-wrap:wrap;">
+          <div style="display:flex;flex-direction:column;gap:2px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:#f3e8ff;">
+              <span id="thStrategyTypeIcon">⚡</span>
+              <span id="thStrategyTypeTitle">매매 유형: 단타 (분봉·당일청산)</span>
+            </div>
+            <div id="thStrategyTypeDesc" style="font-size:11px;color:#c084fc;">1:2 손익비(익절 +1.2%/+2.4% · 칼손절 -1.0%) · 15:15 당일 전량 강제청산</div>
+          </div>
+          <div class="style-toggle-btn-group" style="display:inline-flex;background:rgba(15,23,42,0.85);border-radius:8px;padding:3px;border:1px solid rgba(168,85,247,0.3);flex-shrink:0;">
+            <button type="button" id="btnThStyleDay" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #9333ea, #7e22ce);color:#ffffff;">
+              ⚡ 단타 매매
+            </button>
+            <button type="button" id="btnThStyleSwing" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8;">
+              🌊 스윙 매매
+            </button>
+          </div>
+        </div>
+        <div id="thDayTradingOptions" style="display:flex;flex-direction:column;gap:8px;background:rgba(15,23,42,0.6);border:1px dashed rgba(168,85,247,0.4);border-radius:8px;padding:10px 12px;font-size:11px;color:#e2e8f0;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="color:#c084fc;font-weight:800;">⏱️ 단타 분석 분봉:</span>
+              <select id="thTimeframeSelect" style="background:#0f172a;color:#f3e8ff;border:1px solid rgba(168,85,247,0.5);border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+                <option value="3m">⚡ 3분봉 (시초가 돌파·스캘핑)</option>
+                <option value="5m" selected>🎯 5분봉 (눌림목 데이트레이딩 - AI 권장)</option>
+                <option value="15m">🌊 15분봉 (FVG 구조추세)</option>
+                <option value="30m">⏳ 30분봉 (오전장 완성형 단타)</option>
+                <option value="60m">⏱️ 60분봉 (데이-스윙 브릿지)</option>
+              </select>
+            </div>
+            <span id="thTimeframeBadge" style="background:rgba(147,51,234,0.3);color:#e9d5ff;border:1px solid rgba(168,85,247,0.4);padding:2px 8px;border-radius:12px;font-size:10px;font-weight:700;">1:2 손익비 OCO 자동 연동</span>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px dashed rgba(168,85,247,0.2);padding-top:6px;">
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:700;">
+              <input type="checkbox" id="thChkZeroOvernight" checked style="accent-color:#a855f7;" />
+              <span>⏰ 15:15 당일 전량 강제 청산 (Zero-Overnight 규율)</span>
+            </label>
+            <span style="color:#a855f7;font-weight:800;">손익비 1:2 자동셋팅</span>
+          </div>
+        </div>
+
         <div class="pf-form-grid" style="margin-top:0;">
           <div>
             <label for="thKisBudget">자동매매 투입 한도 (원)</label>
@@ -3639,7 +3703,7 @@
         savedStrategies: 'scanner_saved_strategies',
         categories: 'scanner_categories'
       };
-      var DEFAULT_CATEGORIES = ['눌림목/스윙', '단타/돌파', 'RSI/과매도', '추세/이평선', '기타'];
+      var DEFAULT_CATEGORIES = ['⚡ 단타 매매법', '눌림목/스윙', 'RSI/과매도', '추세/이평선', '기타'];
 
       var MA_ALIAS = {
         PRICE_NEAR_MA20: 'PRICE_NEAR_MA20',
@@ -5304,6 +5368,9 @@
           } catch (e) {}
         }
         state.categories = cats;
+        if (state.categories.indexOf('⚡ 단타 매매법') < 0) {
+          state.categories.unshift('⚡ 단타 매매법');
+        }
 
         var rawList = readLS(LS_KEYS.savedStrategies);
         if (rawList) {
@@ -5449,6 +5516,18 @@
         var st = readForm();
         if ($('saveNameInput')) $('saveNameInput').value = st.name || '내 매매법';
         if ($('saveMemoInput')) $('saveMemoInput').value = '';
+
+        // 단타 매매법 자동 판별 시 카테고리를 '⚡ 단타 매매법'으로 기본 프리셋
+        var isDayTrade = Boolean(
+          st.isDayTrading ||
+          st.tradingStyle === 'DAY_TRADING' ||
+          /단타|스캘핑|초단타|분봉|당일|시초가|틱봉|1분|3분|5분|15분/i.test(st.timeframe || '') ||
+          /단타|스캘핑|시초가|당일\s*청산|분봉/i.test((st.name || '') + ' ' + (st.summary || ''))
+        );
+        if (isDayTrade && $('saveCatSelect')) {
+          $('saveCatSelect').value = '⚡ 단타 매매법';
+        }
+
         setNotice('saveStatus', '', '');
         panel.classList.remove('hidden');
         refreshSaveDuplicates();
@@ -5751,13 +5830,20 @@
           card.tabIndex = -1;
           var top = h('div', 'lib-item-top');
           top.appendChild(h('span', 'lib-item-name', item.name || '저장된 매매법'));
-          top.appendChild(h('span', 'lib-cat-badge', item.category || '기타'));
+          var isItemDayTrade = item.category === '⚡ 단타 매매법' || item.isDayTrading || item.tradingStyle === 'DAY_TRADING';
+          var catBadgeClass = 'lib-cat-badge' + (isItemDayTrade ? ' day-trade-highlight' : '');
+          top.appendChild(h('span', catBadgeClass, item.category || '기타'));
           card.appendChild(top);
 
           var st = item.strategy || {};
           var chips = h('div', 'sc-chips');
           chips.appendChild(h('span', 'sc-chip', st.market || 'ALL'));
-          chips.appendChild(h('span', 'sc-chip', maRuleLabel(st.maRule)));
+          if (isItemDayTrade) {
+            chips.appendChild(h('span', 'sc-chip', '⚡ 당일청산(15:15)'));
+            chips.appendChild(h('span', 'sc-chip', st.timeframe || '3분봉'));
+          } else {
+            chips.appendChild(h('span', 'sc-chip', maRuleLabel(st.maRule)));
+          }
           chips.appendChild(h('span', 'sc-chip', 'RSI ' + (st.rsiMin != null ? st.rsiMin : 40) + '~' + (st.rsiMax != null ? st.rsiMax : 62)));
           card.appendChild(chips);
 
@@ -7468,6 +7554,7 @@
         kisSeedDisplayedFromBalance: false,
         kisBudgetSource: 'auto',
         kisQtyManual: false,
+        executionStyle: 'DAY_TRADING',
         killSwitch: { active: false, reason: '' },
         paperAccount: null,
         autoRules: [],
@@ -7543,7 +7630,7 @@
             if (!d || !d.ok) return;
             tradeState.usdKrw = Number(d.usdKrw) || 1450;
             tradeState.usdKrwSource = d.usdKrwSource || 'fallback';
-            tradeState.kis = d.kis || tradeState.kis;
+            if (d.kis) setTradeKisMode(d.kis);
             tradeState.killSwitch = d.killSwitch || { active: false };
             renderTradeCenterHeader();
           })
@@ -7566,13 +7653,31 @@
             if (d && Array.isArray(d.rules)) {
               tradeState.autoRules = d.rules;
               if (d.killSwitch) tradeState.killSwitch = d.killSwitch;
-              if (d.kis) tradeState.kis = d.kis;
+              if (d.kis) setTradeKisMode(d.kis);
               renderTradeCenterHeader();
               renderAutoRulesPanel();
             }
           })
           .catch(function () {});
         if (tradeState.activeTab === 'C' && tradeState.activeStock) refreshKisBalance(false);
+      }
+
+      function clearKisBalanceForMode() {
+        tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'idle'; tradeState.kisBalanceError = ''; tradeState.kisBalanceKey = '';
+        tradeState.kisBalanceRequest += 1;
+        resetAutoKisSeed();
+        if (tradeState.kisBudgetSource === 'balance' && $('thKisBudget')) $('thKisBudget').value = '0';
+        renderKisBalance(); renderKisBudgetHint();
+      }
+
+      function setTradeKisMode(kis) {
+        if (!kis || !kis.mode) return;
+        var previous = tradeState.kis && tradeState.kis.mode;
+        tradeState.kis = kis;
+        var changed = previous && previous !== 'simulation' && previous !== kis.mode;
+        if (changed) clearKisBalanceForMode();
+        renderKisModeNotice(); updateKisModeToggleUI(kis.mode);
+        if (changed && tradeState.activeTab === 'C' && tradeState.activeStock) refreshKisBalance(true);
       }
 
       function renderKisModeNotice() {
@@ -7668,7 +7773,8 @@
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (data) {
               if (requestId !== tradeState.kisBalanceRequest) return;
-              if (data && data.kis) { tradeState.kis = data.kis; renderKisModeNotice(); }
+              if (data && data.kis) setTradeKisMode(data.kis);
+              if (requestId !== tradeState.kisBalanceRequest) return;
               if (r.status === 401) { tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'locked'; tradeState.kisBalanceError = ''; resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint(); return; }
               if (!r.ok || !data || !data.ok || !data.balance) {
                 tradeState.kisBalanceStatus = data && data.error === 'kis_not_configured' ? 'unconfigured' : 'error';
@@ -7947,8 +8053,8 @@
         if ($('thKisBudget') && tradeState.kisBudgetSource !== 'manual') {
           var available = tradeState.kisBalance && kisAmountKrw(tradeState.kisBalance.availableKrw);
           var linkedBudget = kisInvestmentAmount(tradeState.kisBalance, true);
-          if (tradeState.kisBudgetSource === 'balance' && linkedBudget !== null) {
-            $('thKisBudget').value = String(linkedBudget);
+          if (tradeState.kisBudgetSource === 'balance') {
+            $('thKisBudget').value = String(linkedBudget !== null ? linkedBudget : 0);
           } else {
             var budget = Math.min(seedKrw, Math.max(100000, c.totalKrw || c.budgetKrw));
             if (tradeState.kisBalanceStatus === 'ready' && available !== null && available !== undefined) budget = Math.min(budget, available);
@@ -7958,6 +8064,73 @@
         if ($('thKisQty') && !tradeState.kisQtyManual) $('thKisQty').value = Math.max(1, c.q1 || c.totalQty || 1);
         renderKisModeNotice();
         renderKisBudgetHint();
+        updateKisModeToggleUI(tradeState.kis ? tradeState.kis.mode : 'paper');
+      }
+
+      function updateKisModeToggleUI(mode) {
+        var isLive = (mode === 'live');
+        var btnPaper = $('btnThModePaper');
+        var btnLive = $('btnThModeLive');
+        var icon = $('thKisModeBadgeIcon');
+        var desc = $('thKisModeDesc');
+
+        if (btnPaper) {
+          btnPaper.style.background = !isLive ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+          btnPaper.style.color = !isLive ? '#ffffff' : '#94a3b8';
+          btnPaper.style.boxShadow = !isLive ? '0 0 10px rgba(2, 132, 199, 0.4)' : 'none';
+        }
+        if (btnLive) {
+          btnLive.style.background = isLive ? 'linear-gradient(135deg, #ef4444, #b91c1c)' : 'transparent';
+          btnLive.style.color = isLive ? '#ffffff' : '#94a3b8';
+          btnLive.style.boxShadow = isLive ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none';
+        }
+        if (icon) icon.textContent = isLive ? '⚡' : '🧪';
+        if (desc) {
+          desc.innerHTML = isLive
+            ? '<strong style="color:#fca5a5;">🚨 [실전 계좌 모드 가동 중]</strong> 한국투자증권 실전 계좌로 실제 자금 주문이 전송됩니다.'
+            : '<strong style="color:#7dd3fc;">🧪 [모의투자 모드 가동 중]</strong> 안전한 모의투자 서버(VTS)에서 가상 자금으로 안전하게 테스트합니다.';
+        }
+      }
+
+      function switchKisMode(targetMode) {
+        if (targetMode === 'live') {
+          var agree = window.confirm(
+            '⚠️ [실전투자 매매 전환 경고]\n\n' +
+            '정말로 한국투자증권 [실전 계좌] 매매 모드로 전환하시겠습니까?\n\n' +
+            '• 전환 후 C안에서 주문 실행 시 실제 계좌에서 원화가 출금되어 실주문이 체결됩니다.\n' +
+            '• 모의투자로 복귀하려면 언제든 다시 [모의투자] 버튼을 클릭하시면 됩니다.'
+          );
+          if (!agree) return;
+        }
+
+        setNotice('thStatus', 'wait', '🔄 KIS 서버 매매 모드를 [' + (targetMode === 'live' ? '실전투자' : '모의투자') + ']로 전환 중…');
+
+        safeFetch(EXTRACTOR_URL + '/api/trade/mode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: targetMode, confirm: 'LIVE_MODE_CONFIRMED' })
+        })
+          .then(function (r) {
+            return r.json().then(function (d) {
+              if (!r.ok) throw new Error(d.message || d.error || '모드 전환 실패');
+              return d;
+            });
+          })
+          .then(function (d) {
+            if (d.kis) {
+              setTradeKisMode(d.kis);
+            } else {
+              setTradeKisMode({ mode: targetMode, modeLabel: targetMode === 'live' ? 'KIS 실전 계좌' : 'KIS 모의투자 계좌', maskedAccount: tradeState.kis.maskedAccount });
+            }
+            updateKisModeToggleUI(tradeState.kis.mode);
+            recalcTradeHub();
+            renderTradeCenterHeader();
+            if (tradeState.activeTab === 'C' && tradeState.activeStock) refreshKisBalance(false);
+            setNotice('thStatus', 'ok', '✅ 서버 매매 모드가 [' + tradeState.kis.modeLabel + ']로 성공적으로 변경되었습니다!');
+          })
+          .catch(function (err) {
+            setNotice('thStatus', 'err', '❌ 모드 전환 실패: ' + (err.message || '네트워크 오류'));
+          });
       }
 
       /* v21.0 FVG SMC 카테고리 <-> A·B·C 매매 허브 & 01 정밀진단 시너지 브릿지 */
@@ -7972,6 +8145,36 @@
           if (sa && sa.scrollIntoView) sa.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       };
+
+      function updateTradeExecutionStyleUI() {
+        var isDay = tradeState.executionStyle === 'DAY_TRADING';
+        var btnDay = $('btnThStyleDay'), btnSwing = $('btnThStyleSwing');
+        var titleEl = $('thStrategyTypeTitle'), descEl = $('thStrategyTypeDesc'), iconEl = $('thStrategyTypeIcon');
+        var optEl = $('thDayTradingOptions');
+        var tfSel = $('thTimeframeSelect'), tfBadge = $('thTimeframeBadge');
+        if (btnDay) {
+          btnDay.style.background = isDay ? 'linear-gradient(135deg, #9333ea, #7e22ce)' : 'transparent';
+          btnDay.style.color = isDay ? '#ffffff' : '#94a3b8';
+        }
+        if (btnSwing) {
+          btnSwing.style.background = !isDay ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+          btnSwing.style.color = !isDay ? '#ffffff' : '#94a3b8';
+        }
+        if (titleEl) titleEl.textContent = isDay ? '매매 유형: 단타 (분봉·당일청산)' : '매매 유형: 스윙 (일봉·추세보유)';
+        if (iconEl) iconEl.textContent = isDay ? '⚡' : '🌊';
+        if (descEl) descEl.textContent = isDay ? '1:2 손익비(익절 +1.2%/+2.4% · 칼손절 -1.0%) · 15:15 당일 전량 강제청산' : '일봉 추세(목표 +10%~+25% · 손절 -5.0%) · 며칠간 오버나잇 보유';
+        if (optEl) optEl.style.display = isDay ? 'flex' : 'none';
+        if (isDay && $('thKisLossLimit')) {
+          $('thKisLossLimit').value = '2'; // 단타는 타이트한 -2% 킬스위치 권장
+        }
+        if (tfSel && tfBadge) {
+          var v = tfSel.value;
+          tfBadge.textContent = v === '3m' ? '⚡ 3분봉 스캘핑 (1:2 OCO)' :
+                                v === '5m' ? '🎯 5분봉 데이 (AI 권장)' :
+                                v === '15m' ? '🌊 15분봉 FVG 구조추세' :
+                                v === '30m' ? '⏳ 30분봉 오전장 단타' : '⏱️ 60분봉 브릿지';
+        }
+      }
 
       function openTradeHubFromStock(stock, tab) {
         if (!stock) return;
@@ -7990,6 +8193,15 @@
         if ($('thSeedInput')) $('thSeedInput').value = getTradeSeedForTab(tab || 'A');
         setNotice('thStatus', '', '');
         bd.classList.remove('hidden');
+        if (stock) {
+          if (stock.strategyType === 'DAY_TRADING' || stock.isDayTrading || (stock.category && stock.category.indexOf('단타') !== -1) || (stock.timeframe && stock.timeframe.indexOf('m') !== -1)) {
+            tradeState.executionStyle = 'DAY_TRADING';
+          }
+          if (stock.timeframe && $('thTimeframeSelect')) {
+            $('thTimeframeSelect').value = stock.timeframe;
+          }
+        }
+        if (typeof updateTradeExecutionStyleUI === 'function') updateTradeExecutionStyleUI();
         switchTradeHubTab(tab || 'A');
       }
 
@@ -8105,6 +8317,27 @@
           });
         }
 
+        if ($('thTimeframeSelect')) {
+          $('thTimeframeSelect').addEventListener('change', function () {
+            updateTradeExecutionStyleUI();
+          });
+        }
+        if ($('btnThStyleDay')) $('btnThStyleDay').addEventListener('click', function () { tradeState.executionStyle = 'DAY_TRADING'; updateTradeExecutionStyleUI(); });
+        if ($('btnThStyleSwing')) $('btnThStyleSwing').addEventListener('click', function () { tradeState.executionStyle = 'SWING'; updateTradeExecutionStyleUI(); });
+
+        if ($('btnThModePaper')) {
+          $('btnThModePaper').addEventListener('click', function () {
+            if (tradeState.kis && tradeState.kis.mode === 'paper') return;
+            switchKisMode('paper');
+          });
+        }
+        if ($('btnThModeLive')) {
+          $('btnThModeLive').addEventListener('click', function () {
+            if (tradeState.kis && tradeState.kis.mode === 'live') return;
+            switchKisMode('live');
+          });
+        }
+
         if ($('thKisSaveRuleBtn')) {
           $('thKisSaveRuleBtn').addEventListener('click', function () {
             var c = tradeState.calc, st = tradeState.activeStock;
@@ -8114,13 +8347,21 @@
             var maxOrd = Number($('thKisMaxOrder') ? $('thKisMaxOrder').value : 1500000) || 1500000;
             var qty = Math.max(1, Math.floor(Number($('thKisQty') ? $('thKisQty').value : 1) || 1));
             var lossLim = Number($('thKisLossLimit') ? $('thKisLossLimit').value : 3) || 3;
+            var isDayTrade = tradeState.executionStyle === 'DAY_TRADING';
+            var zeroOvernight = $('thChkZeroOvernight') ? $('thChkZeroOvernight').checked : true;
             setNotice('thStatus', 'wait', '🤖 C안 자동매매 규칙을 클라우드에 예약 중…');
             safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 code: st.code, symbol: st.symbol || st.code, name: st.name, market: c.mkt,
-                strategyName: st.strategyName || (state.strategy && state.strategy.name) || '스캔 매매법',
+                strategyName: st.strategyName || (state.strategy && state.strategy.name) || (isDayTrade ? '⚡ 단타 돌파 매매' : '스캔 매매법'),
+                strategyType: isDayTrade ? 'DAY_TRADING' : 'SWING',
+                zeroOvernight: isDayTrade ? zeroOvernight : false,
+                takeProfitPct1: isDayTrade ? 1.2 : 5.0,
+                takeProfitPct2: isDayTrade ? 2.4 : 10.0,
+                stopLossPct: isDayTrade ? 1.0 : 3.0,
+                timeframe: isDayTrade ? ($('thTimeframeSelect') ? $('thTimeframeSelect').value : (st.timeframe || '5m')) : '1d',
                 budgetKrw: budget, maxOrderKrw: maxOrd, dailyLossLimitPct: lossLim,
                 entryPrice: c.p1, quantity: qty, targetPrice: c.sellTarget, stopLoss: c.stopLoss, enabled: true
               })
@@ -8143,6 +8384,7 @@
             var budget = Number($('thKisBudget') ? $('thKisBudget').value : c.totalKrw);
             var orderKrw = Math.round(c.p1 * qty * c.fx);
             if (!Number.isFinite(budget) || budget <= 0) { setNotice('thStatus', 'warn', '자동매매 투입 한도를 1원 이상으로 입력해 주세요.'); return; }
+            if (tradeState.kisBudgetSource === 'balance' && tradeState.kisBalanceStatus !== 'ready') { setNotice('thStatus', 'warn', '현재 모드의 KIS 잔고를 새로 확인한 뒤 주문해 주세요.'); return; }
             if (orderKrw > budget) { setNotice('thStatus', 'warn', '주문 예상 금액이 투자금 한도를 초과합니다. 투자금 또는 수량을 조정해 주세요.'); return; }
             var balance = tradeState.kisBalance;
             var available = balance && kisAmountKrw(balance.availableKrw);

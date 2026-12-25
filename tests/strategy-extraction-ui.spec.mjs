@@ -476,9 +476,10 @@ test('KIS hub shows connected balances beside server mode and links them to inve
   const browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   const page = await context.newPage();
-  const stock = { code: '066570', symbol: '066570.KS', name: 'LG전자', market: 'KR', exchange: 'KOSPI', price: 177600, buyLow: 174000, stopLoss: 170000, sellTarget: 190000, takeProfit: 205000 };
+  const stock = { code: '066570', symbol: '066570.KS', name: 'LG전자', market: 'KR', exchange: 'KOSPI', price: 177600, buyLow: 174000, stopLoss: 170000, sellTarget: 190000, takeProfit: 205000, strategyType: 'DAY_TRADING', timeframe: '5m' };
   const balanceCalls = [];
   const orders = [];
+  const modeChanges = [];
   const errors = [];
   let mode = 'paper';
   let available = 900000;
@@ -494,6 +495,10 @@ test('KIS hub shows connected balances beside server mode and links them to inve
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       const kis = { hasKisCredentials: mode !== 'simulation', mode, modeLabel: mode === 'live' ? 'KIS 실전 계좌' : (mode === 'paper' ? 'KIS 모의투자 계좌' : '안전 시뮬레이션 (계좌 미연동)'), maskedAccount: mode === 'simulation' ? '미연동' : '****-7070' };
       if (url.pathname === '/api/trade/status') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, usdKrw: 1450, usdKrwSource: 'test', kis, killSwitch: { active: false } }) });
+      if (url.pathname === '/api/trade/mode') {
+        const body = request.postDataJSON(); modeChanges.push(body); mode = body.mode;
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, kis: { ...kis, hasKisCredentials: true, maskedAccount: '****-7070', mode, modeLabel: mode === 'live' ? 'KIS 실전 계좌' : 'KIS 모의투자 계좌' } }) });
+      }
       if (url.pathname === '/api/auto-trade/rules') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, kis, rules: [] }) });
       if (url.pathname === '/api/auto-trade/balance') {
         balanceCalls.push(Object.fromEntries(url.searchParams));
@@ -524,6 +529,7 @@ test('KIS hub shows connected balances beside server mode and links them to inve
     assert.equal(await page.locator('#thSeedInput').inputValue(), '900000');
     assert.ok(Number(await page.locator('#thKisBudget').inputValue()) <= 900000);
     assert.match(await page.locator('#thKisModeNotice').textContent(), /KIS 모의투자 계좌.*7070/);
+    assert.equal(await page.locator('#thTimeframeSelect').inputValue(), '5m');
     assert.match(await page.locator('#thKisBalanceMeta').textContent(), /모의투자 잔고\(가상자금\).*예수금 1,200,000원.*순자산 5,000,000원/);
     assert.equal(await page.locator('#thKisBalanceApply').isEnabled(), true);
     assert.deepEqual(balanceCalls[0], { market: 'KR', code: '066570', price: '177600', exchange: 'KOSPI' });
@@ -586,8 +592,12 @@ test('KIS hub shows connected balances beside server mode and links them to inve
     await refresh(); await waitBalance('미연동');
     assert.equal(await page.locator('#thKisBalanceApply').isDisabled(), true);
     assert.equal(await page.locator('#thSeedInput').inputValue(), '500000');
-    mode = 'live'; available = 1234567;
-    await refresh(); await waitBalance('1,234,567원');
+    available = 1234567;
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.locator('#btnThModeLive').click();
+    await waitBalance('1,234,567원');
+    assert.deepEqual(modeChanges, [{ mode: 'live', confirm: 'LIVE_MODE_CONFIRMED' }]);
+    assert.match(await page.locator('#thKisModeNotice').textContent(), /실전 계좌/);
     assert.match(await page.locator('#thKisBalanceMeta').textContent(), /실전 계좌 잔고/);
     cashOnly = true;
     await refresh(); await waitBalance('1,200,000원');

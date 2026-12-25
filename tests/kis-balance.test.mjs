@@ -119,6 +119,33 @@ test('paper balance preserves zero and distinguishes cash from unavailable buyin
   });
 });
 
+test('KIS balance and rule mode follow the persisted paper/live toggle', async () => {
+  const environment = env('paper', { kis_token_live: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
+  const hosts = [];
+  await withFetch(async (input, init) => {
+    const url = new URL(input);
+    hosts.push(url.hostname);
+    if (url.pathname.endsWith('/inquire-balance')) return json({ rt_cd: '0', output2: { dnca_tot_amt: '100' } });
+    assert.equal(url.pathname, '/uapi/domestic-stock/v1/trading/inquire-psbl-order');
+    assert.equal(init.headers.tr_id, url.hostname === 'openapi.koreainvestment.com' ? 'TTTC8908R' : 'VTTC8908R');
+    return json({ rt_cd: '0', output: { nrcvb_buy_amt: '100' } });
+  }, async () => {
+    const switched = await call('/api/trade/mode', environment, 'POST', { mode: 'live', confirm: 'LIVE_MODE_CONFIRMED' });
+    assert.equal(switched.response.status, 200);
+    assert.equal(switched.data.kis.mode, 'live');
+    const live = await call('/api/auto-trade/balance', environment);
+    assert.equal(live.data.balance.mode, 'live');
+    assert.equal(live.data.balance.available, 100);
+    const rule = await call('/api/auto-trade/rules', environment, 'POST', { code: '005930', budgetKrw: 100000 });
+    assert.equal(rule.data.rule.mode, 'live');
+    const paper = await call('/api/trade/mode', environment, 'POST', { mode: 'paper' });
+    assert.equal(paper.data.kis.mode, 'paper');
+    const paperBalance = await call('/api/auto-trade/balance', environment);
+    assert.equal(paperBalance.data.balance.mode, 'paper');
+    assert.deepEqual(hosts, ['openapi.koreainvestment.com', 'openapi.koreainvestment.com', 'openapivts.koreainvestment.com', 'openapivts.koreainvestment.com']);
+  });
+});
+
 test('KIS balance does not invent zero when upstream returns no amounts', async () => {
   await withFetch(async () => json({ rt_cd: '0', output: {}, output2: [] }), async () => {
     const { response, data } = await call();
