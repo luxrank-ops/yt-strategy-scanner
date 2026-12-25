@@ -386,6 +386,24 @@
     }
 
     /* ── STEP 3 스캔 결과 ── */
+    #step3Card .card-head-left { flex: 1 1 0; min-width: 0; }
+    #step3Card .card-head-left .step-pill, #rescanBtn { flex: none; }
+    .scan-strategy {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+      max-width: 100%;
+      min-width: 0;
+      padding: 3px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent-bright);
+      font-size: 11.5px;
+      line-height: 1.4;
+    }
+    .scan-strategy-label { flex: none; white-space: nowrap; font-weight: 700; }
+    .scan-strategy strong { min-width: 0; overflow-wrap: anywhere; font-weight: 800; }
     .scan-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
     .scan-meta:empty { display: none; }
     .meta-item {
@@ -459,6 +477,9 @@
       font-variant-numeric: tabular-nums;
     }
     .stock-meta { margin-top: 2px; font-size: 11.5px; color: var(--text-2); overflow-wrap: anywhere; }
+    .stock-strategy { display: flex; align-items: baseline; gap: 5px; min-width: 0; color: var(--text-2); font-size: 11.5px; line-height: 1.4; }
+    .stock-strategy-label { flex: none; white-space: nowrap; }
+    .stock-strategy-name { min-width: 0; overflow-wrap: anywhere; color: var(--accent-bright); font-weight: 700; }
     .stock-price { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
     .stock-price-val { font-size: 15px; font-weight: 800; white-space: nowrap; }
     .stock-change { font-size: 12.5px; font-weight: 700; }
@@ -3100,6 +3121,7 @@
             <div class="card-head-left">
               <span class="step-pill">STEP 3</span>
               <h2 class="card-title" id="step3Title">실종목 스캔 결과</h2>
+              <span class="scan-strategy hidden" id="scanStrategy" aria-live="polite" aria-atomic="true"><span class="scan-strategy-label">적용 매매법:</span> <strong id="scanStrategyName"></strong></span>
             </div>
             <button id="rescanBtn" class="btn btn-ghost btn-sm" type="button">다시 스캔</button>
           </div>
@@ -4398,13 +4420,18 @@
             });
           })
           .then(function (data) {
+            data = data && typeof data === 'object' ? data : {};
+            var returnedStrategy = data.strategy && typeof data.strategy === 'object' && !Array.isArray(data.strategy) ? data.strategy : {};
+            var strategyName = typeof returnedStrategy.name === 'string' ? returnedStrategy.name.trim() : '';
+            if (!strategyName && typeof strategy.name === 'string') strategyName = strategy.name.trim();
             var list = Array.isArray(data.results) ? data.results : (Array.isArray(data.stocks) ? data.stocks : []);
             state.results = list.filter(function (x) { return x && typeof x === 'object'; });
             state.scanMeta = {
               count: Number(data.count) || state.results.length,
               source: typeof data.source === 'string' ? data.source : '',
               scannedAt: typeof data.scannedAt === 'string' ? data.scannedAt : '',
-              failedCount: Number(data.failedCount) || 0
+              failedCount: Number(data.failedCount) || 0,
+              strategy: Object.assign({}, strategy, returnedStrategy, { name: strategyName })
             };
             setNotice('scanStatus', '', '');
             renderResults();
@@ -4468,6 +4495,13 @@
         var wrap = $('scanMeta');
         wrap.innerHTML = '';
         var meta = state.scanMeta;
+        var badge = $('scanStrategy');
+        var badgeName = $('scanStrategyName');
+        var strategyName = meta && meta.strategy && meta.strategy.name ? meta.strategy.name : '';
+        if (badge && badgeName) {
+          badgeName.textContent = strategyName;
+          badge.classList.toggle('hidden', !strategyName);
+        }
         if (!meta) return;
         var items = [];
         var syncFull = touchSyncClock(meta.scannedAt);
@@ -4625,6 +4659,7 @@
       function buildStockCard(r) {
         var market = r.market === 'US' ? 'US' : 'KR';
         var grade = gradeOf(r);
+        var strategyName = state.scanMeta && state.scanMeta.strategy && state.scanMeta.strategy.name;
         var card = h('article', 'stock-card');
 
         var top = h('div', 'stock-top');
@@ -4651,6 +4686,13 @@
         priceBox.appendChild(h('div', 'stock-change ' + (chg >= 0 ? 'up' : 'down'), fmtPct(chg)));
         top.appendChild(priceBox);
         card.appendChild(top);
+
+        if (strategyName) {
+          var strategyRow = h('div', 'stock-strategy');
+          strategyRow.appendChild(h('span', 'stock-strategy-label', '적용 매매법: '));
+          strategyRow.appendChild(h('span', 'stock-strategy-name', strategyName));
+          card.appendChild(strategyRow);
+        }
 
         var spark = buildSparkline(r.chart);
         if (spark) card.appendChild(spark);
@@ -4729,7 +4771,7 @@
 
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        card.setAttribute('aria-label', String(r.name || r.code || '종목') + ' 상세 매매전략 보기');
+        card.setAttribute('aria-label', String(r.name || r.code || '종목') + ' 상세 매매전략 보기' + (strategyName ? ' · 적용 매매법: ' + strategyName : ''));
         card.addEventListener('click', function () { openDetail(r); });
         card.addEventListener('keydown', function (ev) {
           if (ev && (ev.key === 'Enter' || ev.key === ' ')) {
@@ -4898,8 +4940,8 @@
         var market = stock.market === 'US' ? 'US' : 'KR';
         var grade = gradeOf(stock);
         var chg = Number(stock.changePct);
-        var st = state.strategy || state.cfg.defaultStrategy;
         var meta = state.scanMeta || {};
+        var st = meta.strategy || state.strategy || state.cfg.defaultStrategy;
         var srcTxt = meta.source === 'yahoo-finance-live' ? 'Yahoo Finance 실일봉' : (meta.source || 'Yahoo Finance 실일봉');
         var timeTxt = meta.scannedAt ? fmtTime(meta.scannedAt) : '';
         var volRatio = stock.volRatio != null ? stock.volRatio : (stock.indicators && stock.indicators.volumeRatio);
