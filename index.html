@@ -5890,15 +5890,16 @@
 
       function importLibraryJson(file) {
         if (!file || typeof FileReader !== 'function') return;
-        if (Number(file.size || 0) > 1024 * 1024) {
-          setNotice('libStatus', 'err', '백업 파일이 너무 큽니다(최대 1MB).');
+        if (Number(file.size || 0) > 20 * 1024 * 1024) {
+          setNotice('libStatus', 'err', '백업 파일이 너무 큽니다(최대 20MB).');
           return;
         }
         var reader = new FileReader();
         reader.onload = function () {
           try {
             var data = JSON.parse(String(reader.result || '{}'));
-            var items = (Array.isArray(data) ? data : (Array.isArray(data.strategies) ? data.strategies : [])).slice(0, 100);
+            /* 보관함 상한 해제: 예전에는 앞의 100건만 가져왔다(.slice(0, 100)) */
+            var items = (Array.isArray(data) ? data : (Array.isArray(data.strategies) ? data.strategies : []));
             var added = 0;
             var byId = {};
             state.savedStrategies.forEach(function (x) { if (x && x.id) byId[x.id] = x; });
@@ -7230,20 +7231,14 @@
         var macroOut = $('saMacroOutcome') ? $('saMacroOutcome').value : 'inline';
         setNotice('saStatus', 'wait', '‘' + q + '’ 실시간 일봉·10대 지표' + (macroEv ? ' + 미국 금융 이벤트 민감도' : '') + ' 분석 및 보관함 매매법(' + state.savedStrategies.length + '건) 매칭 중…');
 
-        var payloadStrategies = (Array.isArray(state.savedStrategies) ? state.savedStrategies : []).slice(0, 100).map(function (it) {
-          return {
-            id: it.id,
-            name: it.name || it.title,
-            category: it.category,
-            memo: String(it.memo || it.note || '').slice(0, 800),
-            strategy: it.strategy || {}
-          };
-        });
+        /* [보관함 상한 해제] 보관함이 무제한으로 커지므로 목록을 브라우저가 실어 보내지 않고(기존 slice(0,100)),
+           스캐너 Worker가 보관함 전체(/api/strategies)를 직접 읽어 매칭한다. */
+        var analyzeReq = { query: q, macroEvent: macroEv, macroOutcome: macroOut, useSavedLibrary: true };
 
         safeFetch(SCANNER_URL + '/api/analyze-stock', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: q, strategies: payloadStrategies, macroEvent: macroEv, macroOutcome: macroOut })
+          body: JSON.stringify(analyzeReq)
         })
           .then(function (r) {
             return r.json().then(function (d) {

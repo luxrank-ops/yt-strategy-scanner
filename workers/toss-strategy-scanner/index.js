@@ -25,7 +25,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '10.0.0';
+const VERSION = '10.1.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
@@ -187,6 +187,54 @@ const FALLBACK_STRATEGIES = [
     },
   },
 ];
+
+// 보관함 매매법은 상한 없이(무제한) 쌓이므로, 클라이언트가 전부 실어 보내는 대신
+// 스캐너 Worker가 추출 Worker의 보관함 API에서 직접 읽어 매칭한다.
+// 동일 계정 Worker 간 workers.dev 공개 URL 호출은 Error 1042 로 막히므로,
+// EXTRACTOR_SERVICE 서비스 바인딩(wrangler.toml)을 우선 사용하고 없을 때만 공개 URL 로 폴백한다.
+const STRATEGY_LIBRARY_URL = 'https://yt-strategy-extractor.luxrank.workers.dev/api/strategies';
+const STRATEGY_LIBRARY_BINDING_URL = 'https://yt-strategy-extractor.internal/api/strategies';
+const LIBRARY_STRATEGY_KEYS = [
+  'name', 'summary', 'market', 'maRule', 'rsiMin', 'rsiMax', 'volumeRatio', 'buyBandPct',
+  'stopLossPct', 'sellTargetPct', 'takeProfitPct', 'timeframe', 'keyIndicators', 'entryConditions',
+  'exitConditions', 'avoidConditions', 'riskManagement', 'quantFilters',
+];
+
+function slimLibraryItem(it) {
+  const st = (it && it.strategy && typeof it.strategy === 'object') ? it.strategy : {};
+  const outSt = {};
+  for (const k of LIBRARY_STRATEGY_KEYS) {
+    if (st[k] !== undefined && st[k] !== null) outSt[k] = st[k];
+  }
+  return {
+    id: it?.id,
+    name: it?.name || it?.title,
+    category: it?.category,
+    memo: String(it?.memo || it?.note || '').slice(0, 800),
+    strategy: outSt,
+  };
+}
+
+/** 추출 Worker 보관함(/api/strategies)에서 저장된 매매법 전체를 읽는다. 실패하면 빈 배열. */
+async function fetchSavedStrategyLibrary(env, timeoutMs = 6000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const init = { headers: { Accept: 'application/json' }, signal: ctrl.signal };
+    const binding = env && env.EXTRACTOR_SERVICE;
+    const res = (binding && typeof binding.fetch === 'function')
+      ? await binding.fetch(STRATEGY_LIBRARY_BINDING_URL, init)
+      : await fetch(STRATEGY_LIBRARY_URL, init);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const list = Array.isArray(data?.strategies) ? data.strategies : [];
+    return list.filter((it) => it && typeof it === 'object').map(slimLibraryItem);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const UNIVERSE_BREAKDOWN = {
   kospi: UNIVERSE.filter((u) => u.exchange === 'KOSPI').length,
@@ -1158,7 +1206,7 @@ function applyMacroAdjustmentToMatch(match, macro, market, currentPrice) {
 }
 
 /** 신규 엔드포인트: 임의 종목 정밀 분석 + 보관함 최적 매매법 매칭 + 미국 금융 이벤트 시나리오 대입 */
-async function handleAnalyzeStock(request) {
+async function handleAnalyzeStock(request, env) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
 
@@ -1185,10 +1233,21 @@ async function handleAnalyzeStock(request) {
       : Promise.resolve(null),
   ]);
 
-  const incoming = Array.isArray(body?.strategies) && body.strategies.length
-    ? body.strategies.slice(0, 100)
-    : FALLBACK_STRATEGIES;
-  const usedFallbackStrategies = !(Array.isArray(body?.strategies) && body.strategies.length);
+  // [보관함 상한 해제] 예전에는 body.strategies.slice(0, 100) 으로 100건만 매칭했다.
+  // 이제 클라이언트가 보낸 전략은 전부 매칭하고, useSavedLibrary 가 켜져 있으면
+  // 스캐너 Worker가 보관함 전체를 직접 읽어 매칭한다(요청 본문 192KB 제한과 무관).
+  let incoming;
+  let usedFallbackStrategies = false;
+  if (Array.isArray(body?.strategies) && body.strategies.length) {
+    incoming = body.strategies;
+  } else if (body?.useSavedLibrary === true) {
+    const library = await fetchSavedStrategyLibrary(env);
+    incoming = library.length ? library : FALLBACK_STRATEGIES;
+    usedFallbackStrategies = !library.length;
+  } else {
+    incoming = FALLBACK_STRATEGIES;
+    usedFallbackStrategies = true;
+  }
 
   const scored = incoming.map((s) => {
     const base = evaluateStrategyFit(snap, s);
@@ -1680,7 +1739,7 @@ export default {
     if (url.pathname === '/api/analyze-stock') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try {
-        return await handleAnalyzeStock(request);
+        return await handleAnalyzeStock(request, env);
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }

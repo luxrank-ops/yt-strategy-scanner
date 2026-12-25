@@ -61,7 +61,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '21.0.0';
+const VERSION = '21.1.0';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -1955,7 +1955,37 @@ async function recordEvolutionAfterRun(env, { qualityReport, strategy, ctx, pars
 }
 
 const DEFAULT_CATEGORIES = ['눌림목/스윙', '단타/돌파', 'RSI/과매도', '추세/이평선', '기타'];
-const MAX_SAVED_STRATEGIES = 100;
+// [보관함 상한 해제] 예전에는 MAX_SAVED_STRATEGIES=100 에서 오래된 항목을 잘라냈다(list.slice(0, 100)).
+// 이제 항목 수 상한 없이 누적 보관한다. 아래 값은 Cloudflare KV 단일 값 한도(25MiB)에 대한
+// 안전 가드일 뿐이며, 한도에 다가가도 기존 항목을 임의로 삭제하지 않는다.
+const SAVED_STRATEGIES_KV_MAX_BYTES = 25 * 1024 * 1024;        // Cloudflare KV value 하드 리미트 25MiB
+const SAVED_STRATEGIES_KV_WARN_BYTES = 20 * 1024 * 1024;       // 안전 임계값(경고 메타만 표시)
+const SAVED_STRATEGIES_KV_HARD_GUARD_BYTES = 24 * 1024 * 1024; // 이 이상은 새 저장 거부(기존 보관함은 그대로 보존)
+
+function savedStrategiesByteSize(list) {
+  try { return new TextEncoder().encode(JSON.stringify(list)).length; } catch { return 0; }
+}
+
+function buildSavedStorageMeta(bytes, count) {
+  const b = Math.max(0, Number(bytes) || 0);
+  const warn = b >= SAVED_STRATEGIES_KV_WARN_BYTES;
+  const nearLimit = b >= SAVED_STRATEGIES_KV_HARD_GUARD_BYTES;
+  return {
+    unlimited: true,
+    count: Number(count) || 0,
+    bytes: b,
+    limitBytes: SAVED_STRATEGIES_KV_MAX_BYTES,
+    warnBytes: SAVED_STRATEGIES_KV_WARN_BYTES,
+    remainingBytes: Math.max(0, SAVED_STRATEGIES_KV_MAX_BYTES - b),
+    warn,
+    nearLimit,
+    note: nearLimit
+      ? 'Cloudflare KV 단일 값 한도(25MiB)에 근접해 새 저장이 거부될 수 있습니다. JSON 백업 후 정리를 권장합니다.'
+      : (warn
+        ? '보관함 용량이 안전 임계값(20MiB)을 넘었습니다. 항목 수 상한은 없지만 JSON 백업을 권장합니다.'
+        : '상한 없이 누적 보관 중입니다.'),
+  };
+}
 
 function sanitizeSavedItem(body) {
   const name = String(body?.name || body?.strategy?.name || '저장된 매매법').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -2001,8 +2031,10 @@ async function handleGetStrategies(request, env) {
     ok: true,
     hasLearningKv: true,
     persisted: true,
+    unlimited: true,
     categories: buildCategoriesSummary(list),
     strategies: filtered,
+    storage: buildSavedStorageMeta(savedStrategiesByteSize(list), list.length),
   });
 }
 
@@ -2024,6 +2056,8 @@ async function handleSaveStrategy(request, env) {
   }
   const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
   const list = Array.isArray(all) ? all : [];
+  const storedCount = list.length;
+  const storedBytes = savedStrategiesByteSize(list);
   const idx = list.findIndex((x) => x && x.id === item.id);
   if (idx >= 0) {
     item.createdAt = list[idx].createdAt || item.updatedAt;
@@ -2032,15 +2066,39 @@ async function handleSaveStrategy(request, env) {
     item.createdAt = item.updatedAt;
     list.unshift(item);
   }
-  const trimmed = list.slice(0, MAX_SAVED_STRATEGIES);
-  await kvPutJson(env.LEARNING_KV, 'saved_strategies', trimmed);
+  // [보관함 상한 해제] 오래된 전략을 잘라내지 않고 전부 보관한다 (예전: list.slice(0, MAX_SAVED_STRATEGIES)).
+  const next = list;
+  const serialized = JSON.stringify(next);
+  const nextBytes = new TextEncoder().encode(serialized).length;
+  if (nextBytes > SAVED_STRATEGIES_KV_HARD_GUARD_BYTES) {
+    return jsonResponse({
+      ok: false,
+      error: 'storage_limit_reached',
+      message: `보관함 저장 용량이 Cloudflare KV 단일 값 한도(25MiB)에 근접해(약 ${(nextBytes / (1024 * 1024)).toFixed(1)}MB) 이번 저장을 거부했습니다. 기존 보관함 ${storedCount}건은 그대로 보존됩니다. JSON 백업 후 오래된 항목을 정리하면 다시 저장할 수 있습니다.`,
+      count: storedCount,
+      storage: buildSavedStorageMeta(storedBytes, storedCount),
+    }, 507);
+  }
+  try {
+    await env.LEARNING_KV.put('saved_strategies', serialized);
+  } catch (e) {
+    return jsonResponse({
+      ok: false,
+      error: 'storage_write_failed',
+      message: `보관함 저장에 실패했습니다(기존 ${storedCount}건은 그대로 보존): ${String(e?.message || e).slice(0, 200)}`,
+      count: storedCount,
+      storage: buildSavedStorageMeta(storedBytes, storedCount),
+    }, 503);
+  }
   return jsonResponse({
     ok: true,
     hasLearningKv: true,
     persisted: true,
+    unlimited: true,
     item,
-    categories: buildCategoriesSummary(trimmed),
-    count: trimmed.length,
+    categories: buildCategoriesSummary(next),
+    count: next.length,
+    storage: buildSavedStorageMeta(nextBytes, next.length),
   });
 }
 

@@ -2,6 +2,11 @@ name = "toss-strategy-scanner"
 main = "index.js"
 compatibility_date = "2026-12-01"
 
+# 보관함(무제한) 매매법 전체를 스캐너가 직접 읽기 위한 서비스 바인딩 (동일 계정 Worker 간 Error 1042 우회)
+[[services]]
+binding = "EXTRACTOR_SERVICE"
+service = "yt-strategy-extractor"
+
 # Secrets (코드에 직접 적지 말고 Cloudflare Dashboard 또는 wrangler secret put 으로만 등록):
 # - TOSS_CLIENT_ID (선택 — 이미 등록됨)
 # - TOSS_CLIENT_SECRET (선택 — 이미 등록됨)
