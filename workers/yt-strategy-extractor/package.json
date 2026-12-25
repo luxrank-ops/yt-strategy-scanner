@@ -3,12 +3,12 @@
   "version": "19.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
+  "description": "YouTube/PDF/Image/document AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < src/index.js",
-    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs"
+    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs ../../tests/strategy-documents.test.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

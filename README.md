@@ -4,7 +4,7 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 
 ## 포함된 기능
 - **100% 캔들 차트(v7.3)**: 양봉 붉은색(`#ef4444`) / 음봉 푸른색(`#2563eb`), 종가만 오는 응답도 자동 OHLC 정규화
-- **유튜브 + PDF 통합 분석 UI** (v7) 및 **자체 성장형 품질 리포트** (v6)
+- **유튜브 + PDF·이미지·문서 통합 분석 UI** (Word/Excel/PowerPoint, 한글, Markdown, CSV, TXT 등) 및 **자체 성장형 품질 리포트** (v6)
 - **40종목 스캔** (코스피 16 · 코스닥 16 · 미국 8) + 상세 전략 PDF/HTML 리포트 저장
 - **매매법 보관함**: 서버 동기화 + 불러오기 시 **사용설명법 메모 자동 채움** + 저장 전 중복·유사 매매법 확인 + 초기 시드 백업(`data/strategies-seed-35.json`, 35건)
 - **최신 Worker 소스 포함**: `workers/yt-strategy-extractor` (v7.1 `inlineData` 수정본), `workers/toss-strategy-scanner` (v7)
@@ -13,6 +13,7 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 - 여러 유튜브 URL은 줄바꿈·쉼표·공백으로 입력하며, 중복 영상은 한 번만 처리합니다. 각 영상은 별도 매매법으로 추출되고 실패한 영상이 있어도 나머지는 계속 처리합니다.
 - 여러 메모는 제목·번호·줄바꿈으로 구분합니다. 영상 URL을 우선하고, 제목·고유 키워드가 명확할 때만 매칭하며 불명확한 메모는 직접 지정할 수 있습니다. 메모가 없는 영상은 영상만으로 분석합니다.
 - 결과마다 원본 제목·URL과 반영된 메모를 확인할 수 있습니다. 상세 운영 규칙과 검증 항목은 [운영 지침](OPERATING_GUIDELINES.md)을 참고하세요.
+- STEP 1에서 PDF·이미지와 함께 Word(`.docx`/`.doc`), Excel(`.xlsx`/`.xls`), PowerPoint(`.pptx`/`.ppt`), 한글(`.hwp`/`.hwpx`), OpenDocument, Markdown(`.md`), CSV(`.csv`/`.cvs`), TSV, TXT, RTF, JSON/XML/HTML을 첨부할 수 있습니다. 파일은 최대 10개, 파일당 10MB이며 문서 텍스트는 파일당 16,000자까지 분석합니다. 구형 Office 파일은 텍스트를 읽을 수 없는 경우 PDF/TXT로 저장해 주세요.
 
 ## 3단계 배포 & 앱 설치
 1. **GitHub 저장소 업로드**: 새 저장소(예: `yt-strategy-scanner`)를 만들고 이 폴더의 모든 파일을 `main` 브랜치에 push / 업로드합니다.
@@ -20,7 +21,7 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 3. **휴대폰·PC 앱 설치**: 배포된 주소(`https://<아이디>.github.io/<저장소명>/`)를 Chrome/Safari로 열고 **“홈 화면에 추가”** 또는 **“앱 설치”**를 누릅니다.
 
 ## (선택) Cloudflare Worker v7.1 재배포
-PDF 단독 분석·멀티모달 분석까지 완전히 켜려면 아래 명령으로 Worker를 재배포하세요(키는 `wrangler secret put`으로만 등록):
+PDF·문서 단독 분석과 멀티모달 분석까지 완전히 켜려면 아래 명령으로 Worker를 재배포하세요(키는 `wrangler secret put`으로만 등록):
 ```bash
 cd workers/yt-strategy-extractor
 npx wrangler deploy
