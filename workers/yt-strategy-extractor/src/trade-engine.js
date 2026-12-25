@@ -461,6 +461,143 @@ async function getKisAccessToken(env, isLive) {
   return tokenObj.token;
 }
 
+function kisAccountParts(env) {
+  const digits = String(env?.KIS_ACCOUNT_NO || '').replace(/[^0-9]/g, '');
+  if (!/^\d{8}(?:\d{2})?$/.test(digits)) return null;
+  return { cano: digits.slice(0, 8), product: digits.slice(8, 10) || '01' };
+}
+
+function kisAmount(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string') return null;
+  const clean = value.replace(/,/g, '').trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(clean)) return null;
+  const amount = Number(clean);
+  return Number.isFinite(amount) ? amount : null;
+}
+
+function firstKisAmount(record, keys, nonnegative = false) {
+  const records = Array.isArray(record) ? record.filter((item) => item && typeof item === 'object' && !Array.isArray(item)) : [record];
+  for (const key of keys) {
+    for (const item of records) {
+      const amount = kisAmount(item?.[key]);
+      if (amount !== null) return nonnegative ? Math.max(0, amount) : amount;
+    }
+  }
+  return null;
+}
+
+function kisRecord(value) {
+  if (Array.isArray(value)) return value.find((item) => item && typeof item === 'object' && !Array.isArray(item)) || {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+function kisUsdRecord(value) {
+  if (!Array.isArray(value)) return kisRecord(value);
+  const usd = value.filter((item) => item && String(item.crcy_cd || item.tr_crcy_cd || '').toUpperCase() === 'USD');
+  return usd.length ? usd : value;
+}
+
+async function fetchKisBalanceEndpoint(env, isLive, token, path, trId, params) {
+  const base = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+  const url = new URL(path, base);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        authorization: `Bearer ${token}`,
+        appkey: env.KIS_APP_KEY,
+        appsecret: env.KIS_APP_SECRET,
+        tr_id: trId,
+        custtype: 'P',
+      },
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    return res.ok && data && String(data.rt_cd) === '0' ? data : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** GET /api/auto-trade/balance — KIS 공식 잔고/매수가능 조회 (주문 전송 없음) */
+export async function handleKisBalance(request, env, jsonResponse) {
+  const kis = getKisConfigStatus(env);
+  if (kis.mode === 'simulation') {
+    return jsonResponse({ ok: false, error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않습니다. 서버의 KIS 연결 설정을 확인해 주세요.', kis }, 503);
+  }
+  const account = kisAccountParts(env);
+  if (!account) {
+    return jsonResponse({ ok: false, error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요. 계좌번호 8자리와 상품코드 2자리를 사용합니다.', kis }, 503);
+  }
+  const url = new URL(request.url);
+  const market = url.searchParams.get('market') === 'US' ? 'US' : 'KR';
+  const rawCode = String(url.searchParams.get('code') || '').trim().toUpperCase();
+  const code = market === 'US' ? (rawCode.replace(/[^A-Z0-9.-]/g, '').slice(0, 15) || 'AAPL') : (rawCode.replace(/\.(KS|KQ)$/i, '').match(/^\d{6}$/) ? rawCode.replace(/\.(KS|KQ)$/i, '') : '005930');
+  const rawPrice = Number(url.searchParams.get('price'));
+  const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 1;
+  const exchangeRaw = String(url.searchParams.get('exchange') || '').toUpperCase();
+  const exchange = exchangeRaw === 'NYSE' ? 'NYSE' : (exchangeRaw === 'AMEX' || exchangeRaw === 'ASE' ? 'AMEX' : 'NASD');
+  const isLive = kis.mode === 'live';
+  const accountParams = { CANO: account.cano, ACNT_PRDT_CD: account.product };
+  let token;
+  try { token = await getKisAccessToken(env, isLive); }
+  catch { return jsonResponse({ ok: false, error: 'kis_balance_unavailable', message: 'KIS 잔고 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.', kis }, 502); }
+
+  let available = null, cash = null, netAssets = null, fxRate = 1, fxSource = 'native';
+  if (market === 'KR') {
+    const [balanceData, buyingData] = await Promise.all([
+      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-balance', isLive ? 'TTTC8434R' : 'VTTC8434R', {
+        ...accountParams, AFHR_FLPR_YN: 'N', OFL_YN: '', INQR_DVSN: '02', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N', PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: '',
+      }),
+      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-psbl-order', isLive ? 'TTTC8908R' : 'VTTC8908R', {
+        ...accountParams, PDNO: code, ORD_UNPR: String(Math.round(price)), ORD_DVSN: '01', CMA_EVLU_AMT_ICLD_YN: 'N', OVRS_ICLD_YN: 'N',
+      }),
+    ]);
+    const balance = balanceData?.output2;
+    const buying = buyingData?.output;
+    available = firstKisAmount(buying, ['nrcvb_buy_amt', 'ord_psbl_cash'], true);
+    cash = firstKisAmount(balance, ['dnca_tot_amt']);
+    netAssets = firstKisAmount(balance, ['nass_amt']);
+  } else {
+    const [presentData, buyingData] = await Promise.all([
+      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-present-balance', isLive ? 'CTRP6504R' : 'VTRP6504R', {
+        ...accountParams, WCRC_FRCR_DVSN_CD: '02', NATN_CD: '840', TR_MKET_CD: '00', INQR_DVSN_CD: '00',
+      }),
+      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-psamount', isLive ? 'TTTS3007R' : 'VTTS3007R', {
+        ...accountParams, OVRS_EXCG_CD: exchange, OVRS_ORD_UNPR: String(price), ITEM_CD: code,
+      }),
+    ]);
+    const buying = buyingData?.output;
+    const present = kisUsdRecord(presentData?.output2);
+    available = firstKisAmount(buying, ['ovrs_ord_psbl_amt', 'ord_psbl_frcr_amt', 'frcr_ord_psbl_amt1'], true);
+    cash = firstKisAmount(present, ['frcr_dncl_amt_2']);
+    const kisFx = firstKisAmount(buying, ['exrt'], true) || firstKisAmount(present, ['frst_bltn_exrt'], true);
+    if (kisFx) { fxRate = kisFx; fxSource = 'kis'; }
+    else if (available !== null || cash !== null) { const fx = await fetchUsdKrwRate(); fxRate = fx.rate; fxSource = fx.source; }
+  }
+
+  if (available === null && cash === null && netAssets === null) {
+    return jsonResponse({ ok: false, error: 'kis_balance_unavailable', message: 'KIS에서 잔고 금액을 반환하지 않았습니다. 계좌 권한과 모드를 확인해 주세요.', kis }, 502);
+  }
+  const toKrw = (amount) => amount === null ? null : Math.round(amount * fxRate);
+  return jsonResponse({
+    ok: true,
+    kis,
+    balance: {
+      market, currency: market === 'US' ? 'USD' : 'KRW', mode: kis.mode, modeLabel: kis.modeLabel, maskedAccount: kis.maskedAccount,
+      available, cash, netAssets, availableKrw: toKrw(available), cashKrw: toKrw(cash), netAssetsKrw: toKrw(netAssets),
+      fxRate, fxSource, checkedAt: new Date().toISOString(),
+    },
+  });
+}
+
 /** POST /api/auto-trade/execute — 6중 안전장치 검증 후 시뮬레이션 또는 KIS 공식 주문 실행 */
 export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   let body;
@@ -503,6 +640,13 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
       error: 'max_order_exceeded',
       message: `🛡️ 1회 최대 주문 상한(${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원)을 초과(${orderKrw.toNumber().toLocaleString('ko-KR')}원)하여 안전장치가 차단했습니다.`,
     }, 400);
+  }
+  if (body?.budgetKrw !== undefined && body?.budgetKrw !== null && body?.budgetKrw !== '') {
+    const budget = Number(body.budgetKrw);
+    if (!Number.isFinite(budget) || budget < 0) return jsonResponse({ error: 'invalid_budget', message: '자동매매 투입 한도를 올바른 금액으로 입력해 주세요.' }, 400);
+    if (orderKrw.gt(budget)) {
+      return jsonResponse({ error: 'budget_exceeded', message: `자동매매 투입 한도(${Math.round(budget).toLocaleString('ko-KR')}원)를 초과하는 주문입니다. 투자금 또는 수량을 조정해 주세요.` }, 400);
+    }
   }
 
   // [안전장치 4] Fat-Finger 이상 가격 (±20% 이탈) 차단

@@ -43,6 +43,7 @@ import {
   handlePaperEvaluate,
   handlePaperClosePosition,
   handleGetAutoTradeRules,
+  handleKisBalance,
   handleSaveAutoTradeRule,
   handleToggleAutoTradeRule,
   handleDeleteAutoTradeRule,
@@ -2300,7 +2301,7 @@ export default {
           'POST /api/system/deep-audit',
           'GET /api/trade/status', 'POST /api/trade/kill-switch',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
-          'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
+          'GET /api/auto-trade/balance', 'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
           'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
         ],
       });
@@ -2412,6 +2413,10 @@ export default {
         const pid = url.pathname.slice('/api/paper-trade/'.length);
         return await handlePaperClosePosition(pid, env, jsonResponse);
       } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/auto-trade/balance') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleKisBalance(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
     if (url.pathname === '/api/auto-trade/rules') {
       try {

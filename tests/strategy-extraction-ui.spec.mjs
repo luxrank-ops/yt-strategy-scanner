@@ -470,3 +470,144 @@ test('scan results label the applied strategy, keep it through edits and filters
     server.close();
   }
 });
+
+test('KIS hub shows connected balances beside server mode and links them to investment limits', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const stock = { code: '066570', symbol: '066570.KS', name: 'LG전자', market: 'KR', exchange: 'KOSPI', price: 177600, buyLow: 174000, stopLoss: 170000, sellTarget: 190000, takeProfit: 205000 };
+  const balanceCalls = [];
+  const orders = [];
+  const errors = [];
+  let mode = 'paper';
+  let available = 900000;
+  let fail = false;
+  let cashOnly = false;
+  page.on('pageerror', (error) => errors.push(String(error)));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.hostname === '127.0.0.1') return route.continue();
+    if (url.hostname.endsWith('.workers.dev')) {
+      const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'Content-Type, Authorization', 'content-type': 'application/json' };
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      const kis = { hasKisCredentials: mode !== 'simulation', mode, modeLabel: mode === 'live' ? 'KIS 실전 계좌' : (mode === 'paper' ? 'KIS 모의투자 계좌' : '안전 시뮬레이션 (계좌 미연동)'), maskedAccount: mode === 'simulation' ? '미연동' : '****-7070' };
+      if (url.pathname === '/api/trade/status') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, usdKrw: 1450, usdKrwSource: 'test', kis, killSwitch: { active: false } }) });
+      if (url.pathname === '/api/auto-trade/rules') return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, kis, rules: [] }) });
+      if (url.pathname === '/api/auto-trade/balance') {
+        balanceCalls.push(Object.fromEntries(url.searchParams));
+        if (mode === 'simulation') return route.fulfill({ status: 503, headers, body: JSON.stringify({ ok: false, error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않습니다.', kis }) });
+        if (fail) return route.fulfill({ status: 502, headers, body: JSON.stringify({ ok: false, error: 'kis_balance_unavailable', message: '테스트 잔고 조회 실패', kis }) });
+        const buying = cashOnly ? null : available;
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, kis, balance: { market: 'KR', currency: 'KRW', mode, available: buying, availableKrw: buying, cash: 1200000, cashKrw: 1200000, netAssets: 5000000, netAssetsKrw: 5000000, fxRate: 1, fxSource: 'native', checkedAt: '2026-12-25T05:30:00Z' } }) });
+      }
+      if (url.pathname === '/api/auto-trade/execute') {
+        orders.push(request.postDataJSON());
+        return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, order: { message: '주문 테스트 접수' } }) });
+      }
+      return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, status: 'ok', hasGeminiKey: true, strategies: [], registry: { activePromptVersion: 'p1' } }) });
+    }
+    if (request.resourceType() === 'script') return route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+    if (request.resourceType() === 'stylesheet') return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
+    return route.fulfill({ status: 204, body: '' });
+  });
+
+  async function waitBalance(text) { await page.waitForFunction((expected) => document.querySelector('#thKisBalanceValue')?.textContent === expected, text); }
+  async function refresh() { await page.locator('#thKisBalanceRefresh').click(); }
+
+  try {
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.__ytSynergyBridge) && document.querySelector('#kisModePill')?.textContent.includes('모의투자'));
+    await page.evaluate((item) => window.__ytSynergyBridge.openTradeHub(item, 'C'), stock);
+    await waitBalance('900,000원');
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '900000');
+    assert.ok(Number(await page.locator('#thKisBudget').inputValue()) <= 900000);
+    assert.match(await page.locator('#thKisModeNotice').textContent(), /KIS 모의투자 계좌.*7070/);
+    assert.match(await page.locator('#thKisBalanceMeta').textContent(), /모의투자 잔고\(가상자금\).*예수금 1,200,000원.*순자산 5,000,000원/);
+    assert.equal(await page.locator('#thKisBalanceApply').isEnabled(), true);
+    assert.deepEqual(balanceCalls[0], { market: 'KR', code: '066570', price: '177600', exchange: 'KOSPI' });
+    const desktop = await page.evaluate(() => {
+      const mode = document.querySelector('#thKisModeNotice').getBoundingClientRect();
+      const balance = document.querySelector('.kis-balance').getBoundingClientRect();
+      return balance.left >= mode.right - 1 && Math.abs(balance.top - mode.top) < 2;
+    });
+    assert.equal(desktop, true);
+
+    await page.locator('#thKisBalanceApply').click();
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '900000');
+    assert.equal(await page.locator('#thKisBudget').inputValue(), '900000');
+    assert.match(await page.locator('#thStatus').textContent(), /900,000원/);
+    await page.locator('#thKisBudget').fill('400000');
+    available = 700000;
+    await refresh(); await waitBalance('700,000원');
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '700000');
+    assert.equal(await page.locator('#thKisBudget').inputValue(), '400000');
+    await page.locator('#thSeedInput').fill('500000');
+    available = 650000;
+    await refresh(); await waitBalance('650,000원');
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '500000');
+    assert.equal(await page.locator('#thKisBudget').inputValue(), '400000');
+    await page.locator('#thKisBudget').fill('800000');
+    assert.match(await page.locator('#thKisBudgetHint').textContent(), /150,000원 많습니다/);
+    assert.equal(await page.locator('#thKisBudget').getAttribute('aria-invalid'), 'true');
+    await page.locator('#thKisBudget').fill('400000');
+    assert.equal(await page.locator('#thKisBudget').getAttribute('aria-invalid'), null);
+    await page.locator('#thKisQty').fill('1');
+    await page.locator('#thKisExecBtn').click();
+    await page.waitForFunction(() => document.querySelector('#thStatus')?.textContent.includes('주문 테스트 접수'));
+    assert.equal(orders.length, 1);
+    assert.equal(orders[0].budgetKrw, 400000);
+
+    fail = true;
+    await refresh();
+    await page.waitForFunction(() => document.querySelector('#thKisBalanceMeta')?.textContent.includes('새로고침 실패'));
+    assert.equal(await page.locator('#thKisBalanceApply').isDisabled(), true);
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '500000');
+    fail = false; available = 0;
+    await refresh(); await waitBalance('0원');
+    assert.equal(await page.locator('#thKisBalanceApply').isEnabled(), true);
+    await page.locator('#thKisBalanceApply').click();
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '0');
+    assert.equal(await page.locator('#thKisBudget').inputValue(), '0');
+    await page.locator('#thKisExecBtn').click();
+    assert.match(await page.locator('#thStatus').textContent(), /1원 이상/);
+    assert.equal(orders.length, 1);
+
+    await page.setViewportSize({ width: 393, height: 851 });
+    const mobile = await page.evaluate(() => {
+      const mode = document.querySelector('#thKisModeNotice').getBoundingClientRect();
+      const balance = document.querySelector('.kis-balance').getBoundingClientRect();
+      const box = document.querySelector('.kis-balance');
+      return { stacked: balance.top >= mode.bottom - 1, fits: box.scrollWidth <= box.clientWidth + 2 && document.documentElement.scrollWidth <= window.innerWidth + 2 };
+    });
+    assert.deepEqual(mobile, { stacked: true, fits: true });
+    mode = 'simulation';
+    await refresh(); await waitBalance('미연동');
+    assert.equal(await page.locator('#thKisBalanceApply').isDisabled(), true);
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '500000');
+    mode = 'live'; available = 1234567;
+    await refresh(); await waitBalance('1,234,567원');
+    assert.match(await page.locator('#thKisBalanceMeta').textContent(), /실전 계좌 잔고/);
+    cashOnly = true;
+    await refresh(); await waitBalance('1,200,000원');
+    assert.match(await page.locator('#thKisBalanceLabel').textContent(), /예수금/);
+    assert.match(await page.locator('#thKisBalanceMeta').textContent(), /주문가능금액 미확인/);
+    assert.match(await page.locator('#thKisBudgetHint').textContent(), /예수금 기준/);
+    await page.locator('#thKisBalanceApply').click();
+    assert.equal(await page.locator('#thKisBudget').inputValue(), '1200000');
+    await page.locator('#thSeedInput').fill('0');
+    cashOnly = false;
+    await refresh(); await waitBalance('1,234,567원');
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '0');
+    await page.locator('#thKisBalanceApply').click();
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '1234567');
+    mode = 'simulation';
+    await refresh(); await waitBalance('미연동');
+    assert.equal(await page.locator('#thSeedInput').inputValue(), '0');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
