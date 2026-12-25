@@ -25,7 +25,7 @@ async function withMock(fn, options = {}) {
       if (prompt.includes('Pass 2')) return gemini({ qualityAudit: { checkedItems: [] } });
       prompts.push({ id, prompt });
       if (options.fail === id) return json({ error: { message: 'INVALID_ARGUMENT' } }, 400);
-      return gemini({ name: titles[id] || '수동 전략', summary: '개별 추출', market: 'ALL', maRule: 'PRICE_NEAR_MA20', rsiMin: 40, rsiMax: 62, notes: [] });
+      return gemini({ name: titles[id] || '수동 전략', summary: '개별 추출', market: 'ALL', maRule: 'PRICE_NEAR_MA20', rsiMin: 40, rsiMax: 62, notes: [], ...(options.strategy || {}) });
     }
     if (url.hostname === 'www.youtube.com' && url.pathname === '/oembed') {
       const id = idFromUrl(raw);
@@ -110,8 +110,20 @@ test('single URL and generic memo preserve the existing response and manual inpu
     assert.equal(data.batch, undefined);
     assert.equal(data.strategy.sourceVideoTitle, titles[A]);
     assert.equal(data.matchedMemos[0].method, 'single');
+    assert.equal(data.strategy.conditionEvidence.rsiMin, true);
+    assert.equal(data.strategy.conditionEvidence.stopLossPct, false);
+    assert.equal(data.strategy.conditionEvidence.market, false);
     assert.match(prompts[0].prompt, /1\.8배/);
   });
+});
+
+test('strategy condition evidence distinguishes missing and explicitly stated values', async () => {
+  await withMock(async () => {
+    const { data } = await extract({ url: `https://youtu.be/${A}`, manualTranscript: '국내와 미국 전체 시장에 적용합니다.' });
+    assert.equal(data.strategy.conditionEvidence.market, true);
+    assert.equal(data.strategy.conditionEvidence.stopLossPct, false);
+    assert.equal(data.strategy.conditionEvidence.timeframe, false);
+  }, { strategy: { stopLossPct: 5, missingInfo: ['손절 수치 미확인'] } });
 });
 
 test('batch reconciles titles from extraction when lightweight metadata is unavailable', async () => {

@@ -5,6 +5,7 @@
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
 import '../../../js/strategy-inputs.js';
+import '../../../js/strategy-duplicates.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
   generateAndStoreFvgDailyReport,
@@ -62,6 +63,7 @@ const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
 const MAX_TRANSCRIPT_CHARS = 16000;
 const MAX_LESSONS = 15;
 const { parseYouTubeId, parseVideoInputs, splitMemoBlocks, matchMemoBlocks, memoText, publicMemos } = globalThis.YTStrategyInputs;
+const { evidenceFromStrategy } = globalThis.YTStrategyDuplicates;
 const KEYWORDS_RE = /(매수|매도|손절|익절|RSI|이평|이동평균|거래량|돌파|눌림|분할|조건|비중|골든크로스|정배열|지지|저항)/gi;
 
 const MA_CANON = {
@@ -1048,6 +1050,9 @@ function sanitizeStrategy(raw, ctx) {
   if (!hasRichSource && ctx.transcriptSource === 'description') confidenceScore = Math.min(confidenceScore, 65);
   if (!hasRichSource && ctx.transcriptSource !== 'description') confidenceScore = Math.min(confidenceScore, 40);
 
+  const rawNotes = Array.isArray(r.notes) ? r.notes
+    : (Array.isArray(r.analysis_status?.notes) ? r.analysis_status.notes : []);
+
   const strategy = {
     name: maxLen(r.name, 30) || '유튜브 추출 전략',
     summary: maxLen(r.summary, 180) || '영상에서 추출한 매매 조건',
@@ -1071,8 +1076,6 @@ function sanitizeStrategy(raw, ctx) {
     missingInfo: sanitizeStringList(r.missingInfo, 6, 120),
   };
 
-  const rawNotes = Array.isArray(r.notes) ? r.notes
-    : (Array.isArray(r.analysis_status?.notes) ? r.analysis_status.notes : []);
   const notes = [];
   if (ctx.hasPdfText || ctx.hasPdfBinary) {
     notes.push({ level: '확정', text: ctx.hasPdfBinary ? '첨부 PDF 원본(멀티모달)을 분석에 포함했습니다.' : '첨부 PDF 텍스트를 추출해 분석에 포함했습니다.' });
@@ -1103,6 +1106,11 @@ function sanitizeStrategy(raw, ctx) {
     if (!text) continue;
     notes.push({ level, text });
   }
+  const finalEvidence = evidenceFromStrategy(r, notes, ctx.sourceText);
+  if (r.conditionEvidence && typeof r.conditionEvidence === 'object') {
+    Object.keys(finalEvidence).forEach((key) => { if (r.conditionEvidence[key] === false) finalEvidence[key] = false; });
+  }
+  strategy.conditionEvidence = finalEvidence;
   return { strategy, notes };
 }
 
@@ -1343,6 +1351,7 @@ async function extractSingle(body, env, options = {}) {
     captionLang: meta.captionLang,
     captionKind: meta.captionKind,
     videoId: videoId || '',
+    sourceText: [manualTranscript, meta.description, meta.transcript, pdfText].filter(Boolean).join('\n').slice(0, 24000),
   };
 
   let { strategy, notes } = sanitizeStrategy(parsed, ctx);

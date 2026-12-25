@@ -8,7 +8,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < src/index.js",
-    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-extraction-worker.test.mjs"
+    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

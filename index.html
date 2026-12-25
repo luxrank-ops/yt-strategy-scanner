@@ -946,6 +946,19 @@
       background: rgba(7, 11, 20, 0.78); display: flex; flex-direction: column; gap: 8px;
     }
     .save-row { display: flex; gap: 6px; align-items: center; }
+    .save-duplicates { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 10px; background: var(--amber-soft); }
+    .save-duplicates h4 { margin: 0; color: var(--text-0); font-size: 13px; }
+    .save-duplicates .field-hint { color: var(--text-1); }
+    .save-duplicate-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+    .save-duplicate-item { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-2); min-width: 0; }
+    .save-duplicate-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .save-duplicate-name { color: var(--text-0); font-size: 12.5px; font-weight: 800; overflow-wrap: anywhere; }
+    .save-duplicate-badge { padding: 1px 6px; border-radius: 999px; color: var(--text-0); border: 1px solid rgba(245, 158, 11, 0.55); font-size: 10.5px; font-weight: 800; }
+    .save-duplicate-diff { color: var(--text-1); font-size: 11.5px; overflow-wrap: anywhere; }
+    .save-duplicate-item > .btn { align-self: flex-start; }
+    .save-duplicate-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .save-duplicate-actions .btn { align-self: flex-start; }
+    .lib-item.is-duplicate-highlight { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber); }
     /* ── PDF 업로드 영역 ── */
     .pdf-drop {
       margin-top: 8px;
@@ -3011,6 +3024,14 @@
               <label class="label" for="saveMemoInput">메모 (선택)</label>
               <input id="saveMemoInput" class="input" type="text" placeholder="예: 장초반 30분 거래량 확인 후 진입" />
             </div>
+            <div id="saveDuplicatePanel" class="save-duplicates hidden" role="region" aria-labelledby="saveDuplicateTitle" tabindex="-1">
+              <h4 id="saveDuplicateTitle">저장 전 중복·유사 매매법 확인</h4>
+              <p class="field-hint">기존 항목을 확인하거나 그래도 별도 저장할 수 있습니다. 자동으로 삭제·병합하지 않습니다.</p>
+              <div id="saveDuplicateList" class="save-duplicate-list" aria-live="polite"></div>
+              <div class="save-duplicate-actions">
+                <button id="saveAnywayBtn" class="btn btn-primary btn-sm" type="button">그래도 별도 저장</button>
+              </div>
+            </div>
             <div class="save-row">
               <button id="confirmSaveBtn" class="btn btn-primary btn-sm" type="button">보관함에 저장</button>
               <button id="cancelSaveBtn" class="btn btn-ghost btn-sm" type="button">닫기</button>
@@ -3481,6 +3502,7 @@
 
   <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
   <script src="./js/strategy-inputs.js"></script>
+  <script src="./js/strategy-duplicates.js"></script>
   <script src="./js/security-alerts.js"></script>
   <script src="./js/backtest-ui.js" defer></script>
   <script src="./js/huggingface-ui.js" defer></script>
@@ -3603,6 +3625,8 @@
         categories: DEFAULT_CATEGORIES.slice(),
         libCategory: 'ALL',
         libSearch: '',
+        saveDuplicates: [],
+        savingStrategy: false,
         qualityReport: null,
         activePromptVersion: 'p1',
         pdfItems: [],
@@ -3701,6 +3725,7 @@
           positionSizing: typeof s.positionSizing === 'string' ? s.positionSizing.trim().slice(0, 240) : (fb.positionSizing || ''),
           confidenceScore: Number.isFinite(Number(s.confidenceScore)) ? Math.round(clampNum(s.confidenceScore, 0, 100, 0)) : (Number.isFinite(Number(fb.confidenceScore)) ? Number(fb.confidenceScore) : null),
           missingInfo: Array.isArray(s.missingInfo) ? s.missingInfo.map(function (x) { return String(x || '').trim(); }).filter(Boolean).slice(0, 6) : (Array.isArray(fb.missingInfo) ? fb.missingInfo : []),
+          conditionEvidence: (s.conditionEvidence && typeof s.conditionEvidence === 'object') ? (window.YTStrategyDuplicates ? window.YTStrategyDuplicates.normalizeEvidence(s.conditionEvidence) : Object.assign({}, s.conditionEvidence)) : (fb.conditionEvidence && typeof fb.conditionEvidence === 'object' ? (window.YTStrategyDuplicates ? window.YTStrategyDuplicates.normalizeEvidence(fb.conditionEvidence) : Object.assign({}, fb.conditionEvidence)) : undefined),
           quantFilters: (s.quantFilters && typeof s.quantFilters === 'object') ? s.quantFilters : (fb.quantFilters && typeof fb.quantFilters === 'object' ? fb.quantFilters : null)
         };
         if (out.rsiMin >= out.rsiMax) out.rsiMin = Math.max(5, out.rsiMax - 10);
@@ -3952,6 +3977,10 @@
         merged.sourceVideoTitle = job.title || (data.video && data.video.title) || '';
         merged.matchedMemos = job.videoId ? window.YTStrategyInputs.publicMemos(job.notes) : [];
         merged.manualTranscript = job.standalone ? state.extractionManual : '';
+        if (window.YTStrategyDuplicates) {
+          var notes = data.analysis_status && data.analysis_status.notes;
+          merged.conditionEvidence = Object.assign(window.YTStrategyDuplicates.evidenceFromStrategy(ex, notes), window.YTStrategyDuplicates.normalizeEvidence(ex.conditionEvidence));
+        }
         return coerceStrategy(merged, state.cfg.defaultStrategy);
       }
 
@@ -5248,6 +5277,7 @@
             });
             persistLibraryLocal();
             renderLibrary();
+            if ($('savePanel') && !$('savePanel').classList.contains('hidden') && !state.savingStrategy) refreshSaveDuplicates();
           })
           .catch(function () { /* local fallback silently */ });
       }
@@ -5280,6 +5310,72 @@
         return true;
       }
 
+      function saveCandidate() {
+        return { strategy: readForm(), video: state.lastVideo || null, analysis_status: state.analysisNotes && state.analysisNotes.length ? { notes: state.analysisNotes } : null };
+      }
+
+      function clearSaveDuplicates() {
+        state.saveDuplicates = [];
+        var panel = $('saveDuplicatePanel'), list = $('saveDuplicateList'), confirm = $('confirmSaveBtn');
+        if (panel) panel.classList.add('hidden');
+        if (list) list.innerHTML = '';
+        if (confirm) confirm.textContent = '보관함에 저장';
+      }
+
+      function openDuplicateItem(item) {
+        var saved = state.savedStrategies.find(function (entry) { return entry === item || (item.id && entry.id === item.id); });
+        if (!saved) return;
+        state.libCategory = 'ALL'; state.libSearch = '';
+        if ($('libSearchInput')) $('libSearchInput').value = '';
+        renderLibrary();
+        if (typeof window.__applyAppTab === 'function') window.__applyAppTab('vault', false);
+        var list = $('libList');
+        var card = list && Array.prototype.find.call(list.querySelectorAll('[data-library-id]'), function (el) { return el.getAttribute('data-library-id') === String(saved.id || state.savedStrategies.indexOf(saved)); });
+        if (card) {
+          card.classList.add('is-duplicate-highlight');
+          if (card.focus) card.focus({ preventScroll: true });
+          if (card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        setNotice('libStatus', 'ok', '기존 항목을 열었습니다. 조건을 적용하려면 ‘불러오기’를 눌러 주세요.');
+      }
+
+      function refreshSaveDuplicates() {
+        var tools = window.YTStrategyDuplicates, panel = $('saveDuplicatePanel'), list = $('saveDuplicateList'), confirm = $('confirmSaveBtn');
+        if (!tools || !panel || !list) return [];
+        var matches = tools.findDuplicates(saveCandidate(), state.savedStrategies);
+        state.saveDuplicates = matches;
+        if (!matches.length) { clearSaveDuplicates(); return matches; }
+        panel.classList.remove('hidden');
+        list.innerHTML = '';
+        if (confirm) confirm.textContent = '중복 확인 후 저장';
+        matches.forEach(function (match) {
+          var item = match.item, st = item.strategy || {};
+          var row = h('div', 'save-duplicate-item');
+          row.setAttribute('data-kind', match.kind);
+          var top = h('div', 'save-duplicate-top');
+          top.appendChild(h('span', 'save-duplicate-badge', match.kind === 'duplicate' ? '이미 저장됨' : '유사 조건'));
+          top.appendChild(h('strong', 'save-duplicate-name', item.name || item.title || st.name || '저장된 매매법'));
+          row.appendChild(top);
+          row.appendChild(h('div', 'field-hint', match.reason));
+          if (match.differences.length) {
+            var shown = match.differences.slice(0, 3).map(function (diff) {
+              if (diff.current === diff.existing && (diff.key === 'entryConditions' || diff.key === 'exitConditions' || diff.key === 'quantFilters')) return diff.label + ': ' + diff.current;
+              return diff.label + ': 기존 ' + diff.existing + ' / 새 ' + diff.current;
+            });
+            if (match.differences.length > 3) shown.push('외 ' + (match.differences.length - 3) + '개 차이');
+            row.appendChild(h('div', 'save-duplicate-diff', shown.join(' · ')));
+          }
+          var source = (item.video && item.video.title) || st.sourceVideoTitle || '';
+          if (source && source !== (item.name || item.title || st.name)) row.appendChild(h('div', 'field-hint', '출처: ' + source));
+          var open = h('button', 'btn btn-ghost btn-sm', '기존 항목 열기');
+          open.type = 'button';
+          open.addEventListener('click', function () { openDuplicateItem(item); });
+          row.appendChild(open);
+          list.appendChild(row);
+        });
+        return matches;
+      }
+
       function openSavePanel() {
         var panel = $('savePanel');
         if (!panel) return;
@@ -5289,9 +5385,16 @@
         if ($('saveMemoInput')) $('saveMemoInput').value = '';
         setNotice('saveStatus', '', '');
         panel.classList.remove('hidden');
+        refreshSaveDuplicates();
       }
 
-      function saveCurrentStrategyToLibrary() {
+      function saveCurrentStrategyToLibrary(forceSeparate) {
+        if (state.savingStrategy) return;
+        if (forceSeparate !== true && refreshSaveDuplicates().length) {
+          var panel = $('saveDuplicatePanel');
+          if (panel) { if (panel.focus) panel.focus({ preventScroll: true }); if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+          return;
+        }
         var st = readForm();
         var name = $('saveNameInput') ? String($('saveNameInput').value || '').trim().slice(0, 60) : st.name;
         var cat = $('saveCatSelect') ? String($('saveCatSelect').value || '기타').trim() : '기타';
@@ -5314,6 +5417,10 @@
 
         if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
         state.savedStrategies.unshift(item);
+        state.savingStrategy = true;
+        if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = true;
+        if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = true;
+        clearSaveDuplicates();
         var localOk = persistLibraryLocal();
         renderLibrary();
         setNotice('saveStatus', 'wait', '‘' + name + '’ 전략을 서버에 저장 중입니다…');
@@ -5349,6 +5456,11 @@
             } else {
               setNotice('saveStatus', 'err', '⚠️ 샌드박스 저장 차단됨 + 서버 연결 불가. 현재 세션에만 보관되니 JSON 백업을 내려받으세요.');
             }
+          })
+          .finally(function () {
+            state.savingStrategy = false;
+            if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+            if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
           });
       }
 
@@ -5505,6 +5617,7 @@
             persistLibraryLocal();
             fillCategorySelect();
             renderLibrary();
+            if ($('savePanel') && !$('savePanel').classList.contains('hidden') && !state.savingStrategy) refreshSaveDuplicates();
             setNotice('libStatus', 'ok', added + '개 매매법을 보관함으로 가져왔습니다.');
           } catch (e) {
             setNotice('libStatus', 'err', 'JSON 파일을 읽지 못했습니다. 형식을 확인해 주세요.');
@@ -5568,6 +5681,8 @@
         listEl.innerHTML = '';
         filtered.forEach(function (item) {
           var card = h('div', 'lib-item');
+          card.setAttribute('data-library-id', String(item.id || state.savedStrategies.indexOf(item)));
+          card.tabIndex = -1;
           var top = h('div', 'lib-item-top');
           top.appendChild(h('span', 'lib-item-name', item.name || '저장된 매매법'));
           top.appendChild(h('span', 'lib-cat-badge', item.category || '기타'));
@@ -7591,9 +7706,18 @@
       }
 
       /* ── 초기화 ── */
-      function onFormChanged() {
+      function onFormChanged(event) {
+        var base = state.strategy || {};
+        var tools = window.YTStrategyDuplicates;
+        var evidence = base.conditionEvidence && typeof base.conditionEvidence === 'object' ? (tools ? tools.normalizeEvidence(base.conditionEvidence) : Object.assign({}, base.conditionEvidence)) : (tools ? tools.evidenceFromStrategy(base, state.analysisNotes) : {});
+        var field = event && event.target ? event.target.id : '';
+        if (field === 'marketSelect') field = 'market';
+        if (field === 'maRuleSelect') field = 'maRule';
+        if (field && event.target.value !== '' && ['market', 'maRule', 'rsiMin', 'rsiMax', 'volumeRatio', 'buyBandPct', 'stopLossPct', 'sellTargetPct', 'takeProfitPct'].indexOf(field) >= 0) evidence[field] = true;
         state.strategy = readForm();
+        if (tools) state.strategy.conditionEvidence = evidence;
         persistStrategy();
+        if ($('savePanel') && !$('savePanel').classList.contains('hidden') && !state.savingStrategy) refreshSaveDuplicates();
       }
 
       function wireEvents() {
@@ -7826,8 +7950,9 @@
         });
 
         if ($('openSaveBtn')) $('openSaveBtn').addEventListener('click', openSavePanel);
-        if ($('cancelSaveBtn')) $('cancelSaveBtn').addEventListener('click', function () { if ($('savePanel')) $('savePanel').classList.add('hidden'); });
-        if ($('confirmSaveBtn')) $('confirmSaveBtn').addEventListener('click', saveCurrentStrategyToLibrary);
+        if ($('cancelSaveBtn')) $('cancelSaveBtn').addEventListener('click', function () { if ($('savePanel')) $('savePanel').classList.add('hidden'); clearSaveDuplicates(); });
+        if ($('confirmSaveBtn')) $('confirmSaveBtn').addEventListener('click', function () { saveCurrentStrategyToLibrary(false); });
+        if ($('saveAnywayBtn')) $('saveAnywayBtn').addEventListener('click', function () { saveCurrentStrategyToLibrary(true); });
         if ($('addCatBtn')) $('addCatBtn').addEventListener('click', function () {
           if ($('newCatInput') && addCategory($('newCatInput').value)) $('newCatInput').value = '';
         });
@@ -7888,9 +8013,13 @@
           try { stored = JSON.parse(rawStrategy); } catch (e) { stored = null; }
         }
         var strategy = coerceStrategy(stored && typeof stored === 'object' ? stored : null, cfg.defaultStrategy);
+        if (!stored && window.YTStrategyDuplicates) strategy.conditionEvidence = window.YTStrategyDuplicates.evidenceFromStrategy({}, []);
 
         var storedMarket = readLS(LS_KEYS.market);
-        if (storedMarket && ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'].indexOf(storedMarket) >= 0) strategy.market = storedMarket;
+        if (storedMarket && ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'].indexOf(storedMarket) >= 0) {
+          strategy.market = storedMarket;
+          if (strategy.conditionEvidence) strategy.conditionEvidence.market = true;
+        }
 
         state.strategy = strategy;
         fillForm(strategy);
