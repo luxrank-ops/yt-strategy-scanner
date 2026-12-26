@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { simulateSingleStock, evaluateTradeMetrics } from '../workers/toss-strategy-scanner/src/backtest.js';
-import { runWinRateOptimizer } from '../workers/toss-strategy-scanner/src/optimizer.js';
-import { roundTickPrice, computeSmcIndicators, simulateFvgModeOnPack } from '../workers/toss-strategy-scanner/src/fvg-smc.js';
+import { runWinRateOptimizer, computeCommonSplitIdx, COMMON_START_IDX } from '../workers/toss-strategy-scanner/src/optimizer.js';
+import { roundTickPrice, computeSmcIndicators, simulateFvgModeOnPack, analyzeSingleStockFvgSmc, checkLiquiditySweep } from '../workers/toss-strategy-scanner/src/fvg-smc.js';
 import { alignBenchmarkReturns } from '../workers/toss-strategy-scanner/src/macro-eod.js';
 import { calcRSIFallback, calcADXFallback, calcATR, detectCandlePatterns, calcBollingerBands } from '../workers/toss-strategy-scanner/src/indicators.js';
 import { evaluateQuantFilters } from '../workers/toss-strategy-scanner/src/strategy-filters.js';
@@ -285,4 +285,114 @@ test('engine-guard(v22.1): executionModel 미검증·비유한 지표·0거래�
   const zero = calculateBacktestConfidence({ totalTrades: 0, profitFactor: 0, totalReturnPct: 0 }, base);
   assert.equal(zero.validationStatus, 'UNVERIFIED');
   assert.ok(zero.invalidReasons.includes('NO_TRADES'));
+});
+
+
+// ── v22.1 Loop 2: 백테스트·최적화·FVG·지표·매크로 정합성 회귀 테스트 ──────────
+test('backtest(v22.1): 비분할 모드는 1차 목표가에서 전량 청산한다(최종 목표가 사후선택 제거)', () => {
+  const bars = flatBars(70);
+  bars[31] = { ...bars[31], open: 100, high: 116, low: 99.5, close: 110 };
+  const trades = simulateSingleStock({ code: 'T', name: '테스트', market: 'KR' }, bars, baseStrategy, { series: seriesWithFilterAt(30) });
+  assert.equal(trades.length, 1);
+  assert.equal(trades[0].exitReason, '1차 익절');
+  assert.equal(trades[0].exitPrice, 108.5);
+  assert.equal(trades[0].netRetPct, 8.25);
+});
+
+test('backtest(v22.1): 종가 손절 모드에서도 장중 익절을 먼저 반영한다', () => {
+  const bars = flatBars(70);
+  bars[31] = { ...bars[31], open: 100, high: 112, low: 95.5, close: 94 };
+  const st = { ...baseStrategy, sellTargetPct: 5, takeProfitPct: 10, quantFilters: { splitBreakeven: true, closeStop: true } };
+  const trades = simulateSingleStock({ code: 'T', name: '테스트', market: 'KR' }, bars, st, { series: seriesWithFilterAt(30) });
+  assert.equal(trades.length, 1);
+  assert.equal(trades[0].exitReason, '분할+최종 익절');
+  assert.equal(trades[0].netRetPct, 7.25);
+});
+
+test('backtest(v22.1): 진입일 시가가 결측이면 종가 대체 없이 신호를 건너뛴다', () => {
+  const bars = flatBars(70);
+  bars[31] = { ...bars[31], open: NaN, high: 116, low: 94, close: 100 };
+  const trades = simulateSingleStock({ code: 'T', name: '테스트', market: 'KR' }, bars, baseStrategy, { series: seriesWithFilterAt(30) });
+  assert.equal(trades.length, 0);
+});
+
+test('evaluateTradeMetrics(v22.1): 동시 보유는 노출 90%로 제한하고 초과 신호는 건너뛴다', () => {
+  const mk = () => ({ entryDate: '2026-01-02', exitDate: '2026-01-05', netRetPct: 10, exitReason: '1차 익절' });
+  const res = evaluateTradeMetrics([mk(), mk(), mk(), mk()]);
+  assert.equal(res.metrics.totalTrades, 3, '최대 3개 동시 보유');
+  assert.equal(res.metrics.capacitySkippedTrades, 1);
+  assert.ok(res.metrics.maxExposurePct <= 90.01, `노출 ${res.metrics.maxExposurePct}%`);
+  assert.equal(res.metrics.totalReturnPct, 9, '100 + 3×30×10% = 109');
+  assert.equal(res.recentTrades.filter((t) => t.capacitySkipped).length, 1);
+});
+
+test('evaluateTradeMetrics(v22.1): 소르티노·칼마·평균손익 지표를 반환한다', () => {
+  const res = evaluateTradeMetrics([
+    { entryDate: '2026-01-02', exitDate: '2026-01-05', netRetPct: 10, exitReason: '1차 익절' },
+    { entryDate: '2026-01-06', exitDate: '2026-01-08', netRetPct: -3, exitReason: '손절 도달' },
+  ]);
+  const m = res.metrics;
+  assert.ok(Number.isFinite(m.sortinoRatio) && m.sortinoRatio > 0);
+  assert.ok(Number.isFinite(m.calmarRatio) && m.calmarRatio > 0);
+  assert.equal(m.avgWinPct, 10);
+  assert.equal(m.avgLossPct, 3);
+  assert.equal(m.totalReturnPct, 2.1);
+});
+
+test('fvg-smc(v22.1): TTL이 지나면 리테스트 이력이 있어도 EXPIRED로 만료된다', () => {
+  const bars = [];
+  for (let i = 0; i < 82; i++) bars.push({ date: `D${String(i).padStart(3, '0')}`, open: 100, high: 100.5, low: 99.5, close: 100, vol: 1000 });
+  bars[67] = { ...bars[67], high: 101.5 }; // i=69에서 별도 FVG가 생기지 않도록 직전 고점을 올린다
+  bars[68] = { date: 'D068', open: 100, high: 100.5, low: 99.8, close: 100.2, vol: 1000 };
+  bars[69] = { date: 'D069', open: 101, high: 111, low: 100.8, close: 110, vol: 5000 };
+  bars[70] = { date: 'D070', open: 110, high: 115, low: 111, close: 115, vol: 5000 };
+  bars[71] = { date: 'D071', open: 112, high: 113, low: 104, close: 112, vol: 3000 }; // 리테스트(저가<=mid)
+  for (let i = 72; i < 82; i++) bars[i] = { ...bars[i], open: 114, high: 115, low: 113, close: 114 };
+  const sig = analyzeSingleStockFvgSmc({ code: 'T', name: '테스트', market: 'KR', symbol: 'T' }, bars);
+  assert.ok(sig, 'FVG 신호 생성');
+  assert.equal(sig.status, 'EXPIRED');
+  assert.equal(sig.fvgBox.retestWithinTtl, true);
+  assert.equal(sig.fvgBox.firstRetestOffset, 1);
+  assert.equal(sig.proPassed, false);
+  assert.equal(sig.plan.expectedValueR, null, '고정 0.44R 상수 제거');
+  assert.equal(sig.plan.maxRewardR, 1.45);
+});
+
+test('fvg-smc(v22.1): 유동성 스윕은 이전 지지선을 실제로 이탈한 뒤 회복한 경우만 인정한다', () => {
+  const bars = [];
+  for (let i = 0; i < 40; i++) bars.push({ date: `D${String(i).padStart(3, '0')}`, open: 100, high: 101, low: 99, close: 100 });
+  bars[30] = { date: 'D030', open: 99.5, high: 99.8, low: 98.9, close: 98.2 }; // 지지선(99) 이탈 후 미회복
+  assert.equal(checkLiquiditySweep(bars, 32).ok, false, '이탈만 하고 회복하지 않으면 스윕 아님');
+  bars[31] = { date: 'D031', open: 99.2, high: 101, low: 98.5, close: 100.5 }; // 이탈 후 회복
+  assert.equal(checkLiquiditySweep(bars, 32).ok, true);
+});
+
+test('macro-eod(v22.1): 새 미국 세션이 없는 날은 표본에서 제외하고 여러 세션은 복리 누적한다', () => {
+  const stock = new Map([['2026-01-02', 1.0], ['2026-01-05', 2.0], ['2026-01-06', 3.0]]);
+  const bench = new Map([['2026-01-01', 10.0], ['2026-01-02', 20.0]]);
+  const aligned = alignBenchmarkReturns(stock, bench, 'previous');
+  assert.equal(aligned.get('2026-01-02'), 10.0);
+  assert.equal(aligned.get('2026-01-05'), 20.0);
+  assert.equal(aligned.has('2026-01-06'), false, '미국 휴장일(새 세션 없음)은 제외');
+  const multi = alignBenchmarkReturns(new Map([['2026-01-02', 1.0], ['2026-01-06', 1.0]]), new Map([['2026-01-03', 10.0], ['2026-01-05', 5.0]]), 'previous');
+  assert.equal(multi.has('2026-01-02'), false, '이전 미국 세션이 없으면 제외');
+  assert.equal(multi.get('2026-01-06'), 15.5, '두 미국 세션 복리 누적 (1.10×1.05-1)×100');
+});
+
+test('indicators(v22.1): 초기 결측치가 있어도 마지막 연속 유효 구간으로 RSI를 계산한다', () => {
+  const closes = [NaN, ...Array.from({ length: 30 }, (_, i) => 100 + i)];
+  const rsi = calcRSIFallback(closes);
+  assert.ok(Number.isFinite(rsi), 'NaN이 아니다');
+  assert.ok(rsi > 80, `상승 추세 RSI ${rsi}`);
+});
+
+test('optimizer(v22.1): 공통 분할 인덱스는 종목별 봉 수와 무관하게 같은 달력 날짜를 경계로 쓴다', () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ date: `2026-${String(Math.floor(i / 28) + 1).padStart(2, '0')}-${String((i % 28) + 1).padStart(2, '0')}` }));
+  const a = { bars: mk(250) }, b = { bars: mk(200) }, short = { bars: mk(120) };
+  const map = computeCommonSplitIdx([a, b, short]);
+  const dateA = a.bars[map.get(a)]?.date, dateB = b.bars[map.get(b)]?.date;
+  assert.ok(dateA && dateB);
+  assert.equal(dateA, dateB, '두 종목의 IS/OOS 경계 날짜가 같다');
+  assert.equal(map.get(short), short.bars.length, '분할일 이전에 끝나는 종목은 전부 In-Sample');
+  assert.equal(COMMON_START_IDX, 62);
 });

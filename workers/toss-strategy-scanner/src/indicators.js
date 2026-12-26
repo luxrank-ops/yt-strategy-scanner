@@ -52,15 +52,20 @@ export function emaSeries(values, period) {
 /** RSI(14) 순수 JS 폴백 계산 */
 export function calcRSIFallback(closes, period = 14) {
   if (!Array.isArray(closes) || closes.length < period + 1) return 50;
-  if (!closes.slice(-(period + 1)).every((v) => Number.isFinite(v))) return 50;
+  if (!Number.isFinite(closes[closes.length - 1])) return 50;
+  // [v22.1] 마지막 연속 유효 구간만 사용한다(초기 구간 NaN이 평활 평균을 오염시켜 RSI 전체를 NaN으로 만들던 문제).
+  let vStart = closes.length - 1;
+  while (vStart > 0 && Number.isFinite(closes[vStart - 1])) vStart--;
+  const series = vStart > 0 ? closes.slice(vStart) : closes;
+  if (series.length < period + 1) return 50;
   let gainSum = 0, lossSum = 0;
   for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
+    const d = series[i] - series[i - 1];
     if (d >= 0) gainSum += d; else lossSum -= d;
   }
   let avgGain = gainSum / period, avgLoss = lossSum / period;
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
+  for (let i = period + 1; i < series.length; i++) {
+    const d = series[i] - series[i - 1];
     const g = d > 0 ? d : 0;
     const l = d < 0 ? -d : 0;
     avgGain = (avgGain * (period - 1) + g) / period;
