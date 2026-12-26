@@ -37,6 +37,22 @@ export function roundTickPrice(val, market) {
   return Math.round(n);
 }
 
+/**
+ * [v22.1] 유동성 스윕 판정: 각 k 시점의 "이전" 지지선(직전 16봉, k-2 이전)을 실제로 이탈(low < support)한 뒤
+ * 종가가 지지선 위로 회복(close > support)했는지 검사한다. (i-6~i-3 구간이 자기 자신과 비교되던 중복 참조 제거)
+ */
+export function checkLiquiditySweep(bars, i) {
+  for (let k = Math.max(3, i - 6); k <= i; k++) {
+    const prior = bars.slice(Math.max(0, k - 16), k - 2).map((b) => Number(b.low)).filter((v) => v > 0);
+    if (!prior.length) continue;
+    const support = Math.min(...prior);
+    if (Number(bars[k].low) < support && Number(bars[k].close) > support) {
+      return { ok: true, date: bars[k].date, support };
+    }
+  }
+  return { ok: false, date: null, support: null };
+}
+
 /** trading-signals 기반 사전 지표 배열 계산 */
 export function computeSmcIndicators(bars) {
   const n = bars.length;
@@ -120,18 +136,10 @@ export function analyzeSingleStockFvgSmc(item, bars) {
     const maxFvgBody = Math.max(ind.bodies[i - 1], ind.bodies[i]);
     const snrRatio = avgBody10 > 0 ? round2(maxFvgBody / avgBody10) : 1.0;
 
-    // 1단계: Liquidity Sweep (최근 15봉 스윙 지지선 이탈 후 지지선 위 종가 회복)
-    const priorLows = bars.slice(Math.max(0, i - 16), i - 2).map((b) => Number(b.low)).filter((v) => v > 0);
-    const priorSupport = priorLows.length ? Math.min(...priorLows) : Number(c1.low);
-    let sweepOk = false;
-    let sweepDate = null;
-    for (let k = Math.max(0, i - 6); k <= i; k++) {
-      if (Number(bars[k].low) <= priorSupport * 1.01 && Number(bars[k].close) >= priorSupport) {
-        sweepOk = true;
-        sweepDate = bars[k].date;
-        break;
-      }
-    }
+    // 1단계: Liquidity Sweep (이전 지지선 이탈 후 종가 회복 — [v22.1] 자기 참조 제거 공용 헬퍼)
+    const sweep = checkLiquiditySweep(bars, i);
+    const sweepOk = sweep.ok;
+    const sweepDate = sweep.date;
 
     // 2단계: MSS (Market Structure Shift — 직전 12봉 스윙 고점을 강한 양봉 종가로 돌파)
     const priorHighs = bars.slice(Math.max(0, i - 12), i - 2).map((b) => Number(b.high)).filter((v) => v > 0);
@@ -158,6 +166,7 @@ export function analyzeSingleStockFvgSmc(item, bars) {
     const barsSinceFvg = (n - 1) - i;
     let invalidated = false;
     let retested = false;
+    let firstRetestIdx = -1;
     for (let k = i + 1; k < n; k++) {
       const bk = bars[k];
       if (Number(bk.close) < fvgLow * 0.985) {
@@ -166,11 +175,13 @@ export function analyzeSingleStockFvgSmc(item, bars) {
       }
       if (Number(bk.low) <= midpoint) {
         retested = true;
+        if (firstRetestIdx < 0) firstRetestIdx = k;
       }
     }
 
     const ttlMax = 7;
     const ttlLeft = Math.max(0, ttlMax - barsSinceFvg);
+    const retestWithinTtl = firstRetestIdx >= 0 && (firstRetestIdx - i) <= ttlMax;
     const distToMidPct = round2(((lastClose - midpoint) / midpoint) * 100);
 
     // 리스크·1:2 손익비(고도화 V3: ATR 0.6x 버퍼 종가 손절 + 1:0.9 50% 분할익절·본절 + 1:2.0 최종 익절)
@@ -195,10 +206,13 @@ export function analyzeSingleStockFvgSmc(item, bars) {
       status = 'INVALIDATED';
       statusLabel = '🔴 FVG 무효화 (하단 종가 이탈)';
       actionAdvice = 'FVG 지지 구간 하단을 종가로 이탈하여 신호가 폐기되었습니다. 진입 금지.';
-    } else if (barsSinceFvg > ttlMax && !retested) {
+    } else if (barsSinceFvg > ttlMax) {
+      // [v22.1] TTL은 리테스트 여부와 무관하게 만료한다(이미 리테스트된 FVG가 무한히 대기 신호로 남던 문제).
       status = 'EXPIRED';
       statusLabel = '⌛ 미체결 자동 만료 (TTL 7일 초과)';
-      actionAdvice = '7거래일 내 50% 리테스트가 발생하지 않아 미체결 철회 규율에 따라 주문을 자동 만료합니다.';
+      actionAdvice = retestWithinTtl
+        ? '7거래일 내 50% 리테스트가 이미 발생한 신호입니다. TTL이 지나 만료되었으므로 신규 진입 금지(과거 체결·청산 신호로 간주).'
+        : '7거래일 내 50% 리테스트가 발생하지 않아 미체결 철회 규율에 따라 주문을 자동 만료합니다.';
     } else if (distToMidPct >= 8.5 || !notOverGapped) {
       status = 'UNFILLED_SKIP';
       statusLabel = '⏭️ 미도달 급등 · 주문 철회 규율';
@@ -285,6 +299,8 @@ export function analyzeSingleStockFvgSmc(item, bars) {
         gapPct,
         barsSinceFvg,
         ttlLeft,
+        firstRetestOffset: firstRetestIdx >= 0 ? firstRetestIdx - i : null,
+        retestWithinTtl,
         distToMidPct,
       },
       bearFvgBox: latestBearFvg,
@@ -296,7 +312,9 @@ export function analyzeSingleStockFvgSmc(item, bars) {
         riskPct,
         rewardPct,
         rrRatio: 2.0,
-        expectedValueR: 0.44, // W=48%+ 기준 최소 +0.44R, 고도화 Pro(W=68%) 기준 +0.65R+
+        // [v22.1] 분할 구조(0.5×0.9R + 0.5×2.0R = 1.45R)와 맞지 않던 고정 0.44R 상수를 제거.
+        maxRewardR: round2(0.5 * 0.9 + 0.5 * 2.0),
+        expectedValueR: null, // 실현 기대값은 백테스트 결과로만 산출(추정 상수 금지)
         ruleSummary: '50% Midpoint 지정가 → 1:0.9(50% 분할익절·본절 보호) → 1:2.0 최종 익절 / ATR 버퍼 종가 손절',
       },
       chart: bars.slice(-70).map((b) => ({
@@ -400,12 +418,7 @@ export function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 
       const snrMult = mode === 'pro_v3' ? 1.4 : 1.5;
       const snrOk = ind.bodies[i - 1] >= avgBody10 * snrMult || ind.bodies[i] >= avgBody10 * snrMult;
 
-      const priorLows = bars.slice(Math.max(0, i - 16), i - 2).map((b) => Number(b.low));
-      const priorSup = priorLows.length ? Math.min(...priorLows) : Number(c1.low);
-      let sweepOk = false;
-      for (let k = Math.max(0, i - 6); k <= i; k++) {
-        if (Number(bars[k].low) <= priorSup * 1.01 && Number(bars[k].close) >= priorSup) { sweepOk = true; break; }
-      }
+      const sweepOk = checkLiquiditySweep(bars, i).ok;
       const priorHighs = bars.slice(Math.max(0, i - 12), i - 2).map((b) => Number(b.high));
       const priorHi = priorHighs.length ? Math.max(...priorHighs) : Number(c1.high);
       const mssOk = (Number(c2.close) > priorHi && Number(c2.close) > Number(c2.open))
@@ -465,20 +478,25 @@ export function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 
       let curSl = sl;
       let peak = entry;
 
-      for (let d = filledIdx + 1; d <= Math.min(segLimit - 1, filledIdx + maxHold); d++) {
+      // [v22.1] 체결일(filledIdx)부터 손절 검사 — 체결 당일 손절 누락 수정. 체결일 익절·peak 갱신은 제외.
+      for (let d = filledIdx; d <= Math.min(segLimit - 1, filledIdx + maxHold); d++) {
         const lo = Number(bars[d].low);
         const hi = Number(bars[d].high);
         const cl = Number(bars[d].close);
-        if (hi > peak) peak = hi;
+        const op = Number(bars[d].open) > 0 ? Number(bars[d].open) : cl;
+        const isFillDay = d === filledIdx;
+        if (!isFillDay && hi > peak) peak = hi;
 
         const slHit = mode === 'pro_v3' ? (cl <= curSl) : (lo <= curSl);
         if (slHit) {
-          const exP = mode === 'pro_v3' ? cl : curSl;
+          // [v22.1] 장중 손절 모드는 갭하락 시 시가 체결(backtest.js와 동일한 체결 모델).
+          const exP = mode === 'pro_v3' ? cl : ((op > 0 && op < curSl) ? op : curSl);
           realized += rem * (((exP - entry) / entry) * 100);
           rem = 0;
           exitIdx = d;
           break;
         }
+        if (isFillDay) continue; // 체결 전 장중 고가를 미리 보지 않는다
         if (mode === 'pro_v3') {
           if (!partial && hi >= tp1) {
             realized += 0.5 * (((tp1 - entry) / entry) * 100);
