@@ -350,14 +350,14 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
  * 거래 목록에서 고정밀 성과 지표(승률·PF·기대값·MDD·샤프·소르티노·칼마·자산곡선) 계산
  * [v22.1] 동시 보유를 순차 복리로 합산하던 왜곡을 제거한다:
  *  - 거래당 초기 자본의 30% 고정 투입, 동시 보유 최대 3개(총 노출 90% 상한, 레버리지 금지)
- *  - 슬롯·현금이 없어 실행할 수 없는 신호는 capacitySkipped로 표시하고 성과에서 제외
- *  - MDD는 청산 기준 자산곡선(현금+보유 원금)에서 계산
- *  - 샤프·소르티노 연환산은 거래 빈도(연간 거래 수)로 보정
+ * [v22.2] 슬롯 배정은 당시 알 수 있는 값(입력 순서)으로만 하고, 당일 청산 대금은 다음 거래일부터 재사용한다.
  */
 export function evaluateTradeMetrics(allTrades) {
-  const sorted = (Array.isArray(allTrades) ? allTrades : [])
-    .filter((t) => t && Number.isFinite(Number(t.netRetPct)))
-    .map((t) => ({ ...t }))
+  const withIdx = (Array.isArray(allTrades) ? allTrades : [])
+    .map((t, origIdx) => ({ t, origIdx }))
+    .filter((x) => x.t && Number.isFinite(Number(x.t.netRetPct)));
+  const sorted = withIdx
+    .map((x) => ({ ...x.t, _origIdx: x.origIdx }))
     .sort((a, b) => String(a.exitDate || '').localeCompare(String(b.exitDate || '')));
 
   const INITIAL = 100;
@@ -370,15 +370,14 @@ export function evaluateTradeMetrics(allTrades) {
   const byDate = new Map();
   const bucket = (date) => {
     const key = String(date || '');
-    if (!byDate.has(key)) byDate.set(key, { exits: [], entries: [], sameDayExits: [] });
+    if (!byDate.has(key)) byDate.set(key, { entries: [], exits: [] });
     return byDate.get(key);
   };
   sorted.forEach((tr, idx) => {
     const eDate = String(tr.entryDate || tr.exitDate || '');
     const xDate = String(tr.exitDate || tr.entryDate || '');
     bucket(eDate).entries.push(idx);
-    if (eDate === xDate) bucket(xDate).sameDayExits.push(idx);
-    else bucket(xDate).exits.push(idx);
+    bucket(xDate).exits.push(idx);
   });
 
   let wins = 0;
@@ -398,44 +397,18 @@ export function evaluateTradeMetrics(allTrades) {
   const totalStaked = () => Array.from(open.values()).reduce((a, b) => a.plus(b), new Decimal(0));
   const currentEquity = () => cash.plus(totalStaked());
 
-  const closeOne = (idx) => {
-    if (skipped.has(idx) || !open.has(idx)) return;
-    const tr = sorted[idx];
-    const stake = open.get(idx);
-    open.delete(idx);
-    const r = new Decimal(Number(tr.netRetPct) || 0);
-    const pnl = stake.mul(r).div(100);
-    cash = cash.plus(stake).plus(pnl);
-    closedCount++;
-    retSeries.push(Number(tr.netRetPct));
-    executedDates.push(String(tr.exitDate || ''));
-    if (r.gt(0)) {
-      wins++;
-      grossProfit = grossProfit.plus(r);
-    } else {
-      losses++;
-      grossLoss = grossLoss.plus(r.abs());
-    }
-    if (tr.exitReason === '손절 도달') stopLossCount++;
-    if (tr.isDowntrendEntry) downtrendEntryCount++;
-
-    const eq = currentEquity();
-    if (eq.gt(peak)) peak = eq;
-    const dd = peak.gt(0) ? eq.minus(peak).div(peak).mul(100) : new Decimal(0);
-    if (dd.lt(maxDd)) maxDd = dd;
-    equityCurve.push({ tradeNo: closedCount, date: tr.exitDate, equity: eq.toDecimalPlaces(2).toNumber() });
-  };
-
   for (const date of Array.from(byDate.keys()).sort()) {
     const g = byDate.get(date);
-    g.exits.sort((a, b) => a - b).forEach(closeOne);
-    g.entries.sort((a, b) => a - b).forEach((idx) => {
+    // 1) 당일 진입은 전일 종가 기준 가용 현금·슬롯으로만 배정한다(당일 청산 대금 재사용 금지).
+    //    우선순위는 미래 청산일이 아니라 당시 알 수 있는 입력 순서(_origIdx)로 고정한다.
+    g.entries.sort((a, b) => (sorted[a]._origIdx - sorted[b]._origIdx));
+    for (const idx of g.entries) {
       const tr = sorted[idx];
       const stake = Decimal.min(STAKE, cash);
       if (open.size >= MAX_CONCURRENT || stake.lt(1)) {
         skipped.add(idx);
         tr.capacitySkipped = true;
-        return;
+        continue;
       }
       tr.capacitySkipped = false;
       cash = cash.minus(stake);
@@ -443,8 +416,38 @@ export function evaluateTradeMetrics(allTrades) {
       const exposure = totalStaked();
       const expPct = exposure.div(cash.plus(exposure)).mul(100).toNumber();
       if (expPct > maxExposurePct) maxExposurePct = expPct;
-    });
-    g.sameDayExits.sort((a, b) => a - b).forEach(closeOne);
+    }
+    // 2) 당일 청산(장중·종가)은 진입 배정 후에 처리한다. 청산 대금은 종가에 확정돼 다음 거래일부터 쓸 수 있다.
+    let releasedToday = new Decimal(0);
+    g.exits.sort((a, b) => (sorted[a]._origIdx - sorted[b]._origIdx));
+    for (const idx of g.exits) {
+      if (skipped.has(idx) || !open.has(idx)) continue;
+      const tr = sorted[idx];
+      const stake = open.get(idx);
+      open.delete(idx);
+      const r = new Decimal(Number(tr.netRetPct) || 0);
+      const pnl = stake.mul(r).div(100);
+      releasedToday = releasedToday.plus(stake).plus(pnl);
+      closedCount++;
+      retSeries.push(Number(tr.netRetPct));
+      executedDates.push(String(tr.exitDate || ''));
+      if (r.gt(0)) {
+        wins++;
+        grossProfit = grossProfit.plus(r);
+      } else {
+        losses++;
+        grossLoss = grossLoss.plus(r.abs());
+      }
+      if (tr.exitReason === '손절 도달') stopLossCount++;
+      if (tr.isDowntrendEntry) downtrendEntryCount++;
+
+      const eq = cash.plus(releasedToday).plus(totalStaked());
+      if (eq.gt(peak)) peak = eq;
+      const dd = peak.gt(0) ? eq.minus(peak).div(peak).mul(100) : new Decimal(0);
+      if (dd.lt(maxDd)) maxDd = dd;
+      equityCurve.push({ tradeNo: closedCount, date: tr.exitDate, equity: eq.toDecimalPlaces(2).toNumber() });
+    }
+    cash = cash.plus(releasedToday);
   }
 
   const totalTrades = closedCount;
@@ -515,7 +518,7 @@ export function evaluateTradeMetrics(allTrades) {
       verdict,
     },
     equityCurve: equityCurve.slice(-60),
-    recentTrades: sorted.slice(-15).reverse(),
+    recentTrades: sorted.slice(-15).reverse().map(({ _origIdx, ...rest }) => rest),
   };
 }
 

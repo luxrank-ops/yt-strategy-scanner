@@ -396,3 +396,35 @@ test('optimizer(v22.1): 공통 분할 인덱스는 종목별 봉 수와 무관�
   assert.equal(map.get(short), short.bars.length, '분할일 이전에 끝나는 종목은 전부 In-Sample');
   assert.equal(COMMON_START_IDX, 62);
 });
+
+// ── v22.2 Loop 5: 슬롯 우선순위·당일 청산대금·매크로 첫 표본 ───────────────────
+test('evaluateTradeMetrics(v22.2): 슬롯 우선순위는 미래 청산일이 아니라 입력 순서로 고정한다', () => {
+  const mk = (exitDate, netRetPct) => ({ entryDate: '2026-01-02', exitDate, netRetPct, exitReason: '1차 익절' });
+  const res = evaluateTradeMetrics([
+    mk('2026-02-01', 1), mk('2026-01-20', 2), mk('2026-01-10', 3), mk('2026-01-05', 4),
+  ]);
+  assert.equal(res.metrics.totalTrades, 3);
+  assert.equal(res.metrics.capacitySkippedTrades, 1);
+  const skipped = res.recentTrades.find((t) => t.capacitySkipped);
+  assert.equal(skipped.exitDate, '2026-01-05', '가장 늦게 청산되는 1번 거래가 아니라 입력 4번째 거래가 제외');
+});
+
+test('evaluateTradeMetrics(v22.2): 당일 청산 대금은 당일 신규 진입에 재사용하지 않는다', () => {
+  const trades = [
+    { entryDate: '2026-01-02', exitDate: '2026-01-03', netRetPct: 10, exitReason: '1차 익절' },
+    { entryDate: '2026-01-02', exitDate: '2026-01-10', netRetPct: 10, exitReason: '1차 익절' },
+    { entryDate: '2026-01-02', exitDate: '2026-01-10', netRetPct: 10, exitReason: '1차 익절' },
+    { entryDate: '2026-01-03', exitDate: '2026-01-12', netRetPct: 10, exitReason: '1차 익절' },
+  ];
+  const res = evaluateTradeMetrics(trades);
+  assert.equal(res.metrics.totalTrades, 3, '1/3 진입은 전일 보유 3종목으로 슬롯이 차 있어 제외');
+  assert.equal(res.metrics.capacitySkippedTrades, 1);
+  assert.ok(res.recentTrades.some((t) => t.capacitySkipped && t.entryDate === '2026-01-03'));
+});
+
+test('macro-eod(v22.2): 이력이 짧은 종목의 첫 표본은 직전 미국 세션 하루 수익률만 사용한다', () => {
+  const bench = new Map([['2026-01-01', 10], ['2026-01-02', 20], ['2026-01-05', 30]]);
+  const stock = new Map([['2026-01-06', 1.0], ['2026-01-07', 2.0]]);
+  const aligned = alignBenchmarkReturns(stock, bench, 'previous');
+  assert.equal(aligned.get('2026-01-06'), 30, '세 세션 누적(71.6%)이 아니라 직전 하루 30%');
+});

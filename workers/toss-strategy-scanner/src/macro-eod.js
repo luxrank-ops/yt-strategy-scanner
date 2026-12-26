@@ -140,19 +140,25 @@ export function alignBenchmarkReturns(stockRetMap, benchRetMap, lagMode = 'same'
   const out = new Map();
   let bi = 0;
   let acc = 1; // 직전 한국 거래일 이후 새로 마감된 미국 세션 수익률의 복리 누적
-  for (const d of Array.from(stockRetMap.keys()).sort()) {
+  let lastSingle = 0;
+  const stockDates = Array.from(stockRetMap.keys()).sort();
+  for (let di = 0; di < stockDates.length; di++) {
+    const d = stockDates[di];
     let consumed = 0;
     while (bi < benchDates.length && benchDates[bi] < d) {
       const r = Number(benchRetMap.get(benchDates[bi]));
-      if (Number.isFinite(r)) acc *= (1 + r / 100);
+      if (Number.isFinite(r)) { acc *= (1 + r / 100); lastSingle = r; }
       consumed++;
       bi++;
     }
     // [v22.1] 새 미국 세션이 없는 날(미국 휴장 등)은 이전 수익률을 재사용하지 않고 표본에서 제외한다.
     // 여러 미국 세션이 끼면 같은 기간 복리 누적 수익률을 매칭한다.
     if (consumed > 0) {
-      out.set(d, Math.round((acc - 1) * 100 * 1e6) / 1e6);
+      // [v22.2] 첫 표본은 직전 미국 세션 하루 수익률만 사용한다(이력이 짧은 종목에서 수개월 누적치가 하루 수익률로 둔갑하던 이상치 차단).
+      const val = di === 0 ? lastSingle : (acc - 1) * 100;
+      out.set(d, Math.round(val * 1e6) / 1e6);
       acc = 1;
+      lastSingle = 0;
     }
   }
   return out;

@@ -446,3 +446,71 @@ test('Zero-Overnight: 실시간 시세를 조회하고 실패 시 가격 출처�
     assert.equal(data.closedDayPositions[0].priceSource, 'live');
   });
 });
+
+// ── v22.2 Loop 5: 종목 불일치 거부·KIS 응답 분류·거래소 검증 ──────────────────
+test('안전장치(v22.2): code와 symbol이 다른 종목이면 400 symbol_mismatch로 거부한다', async () => {
+  const store = kv({ auto_trade_rules_v1: [{ id: 'r1', code: '000660', enabled: true, maxOrderKrw: 10000, entryPrice: 50000 }] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', symbol: '000660', price: 10000, quantity: 1 }), { LEARNING_KV: store });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'symbol_mismatch');
+  });
+});
+
+test('안전장치(v22.2): code가 빈 규칙은 symbol이 정규화 code와 일치할 때만 적용된다', async () => {
+  const store = kv({ auto_trade_rules_v1: [{ id: 'r1', code: '', symbol: '005930.KS', market: 'KR', enabled: true, maxOrderKrw: 30000, entryPrice: 10000 }] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 5 }), { LEARNING_KV: store });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'max_order_exceeded');
+  });
+});
+
+test('주문 응답(v22.2): 2xx인데 rt_cd가 없는 응답은 확정 실패가 아니라 kis_order_unknown', async () => {
+  const store = kv({
+    kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
+    auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
+  });
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const mock = async (input) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
+    if (url.includes('/trading/order-cash')) return json({ output: {} });
+    return new Response('', { status: 404 });
+  };
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, 'kis_order_unknown');
+  });
+});
+
+test('주문 응답(v22.2): rt_cd가 명시된 4xx 거절은 kis_order_failed로 구분한다', async () => {
+  const store = kv({
+    kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
+    auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
+  });
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const mock = async (input) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
+    if (url.includes('/trading/order-cash')) return json({ rt_cd: '1', msg1: '주문가능금액 초과' }, 400);
+    return new Response('', { status: 404 });
+  };
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    assert.equal(res.status, 502);
+    assert.equal((await res.json()).error, 'kis_order_failed');
+  });
+});
+
+test('미국 주문(v22.2): 알 수 없는 exchange 값은 400 invalid_exchange로 거부한다', async () => {
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: 'KO', name: 'Coca-Cola', market: 'US', price: 100, quantity: 1, exchange: 'NYQ' }), { MAX_ORDER_KRW: 1000000 });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'invalid_exchange');
+  });
+});

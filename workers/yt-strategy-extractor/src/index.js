@@ -351,40 +351,6 @@ async function kvGetJsonStrict(kv, key, fallback = null) {
   }
 }
 
-/**
- * [v22.1] 보관함 변경 직렬화(best-effort 락). Workers KV에는 원자적 CAS가 없으므로
- * 짧은 락을 두고 획득 재확인 후 read-modify-write를 실행한다. 실패 시 { lockError: true }.
- * (강한 일관성이 필요하면 Durable Object로 이전하는 것이 정본 해법이다.)
- */
-async function withLibraryLock(env, fn) {
-  const kv = env.LEARNING_KV;
-  if (!hasKv(env)) return fn();
-  const lockKey = 'saved_strategies_lock_v1';
-  const token = `lk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const cur = await kvGetJsonStrict(kv, lockKey, null);
-    if (!cur.ok) return { lockError: true };
-    const held = cur.value && cur.value.ts && (Date.now() - cur.value.ts) < 5000;
-    if (!held) {
-      const putOk = await kvPutJson(kv, lockKey, { token, ts: Date.now() });
-      if (!putOk) return { lockError: true };
-      const verify = await kvGetJsonStrict(kv, lockKey, null);
-      if (verify.ok && verify.value && verify.value.token === token) {
-        try {
-          return await fn();
-        } finally {
-          try {
-            const rel = await kvGetJsonStrict(kv, lockKey, null);
-            if (rel.ok && rel.value && rel.value.token === token) await kv.put(lockKey, JSON.stringify({ token: '', ts: 0 }));
-          } catch { /* 락 해제 실패는 TTL(5초)로 자연 만료 */ }
-        }
-      }
-    }
-    await new Promise((r) => setTimeout(r, 75 + attempt * 50));
-  }
-  return { lockError: true };
-}
-
 function mergeLessons(existing, newItems, maxItems = MAX_LESSONS) {
   const out = [];
   const seen = new Set();
@@ -2294,7 +2260,8 @@ async function handleSaveStrategy(request, env) {
     });
   }
 
-  const locked = await withLibraryLock(env, async () => {
+  // [v22.2] KV 락은 키당 쓰기 제한(초당 1회)·비원자성 때문에 제거했다. strict read로 조회 실패 시 덮어쓰기만 차단한다.
+  const result = await (async () => {
     // [v22.1] 조회 실패·손상된 값을 빈 보관함으로 오인해 기존 데이터를 덮어쓰지 않는다.
     const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
     if (!allRes.ok) {
@@ -2366,11 +2333,8 @@ async function handleSaveStrategy(request, env) {
       count: next.length,
       storage: buildSavedStorageMeta(nextBytes, next.length),
     });
-  });
-  if (locked && locked.lockError) {
-    return jsonResponse({ ok: false, error: 'library_busy', message: '보관함이 다른 저장·삭제 요청을 처리 중입니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
-  }
-  return locked;
+  })();
+  return result;
 }
 
 /** POST /api/strategies/duplicates/preview — 중복 그룹 미리보기(읽기 전용·KV 미변경) */
@@ -2457,7 +2421,7 @@ async function handleDeleteStrategy(id, env) {
       message: 'LEARNING_KV가 미바인딩 상태여서 브라우저 보관함에서만 삭제됩니다.',
     });
   }
-  const locked = await withLibraryLock(env, async () => {
+  const result = await (async () => {
     const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
     if (!allRes.ok) {
       return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
@@ -2485,11 +2449,8 @@ async function handleDeleteStrategy(id, env) {
       categories: buildCategoriesSummary(next),
       count: next.length,
     });
-  });
-  if (locked && locked.lockError) {
-    return jsonResponse({ ok: false, error: 'library_busy', message: '보관함이 다른 저장·삭제 요청을 처리 중입니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
-  }
-  return locked;
+  })();
+  return result;
 }
 
 async function handleGetEvolution(env) {

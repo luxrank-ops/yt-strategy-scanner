@@ -794,14 +794,17 @@ async function postKisOrder(url, headers, payload) {
   try { text = await res.text(); } catch { const err = new Error('KIS 응답 본문 읽기 실패'); err.kisOutcome = 'UNKNOWN'; throw err; }
   let d = null;
   try { d = text ? JSON.parse(text) : null; } catch { d = null; }
+  // [v22.2] KIS 업무 코드(rt_cd)가 명시적으로 확인된 경우에만 확정 거절(REJECTED)로 본다.
+  // rt_cd 누락·비정상 구조·5xx·비JSON 응답은 접수 여부를 알 수 없으므로 UNKNOWN으로 둔다.
+  const explicitReject = Boolean(d && typeof d === 'object' && typeof d.rt_cd === 'string' && d.rt_cd !== '' && d.rt_cd !== '0');
   if (!res.ok) {
     const err = new Error(d?.msg1 || `KIS HTTP ${res.status}`);
-    // [v22.1] 5xx·비JSON 응답은 주문 접수 여부 불명, 4xx+JSON 거절만 확정 실패로 본다.
-    err.kisOutcome = res.status >= 500 || !d ? 'UNKNOWN' : 'REJECTED';
+    err.kisOutcome = res.status >= 500 || !explicitReject ? 'UNKNOWN' : 'REJECTED';
     throw err;
   }
   if (!d || typeof d !== 'object') { const err = new Error('KIS 응답 형식 오류'); err.kisOutcome = 'UNKNOWN'; throw err; }
-  if (String(d.rt_cd) !== '0') { const err = new Error(d.msg1 || 'KIS 주문 거절'); err.kisOutcome = 'REJECTED'; throw err; }
+  if (typeof d.rt_cd !== 'string' || d.rt_cd === '') { const err = new Error('KIS 응답 결과 코드 누락'); err.kisOutcome = 'UNKNOWN'; throw err; }
+  if (d.rt_cd !== '0') { const err = new Error(d.msg1 || 'KIS 주문 거절'); err.kisOutcome = 'REJECTED'; throw err; }
   return d;
 }
 
@@ -837,6 +840,14 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
   // [v22.1] 종목코드를 한 번만 정규화해 규칙 매칭·중복 락·KIS 전송이 같은 표기를 쓰게 한다.
   const code = canonicalCode(body?.code || body?.symbol, market);
+  // [v22.2] code와 symbol이 서로 다른 종목을 가리키면 다른 종목의 규칙이 적용될 수 있으므로 거부한다.
+  const symbolCanon = canonicalCode(body?.symbol, market);
+  if (code && symbolCanon && symbolCanon !== code) {
+    return jsonResponse({ error: 'symbol_mismatch', message: '종목코드(code)와 심볼(symbol)이 서로 다른 종목입니다. 다시 확인해 주세요.' }, 400);
+  }
+  if (market === 'US' && body?.exchange !== undefined && body?.exchange !== null && String(body.exchange).trim() !== '' && !kisOverseasExchange(body.exchange)) {
+    return jsonResponse({ error: 'invalid_exchange', message: '해외 주문 거래소(exchange)는 NYSE·NASD·AMEX 중 하나여야 합니다.' }, 400);
+  }
   const name = String(body?.name || code).trim().slice(0, 50);
   const quotePrice = new Decimal(Number(body?.price) || 0);
   const qty = new Decimal(Number(body?.quantity) || 0).floor();
@@ -871,9 +882,9 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     // [v22.1] 저장 규칙의 코드도 같은 정규화를 적용(005930.KS 규칙 우회 차단).
     const rCode = canonicalCode(r.code, rMarket);
     const rSym = canonicalCode(r.symbol, rMarket);
-    const reqSym = canonicalCode(reqSymbol, market);
+    // [v22.2] 규칙은 실제 주문 종목(normalized code)과의 일치만으로 선택한다(symbol 불일치는 위에서 거부됨).
     if (rCode && rCode === code) return true;
-    if (rSym && (rSym === code || (reqSym && rSym === reqSym))) return true;
+    if (rSym && rSym === code) return true;
     return false;
   });
   const envCap = Number(env?.MAX_ORDER_KRW) > 0 ? Number(env.MAX_ORDER_KRW) : 1500000;

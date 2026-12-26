@@ -181,3 +181,10 @@ test('paramQuotes: 원문과 일치하는 인용만 source로 인정하고 지�
     assert.equal(data.strategy.paramMeta.stopLossPct.quote, undefined);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('인증 가드(v22.2): auth_config_v1이 null 등 손상된 형식이면 fail-closed(503)', async () => {
+  const store = kv({ auth_config_v1: 'null' });
+  const { response, data } = await call({ LEARNING_KV: store }, '/api/auto-trade/rules', 'GET');
+  assert.equal(response.status, 503);
+  assert.equal(data.error, 'auth_config_invalid');
+});

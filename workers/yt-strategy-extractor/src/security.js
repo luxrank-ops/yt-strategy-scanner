@@ -179,7 +179,14 @@ export async function requireAuthIfEnabled(request, env, jsonResponse) {
     return jsonResponse({ error: 'auth_config_unavailable', message: '🔐 보안 설정을 확인할 수 없어 요청을 차단했습니다. 잠시 후 다시 시도해 주세요.' }, 503);
   }
   const cfg = cfgRes.value;
-  if (!cfg || !cfg.enabled) return null; // 미설정 시 기존 사용성 100% 유지
+  // [v22.2] 형식이 손상된 인증 설정(null·비객체·enabled 비불리언)은 '잠금 해제'로 간주하지 않는다.
+  if (cfg === null) {
+    return jsonResponse({ error: 'auth_config_invalid', message: '🔐 보안 설정 형식이 손상되어 요청을 차단했습니다. 보안 설정을 다시 저장해 주세요.' }, 503);
+  }
+  if (typeof cfg !== 'object' || (cfg.enabled !== undefined && typeof cfg.enabled !== 'boolean')) {
+    return jsonResponse({ error: 'auth_config_invalid', message: '🔐 보안 설정 형식이 손상되어 요청을 차단했습니다. 보안 설정을 다시 저장해 주세요.' }, 503);
+  }
+  if (!cfg.enabled) return null; // 미설정 시 기존 사용성 100% 유지
   const check = await verifyRequestToken(request, env, cfg.version || 1);
   if (check.valid) return null;
   return jsonResponse({
@@ -274,6 +281,12 @@ export async function handleAuthSetup(request, env, jsonResponse) {
         return jsonResponse({ error: pinCheck.error, remainingAttempts: pinCheck.remainingAttempts, lockedUntil: pinCheck.lockedUntil || null, message: pinCheck.message }, pinCheck.status);
       }
     }
+  }
+
+  // [v22.2] 설정을 저장하기 전에 서명 시크릿을 확보해, 시크릿 준비 실패 시 새 PIN만 반영되는 상태를 막는다.
+  try { await getMasterSecretString(env); }
+  catch (e) {
+    return jsonResponse({ ok: false, error: 'auth_secret_unavailable', message: '보안 서명 키를 준비하지 못해 PIN 변경을 취소했습니다. 잠시 후 다시 시도해 주세요.' }, 503);
   }
 
   const salt = new Uint8Array(16);
