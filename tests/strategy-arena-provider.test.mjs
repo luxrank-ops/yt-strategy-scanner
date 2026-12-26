@@ -132,6 +132,28 @@ test('/api/extract-strategy-arena calls api.arena.ai/v1/chat/completions with be
   });
 });
 
+test('/api/extract-strategy-arena retries once without response_format when Anthropic-family model rejects it (400)', async () => {
+  const strategy = { name: '재시도 전략', summary: '요약', market: 'KR', maRule: 'PRICE_NEAR_MA20', rsiMin: 40, rsiMax: 62, notes: [] };
+  const bodies = [];
+  await withArenaMock((body) => {
+    bodies.push(body);
+    if (body.response_format) {
+      return json({ error: { code: 'upstream_error', message: "output_config.format.schema: For 'object' type, 'additionalProperties' must be explicitly set to false" } }, 400);
+    }
+    const prompt = Array.isArray(body.messages) ? (body.messages[0].content || '') : '';
+    return openaiChat(JSON.stringify(String(prompt).includes('Pass 2') ? { qualityAudit: { checkedItems: [] } } : strategy), 'anthropic/claude-haiku-5-5');
+  }, async (calls) => {
+    const res = await worker.fetch(request('/api/extract-strategy-arena', { manualTranscript: SAMPLE_MEMO }), { ARENA_API_KEY: 'test-arena-key', ARENA_MODEL: 'claude-haiku-5-5' });
+    const data = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(data).slice(0, 400));
+    assert.equal(data.provider, 'arena');
+    assert.equal(data.strategy.name, '재시도 전략');
+    assert.equal(bodies[0].response_format.type, 'json_object');
+    assert.equal(bodies[1].response_format, undefined);
+    assert.ok(calls.filter((c) => c.kind === 'gemini').length === 0);
+  });
+});
+
 test('/api/extract-strategy-arena maps Arena 402 out-of-credits to arena_credits_exhausted without retrying forever', async () => {
   await withArenaMock(() => json({ error: { code: 'insufficient_credits', message: 'out of credits', type: 'invalid_request_error' } }, 402), async (calls) => {
     const res = await worker.fetch(request('/api/extract-strategy-arena', { manualTranscript: SAMPLE_MEMO }), { ARENA_API_KEY: 'test-arena-key' });

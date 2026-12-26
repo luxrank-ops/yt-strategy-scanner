@@ -129,24 +129,37 @@ export async function fetchArenaSafe(env, model, bodyObj, timeoutMs = 20000) {
   const payload = geminiBodyToChat(bodyObj, useModel);
   const url = `${ARENA_API_BASE}/chat/completions`;
 
-  let res;
-  try {
-    res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(payload),
-    }, timeoutMs);
-  } catch (e) {
-    const msg = String(e?.name === 'AbortError' ? 'timeout' : (e?.message || e));
-    return { ok: false, status: 504, text: `Arena ${useModel} request failed: ${msg}`, route: 'arena-error' };
+  const post = async (bodyPayload) => {
+    let res;
+    try {
+      res = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(bodyPayload),
+      }, timeoutMs);
+    } catch (e) {
+      const msg = String(e?.name === 'AbortError' ? 'timeout' : (e?.message || e));
+      return { ok: false, status: 504, text: `Arena ${useModel} request failed: ${msg}`, route: 'arena-error' };
+    }
+    const raw = await res.text().catch(() => '');
+    return { ok: res.ok, status: res.status, text: raw, route: `arena:${useModel}` };
+  };
+
+  let res = await post(payload);
+  // Anthropic 계열 모델은 response_format(json_object) → output_config.format.schema 변환 시
+  // 'additionalProperties must be false' 400 을 돌려준다. 이 경우 response_format 없이 1회만 재시도한다.
+  if (!res.ok && res.status === 400 && payload.response_format && /response_format|output_config\.format|json_object|additionalProperties/i.test(res.text)) {
+    const retryPayload = { ...payload };
+    delete retryPayload.response_format;
+    res = await post(retryPayload);
   }
 
-  const raw = await res.text().catch(() => '');
+  const raw = res.text;
   if (!res.ok) {
-    return { ok: false, status: res.status, text: raw.slice(0, 1200), route: `arena:${useModel}` };
+    return { ok: false, status: res.status, text: String(raw || '').slice(0, 1200), route: `arena:${useModel}` };
   }
   try {
     const data = JSON.parse(raw);
