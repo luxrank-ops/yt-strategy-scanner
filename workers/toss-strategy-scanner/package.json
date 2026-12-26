@@ -1,13 +1,14 @@
 {
   "name": "toss-strategy-scanner",
-  "version": "8.0.0",
+  "version": "22.0.0",
   "private": true,
   "type": "module",
   "description": "KOSPI/KOSDAQ/US dynamic scanner, 1-year strategy backtester, macro-event analyzer & EOD review Worker (v8.0)",
   "main": "index.js",
   "scripts": {
     "deploy": "wrangler deploy",
-    "check": "node --input-type=module --check < index.js"
+    "check": "node --input-type=module --check < index.js",
+    "test": "node --test ../../tests/engine-guard.test.mjs"
   },
   "dependencies": {
     "@ixjb94/indicators-js": "^1.0.1",

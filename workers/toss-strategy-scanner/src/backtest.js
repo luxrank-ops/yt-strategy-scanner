@@ -9,6 +9,7 @@
 import Decimal from 'decimal.js';
 import * as ss from 'simple-statistics';
 import { ATR, ADX, RSI, SMA } from 'trading-signals';
+import { calculateBacktestConfidence } from './engine-guard.js';
 
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -168,10 +169,16 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
   const n = bars.length;
   const minWarmup = useRegime60 ? 62 : 25;
   const startIdx = Math.max(minWarmup, Number.isFinite(opts.startIdx) ? opts.startIdx : minWarmup);
-  const endIdx = Math.min(n - 2, Number.isFinite(opts.endIdx) ? opts.endIdx : (n - 2));
+  // [v22.0 IS/OOS 경계 수정] opts.endIdx가 주어지면 진입·청산 모두 endIdx-1 이내로 제한한다.
+  // (기존에는 청산이 n-1까지 이어져 In-Sample 거래가 Out-of-Sample 가격을 사용하는 누수가 있었다.)
+  const hasEnd = Number.isFinite(opts.endIdx);
+  const endIdx = hasEnd ? Math.min(n, opts.endIdx) : n - 1;
+  const exitLimit = hasEnd ? Math.min(n - 1, endIdx - 1) : n - 1;
+  const lastEntryIdx = hasEnd ? exitLimit : n - 2;
+  if (exitLimit < 0 || startIdx >= lastEntryIdx) return trades; // 구간이 워밍업보다 짧으면 거래 0건
 
   let i = startIdx;
-  while (i < endIdx) {
+  while (i < lastEntryIdx) {
     const b = bars[i];
     const c = Number(b.close);
     const o = Number(b.open) > 0 ? Number(b.open) : c;
@@ -231,7 +238,7 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
       const targetPrice = entryPrice * (1 + tp1Pct / 100);
       const finalPrice = entryPrice * (1 + tpFinalPct / 100);
 
-      let exitIdx = Math.min(n - 1, entryIdx + maxHoldDays);
+      let exitIdx = Math.min(exitLimit, entryIdx + maxHoldDays);
       let exitReason = `기간만료(${maxHoldDays}일)`;
       let partialDone = false;
       let realizedPct = 0;
@@ -239,15 +246,18 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
       let peakPrice = entryPrice;
       let finalExitPrice = Number(bars[exitIdx].close);
 
-      for (let d = entryIdx + 1; d <= Math.min(n - 1, entryIdx + maxHoldDays); d++) {
+      // [v22.0] 시가 진입 당일(entryIdx)의 장중 저가·고가도 손절·익절 검사에 포함한다.
+      for (let d = entryIdx; d <= Math.min(exitLimit, entryIdx + maxHoldDays); d++) {
         const lo = Number(bars[d].low);
         const hi = Number(bars[d].high);
         const cl = Number(bars[d].close);
+        const op = Number(bars[d].open) > 0 ? Number(bars[d].open) : cl;
         if (hi > peakPrice) peakPrice = hi;
 
         const stopHit = useCloseStop ? (cl > 0 && cl <= curStopPrice) : (lo > 0 && lo <= curStopPrice);
         if (stopHit) {
-          const hitPrice = useCloseStop ? cl : curStopPrice;
+          // [v22.0] 갭하락으로 시가가 손절가 아래이면 시가에 체결된 것으로 계산한다(손절가 과대 체결 방지).
+          const hitPrice = useCloseStop ? cl : ((op > 0 && op < curStopPrice) ? op : curStopPrice);
           realizedPct += remainWeight * (((hitPrice - entryPrice) / entryPrice) * 100);
           remainWeight = 0;
           exitIdx = d;
@@ -442,6 +452,18 @@ export async function runStrategyBacktest({ targets, strategy, fetchYahooChart, 
   if (qf.closeStop) activeFilters.push('종가 기준 손절');
   if (Number(qf.minAdx) > 0) activeFilters.push(`ADX≥${qf.minAdx}`);
 
+  // [v22.0] 수익률과 별개로 "이 숫자를 믿어도 되는가"를 신뢰도 점수로 분리 표기한다.
+  // 단일 기간 백테스트는 표본외(OOS) 분리가 없으므로 정직하게 UNVERIFIED(상한 49)로 남긴다.
+  const dataCompletenessPct = targets.length ? Math.round((testedStocks.length / targets.length) * 100) : 0;
+  const confidence = calculateBacktestConfidence(evaluated.metrics, {
+    lookaheadFree: true,
+    executionModel: true,
+    costsApplied: true,
+    oosTrades: 0,
+    filterCoveragePct: activeFilters.length ? 80 : 60,
+    dataCompletenessPct,
+  });
+
   return {
     ok: true,
     engine: 'bennycode/trading-signals@8.4.1 + simple-statistics@8.0.1 + MikeMcl/decimal.js@10.6.0',
@@ -451,6 +473,7 @@ export async function runStrategyBacktest({ targets, strategy, fetchYahooChart, 
     testedStocksCount: testedStocks.length,
     testedStocks,
     metrics: evaluated.metrics,
+    confidence,
     equityCurve: evaluated.equityCurve,
     recentTrades: evaluated.recentTrades,
   };
