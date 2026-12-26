@@ -10,6 +10,20 @@ import '../../../js/strategy-duplicates.js';
 import '../../../js/strategy-documents.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
 import {
+  parseOptionalNumber,
+  resolveParam,
+  valueQuotedInSource,
+  assessRiskReward,
+  detectCollapsedParams,
+  buildEffectiveFilters,
+  classifyExecutability,
+  computePass2Budget,
+  findDuplicateCandidates,
+  groupDuplicateStrategies,
+  canonicalScore,
+  buildMergePreview,
+} from './strategy-guard.js';
+import {
   generateAndStoreFvgDailyReport,
   handleGetFvgReportLatest,
   handleGetFvgReportByDate,
@@ -62,7 +76,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '21.1.0';
+const VERSION = '22.0.0';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -1144,16 +1158,52 @@ function sanitizeStrategy(raw, ctx) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const maRule = normalizeMaRule(r.maRule || r.maRuleType || r.maRuleAlias);
   const maxLen = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
+  const sourceText = String(ctx?.sourceText || '');
 
-  let rsiMin = Math.round(clampNum(r.rsiMin, 5, 90, 40));
-  let rsiMax = Math.round(clampNum(r.rsiMax, 10, 95, 62));
+  const isDayTrading = Boolean(
+    r.isDayTrading === true ||
+    String(r.tradingStyle || '').toUpperCase() === 'DAY_TRADING' ||
+    /단타|스캘핑|초단타|분봉|당일|시초가|틱봉|1분|3분|5분|15분/i.test(String(r.timeframe || '')) ||
+    /단타|스캘핑|시초가|당일\s*청산|분봉/i.test(String(r.name || '') + ' ' + String(r.summary || ''))
+  );
+  const tradingStyle = isDayTrading ? 'DAY_TRADING' : (String(r.tradingStyle || '').toUpperCase() === 'LONG_TERM' ? 'LONG_TERM' : 'SWING');
+  const defaultCategory = isDayTrading ? '⚡ 단타 매매법' : (r.category || '기타');
+
+  // [v22.0 파라미터 가드] 결측(빈 값·0 이하)과 LLM 값·원문 인용 값을 구분하고 출처(paramMeta)를 남긴다.
+  // 기존처럼 결측이 클램프 하한(손절 1% · 1차 익절 1%)으로 붕괴하던 문제를 막는다.
+  const resolve = (field, rawValue, min, max, fallback, round, allowNegative = false) => {
+    const parsed = parseOptionalNumber(rawValue, { allowNegative });
+    const quoted = parsed !== null && valueQuotedInSource(sourceText, field, parsed);
+    return resolveParam(rawValue, { min, max, fallback, quoted, round, allowNegative });
+  };
+  const rParam = {
+    rsiMin: resolve('rsiMin', r.rsiMin, 5, 90, 40, Math.round),
+    rsiMax: resolve('rsiMax', r.rsiMax, 10, 95, 62, Math.round),
+    volumeRatio: resolve('volumeRatio', r.volumeRatio, 0.5, 10, 1.2, round2),
+    buyBandPct: resolve('buyBandPct', r.buyBandPct, 0.5, 10, isDayTrading ? 1.0 : 2.0, round2),
+    // 손절률은 '-4%'처럼 음수로 반환되어도 절대값으로 해석한다.
+    stopLossPct: resolve('stopLossPct', r.stopLossPct, 1, 30, isDayTrading ? 1.5 : 5.0, round1, true),
+    sellTargetPct: resolve('sellTargetPct', r.sellTargetPct, isDayTrading ? 0.5 : 1, 60, isDayTrading ? 2.0 : 8.5, round1),
+    takeProfitPct: resolve('takeProfitPct', r.takeProfitPct, isDayTrading ? 1 : 2, 120, isDayTrading ? 3.5 : 16, round1),
+  };
+
+  let rsiMin = rParam.rsiMin.value;
+  let rsiMax = rParam.rsiMax.value;
   if (rsiMin >= rsiMax) {
-    if (rsiMax - 1 >= 5) rsiMin = Math.max(5, rsiMax - 10);
-    else rsiMax = Math.min(95, rsiMin + 10);
+    if (rsiMax - 1 >= 5) {
+      rsiMin = Math.max(5, rsiMax - 10);
+      rParam.rsiMin = { ...rParam.rsiMin, value: rsiMin, origin: 'clamped', clamped: true };
+    } else {
+      rsiMax = Math.min(95, rsiMin + 10);
+      rParam.rsiMax = { ...rParam.rsiMax, value: rsiMax, origin: 'clamped', clamped: true };
+    }
   }
-  let sellTargetPct = round1(clampNum(r.sellTargetPct, 1, 60, 8.5));
-  let takeProfitPct = round1(clampNum(r.takeProfitPct, 2, 120, 16));
-  if (takeProfitPct < sellTargetPct) takeProfitPct = Math.min(120, round1(sellTargetPct + 4));
+  let sellTargetPct = rParam.sellTargetPct.value;
+  let takeProfitPct = rParam.takeProfitPct.value;
+  if (takeProfitPct < sellTargetPct) {
+    takeProfitPct = Math.min(120, round1(sellTargetPct + 4));
+    rParam.takeProfitPct = { ...rParam.takeProfitPct, value: takeProfitPct, origin: 'clamped', clamped: true };
+  }
 
   const marketRaw = String(r.market || '').trim().toUpperCase();
   const market = VALID_MARKETS.includes(marketRaw) ? marketRaw : 'ALL';
@@ -1171,15 +1221,6 @@ function sanitizeStrategy(raw, ctx) {
   const rawNotes = Array.isArray(r.notes) ? r.notes
     : (Array.isArray(r.analysis_status?.notes) ? r.analysis_status.notes : []);
 
-  const isDayTrading = Boolean(
-    r.isDayTrading === true ||
-    String(r.tradingStyle || '').toUpperCase() === 'DAY_TRADING' ||
-    /단타|스캘핑|초단타|분봉|당일|시초가|틱봉|1분|3분|5분|15분/i.test(String(r.timeframe || '')) ||
-    /단타|스캘핑|시초가|당일\s*청산|분봉/i.test(String(r.name || '') + ' ' + String(r.summary || ''))
-  );
-  const tradingStyle = isDayTrading ? 'DAY_TRADING' : (String(r.tradingStyle || '').toUpperCase() === 'LONG_TERM' ? 'LONG_TERM' : 'SWING');
-  const defaultCategory = isDayTrading ? '⚡ 단타 매매법' : (r.category || '기타');
-
   const strategy = {
     name: maxLen(r.name, 30) || (isDayTrading ? '단타 돌파 전략' : '유튜브 추출 전략'),
     summary: maxLen(r.summary, 180) || '영상에서 추출한 매매 조건',
@@ -1188,11 +1229,11 @@ function sanitizeStrategy(raw, ctx) {
     maRuleAlias: MA_ALIAS[maRule] || 'any',
     rsiMin,
     rsiMax,
-    volumeRatio: round2(clampNum(r.volumeRatio, 0.5, 10, 1.2)),
-    buyBandPct: round2(clampNum(r.buyBandPct, 0.5, 10, isDayTrading ? 1.0 : 2.0)),
-    stopLossPct: round1(clampNum(r.stopLossPct, 1, 30, isDayTrading ? 1.5 : 5.0)),
-    sellTargetPct: isDayTrading ? round1(clampNum(r.sellTargetPct, 0.5, 60, 2.0)) : sellTargetPct,
-    takeProfitPct: isDayTrading ? round1(clampNum(r.takeProfitPct, 1, 120, 3.5)) : takeProfitPct,
+    volumeRatio: rParam.volumeRatio.value,
+    buyBandPct: rParam.buyBandPct.value,
+    stopLossPct: rParam.stopLossPct.value,
+    sellTargetPct: rParam.sellTargetPct.value,
+    takeProfitPct: rParam.takeProfitPct.value,
     timeframe: maxLen(r.timeframe, 30) || (isDayTrading ? '단타 (분봉)' : '일봉 스윙'),
     tradingStyle,
     isDayTrading,
@@ -1243,6 +1284,10 @@ function sanitizeStrategy(raw, ctx) {
     Object.keys(finalEvidence).forEach((key) => { if (r.conditionEvidence[key] === false) finalEvidence[key] = false; });
   }
   strategy.conditionEvidence = finalEvidence;
+  // [v22.0] 파라미터 출처 메타 + 손익비/실행적격성 진단(값은 바꾸지 않는다)
+  strategy.paramMeta = Object.fromEntries(Object.entries(rParam).map(([key, v]) => [key, { origin: v.origin, rawValue: v.rawValue, clamped: Boolean(v.clamped) }]));
+  strategy.riskCheck = assessRiskReward(strategy);
+  strategy.executability = classifyExecutability(strategy);
   return { strategy, notes };
 }
 
@@ -1513,11 +1558,18 @@ async function extractSingle(body, env, options = {}) {
   let { strategy, notes } = sanitizeStrategy(parsed, ctx);
   let qualityAudit;
 
-  // Pass 2: 자체 검수·보강 (자막/설명/수동입력 확보 & 시간 예산 여유가 있을 때만 LLM 호출)
+  // Pass 2: 자체 검수·보강 (v22.0 — 응답 직렬화용 1000ms를 예약하고 타임아웃을 9000ms로 제한한다.
+  // 기존 Math.min(12000, remainingMs)는 남은 예산을 전부 소진해 응답 여유를 남기지 않았다.)
   const remainingMs = TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  const canRunLlmPass2 = (ctx.hasTranscript || ctx.manualTranscript || ctx.hasPdfText || ctx.hasDocuments || (meta.description && meta.description.length > 80)) && remainingMs >= 5500;
+  const hasReviewableSource = Boolean(ctx.hasTranscript || ctx.manualTranscript || ctx.hasPdfText || ctx.hasDocuments || (meta.description && meta.description.length > 80));
+  const pass2Budget = computePass2Budget(remainingMs);
+  const canRunLlmPass2 = hasReviewableSource && pass2Budget.mode === 'full';
+  let reviewStatus = hasReviewableSource ? 'skipped_budget' : 'local';
+  const pass2StartedAt = Date.now();
+  let pass2ElapsedMs = 0;
 
   if (canRunLlmPass2) {
+    reviewStatus = 'pending';
     try {
       const auditPrompt = buildAuditPrompt({
         pass1: { ...strategy, notes },
@@ -1525,11 +1577,27 @@ async function extractSingle(body, env, options = {}) {
         manualTranscript,
       });
       const pass2Raw = provider === 'arena'
-        ? await callArena(usedModel || arenaModel(env), auditPrompt, Math.min(12000, remainingMs), [], env)
-        : await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs), [], env);
+        ? await callArena(usedModel || arenaModel(env), auditPrompt, pass2Budget.timeoutMs, [], env)
+        : await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, pass2Budget.timeoutMs, [], env);
+      pass2ElapsedMs = Date.now() - pass2StartedAt;
       const pass2Parsed = parseJsonLoose(pass2Raw);
       if (pass2Parsed && pass2Parsed.refinedStrategy && typeof pass2Parsed.refinedStrategy === 'object') {
         const refined = sanitizeStrategy(pass2Parsed.refinedStrategy, ctx);
+        // [v22.0] Pass 2가 Pass 1의 보정값(기본값·클램프)을 그대로 돌려준 경우 출처를 승계한다.
+        // (그대로 두면 기본값으로 채워진 손절·익절이 LLM 값(llm)으로 둔갑해 실행 가능으로 오분류된다.)
+        const prevMeta = strategy.paramMeta && typeof strategy.paramMeta === 'object' ? strategy.paramMeta : {};
+        const nextMeta = { ...(refined.strategy.paramMeta && typeof refined.strategy.paramMeta === 'object' ? refined.strategy.paramMeta : {}) };
+        for (const key of Object.keys(prevMeta)) {
+          const prev = prevMeta[key], next = nextMeta[key];
+          if (!prev || !next) continue;
+          if ((prev.origin === 'default' || prev.origin === 'clamped') && next.origin !== 'source'
+            && Math.abs(Number(refined.strategy[key]) - Number(strategy[key])) < 1e-9) {
+            nextMeta[key] = { ...next, origin: prev.origin, clamped: Boolean(prev.clamped) };
+          }
+        }
+        refined.strategy.paramMeta = nextMeta;
+        refined.strategy.riskCheck = assessRiskReward(refined.strategy);
+        refined.strategy.executability = classifyExecutability(refined.strategy);
         strategy = refined.strategy;
         notes = refined.notes;
       }
@@ -1541,12 +1609,19 @@ async function extractSingle(body, env, options = {}) {
         filledGaps: sanitizeStringList(qa.filledGaps, 4, 120),
         refinementNotes: sanitizeStringList(qa.refinementNotes, 3, 140),
       };
-    } catch {
+      reviewStatus = 'done';
+    } catch (e) {
+      pass2ElapsedMs = Date.now() - pass2StartedAt;
+      // Pass 2 실패·타임아웃 시에도 Pass 1 결과(strategy/notes)는 그대로 보존한다.
       qualityAudit = runLocalAudit(strategy, notes, ctx);
+      reviewStatus = /AbortError|timeout|timed out|HTTP 504/i.test(String(e?.message || e)) ? 'timeout' : 'failed';
+      qualityAudit.pass1Preserved = true;
     }
   } else {
     qualityAudit = runLocalAudit(strategy, notes, ctx);
   }
+  qualityAudit.reviewStatus = reviewStatus;
+  qualityAudit.pass2Budget = { mode: pass2Budget.mode, timeoutMs: pass2Budget.timeoutMs, remainingMs: Math.max(0, Math.round(remainingMs)), elapsedMs: pass2ElapsedMs }; 
 
   // 이전 캐시 비교 (신뢰도 개선 폭 & 업그레이드 여부)
   const prevConfidence = learning.videoCache && Number.isFinite(Number(learning.videoCache.confidenceScore))
@@ -1598,6 +1673,7 @@ async function extractSingle(body, env, options = {}) {
     autoRolledBack: evoResult.autoRolledBack,
     rolledBackTo: evoResult.rolledBackTo || null,
     qualityReport,
+    reviewStatus,
     strategy,
     analysis_status: { notes },
     qualityAudit,
@@ -1839,6 +1915,9 @@ function evaluateStrategyQuality(strategy, notes, ctx, channelProfile) {
     },
     weakPoints,
     suggestedRulePatch,
+    // [v22.0] 기존 점수 계산은 그대로 두고, 손익비·실행적격성진단을 하위 호환 선택 필드로 덧붙인다.
+    riskCheck: s.riskCheck && typeof s.riskCheck === 'object' ? s.riskCheck : assessRiskReward(s),
+    executability: s.executability && typeof s.executability === 'object' ? s.executability : classifyExecutability(s),
     evaluatedAt: new Date().toISOString(),
   };
 }
@@ -2048,6 +2127,43 @@ function buildCategoriesSummary(list) {
   return Object.entries(counts).map(([name, count]) => ({ name, count }));
 }
 
+function decorateLibraryItem(it) {
+  if (!it || typeof it !== 'object') return it;
+  const st = it.strategy && typeof it.strategy === 'object' ? it.strategy : {};
+  const eff = buildEffectiveFilters(st);
+  const collapsed = detectCollapsedParams(st);
+  return {
+    ...it,
+    paramHealth: { collapsed: collapsed.collapsed, matched: collapsed.matched, missing: collapsed.missing, replaced: eff.replaced },
+    effectiveFilters: eff.filters,
+    riskCheck: st.riskCheck && typeof st.riskCheck === 'object' ? st.riskCheck : assessRiskReward(st),
+    executability: st.executability && typeof st.executability === 'object' ? st.executability : classifyExecutability(st),
+  };
+}
+
+function buildLibraryHealth(list) {
+  const items = Array.isArray(list) ? list : [];
+  const summary = { total: items.length, executable: 0, needs_params: 0, concept_only: 0, collapsedParams: 0, missingNumbers: 0 };
+  // 항목당 한 번만 decorate해 응답과 건강도 계산에 재사용한다(O(n²) 재계산 방지).
+  const decorated = items.map(decorateLibraryItem);
+  for (const d of decorated) {
+    const level = d?.executability?.level || 'needs_params';
+    summary[level] = (summary[level] || 0) + 1;
+    if (d?.paramHealth?.collapsed) summary.collapsedParams++;
+    if (d?.paramHealth?.missing) summary.missingNumbers++;
+  }
+  const groups = groupDuplicateStrategies(items);
+  return {
+    health: summary,
+    duplicates: {
+      groupCount: groups.length,
+      strategyCount: groups.reduce((n, g) => n + (Array.isArray(g.ids) ? g.ids.length : 0), 0),
+      groups: groups.map((g) => ({ groupId: g.groupId, kind: g.kind, reason: g.reason, ids: g.ids, names: g.names, bestId: g.bestId, bestName: g.bestName, bestScore: g.bestScore, runnerUpScore: g.runnerUpScore, needsManualReview: g.needsManualReview })),
+    },
+    decorated,
+  };
+}
+
 async function handleGetStrategies(request, env) {
   const reqUrl = new URL(request.url);
   const categoryFilter = String(reqUrl.searchParams.get('category') || '').trim();
@@ -2063,9 +2179,10 @@ async function handleGetStrategies(request, env) {
   }
   const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
   const list = Array.isArray(all) ? all : [];
+  const { health, duplicates, decorated } = buildLibraryHealth(list);
   const filtered = categoryFilter && categoryFilter !== 'ALL'
-    ? list.filter((x) => String(x?.category || '') === categoryFilter)
-    : list;
+    ? decorated.filter((x) => String(x?.category || '') === categoryFilter)
+    : decorated;
   return jsonResponse({
     ok: true,
     hasLearningKv: true,
@@ -2073,6 +2190,8 @@ async function handleGetStrategies(request, env) {
     unlimited: true,
     categories: buildCategoriesSummary(list),
     strategies: filtered,
+    health,
+    duplicates,
     storage: buildSavedStorageMeta(savedStrategiesByteSize(list), list.length),
   });
 }
@@ -2097,6 +2216,22 @@ async function handleSaveStrategy(request, env) {
   const list = Array.isArray(all) ? all : [];
   const storedCount = list.length;
   const storedBytes = savedStrategiesByteSize(list);
+  // [v22.0] 저장 시 중복 후보를 경고한다. duplicatePolicy: 'warn'(기본) | 'rejectExact' | 'allow'
+  const duplicatePolicy = String(body?.duplicatePolicy || 'warn').toLowerCase();
+  const duplicateCandidates = duplicatePolicy === 'allow' ? [] : findDuplicateCandidates(item, list.filter((x) => x && x.id !== item.id)).slice(0, 5);
+  if (duplicatePolicy === 'rejectexact') {
+    const exact = duplicateCandidates.find((c) => c.sameSource && c.kind === 'strong');
+    if (exact) {
+      return jsonResponse({
+        ok: false,
+        error: 'duplicate_detected',
+        message: `같은 영상에서 추출된 유사 전략이 이미 보관함에 있습니다(${exact.name}). 기존 항목을 갱신하거나 중복을 확인해 주세요.`,
+        duplicate: exact,
+        duplicateCandidates,
+        count: storedCount,
+      }, 409);
+    }
+  }
   const idx = list.findIndex((x) => x && x.id === item.id);
   if (idx >= 0) {
     item.createdAt = list[idx].createdAt || item.updatedAt;
@@ -2134,10 +2269,72 @@ async function handleSaveStrategy(request, env) {
     hasLearningKv: true,
     persisted: true,
     unlimited: true,
-    item,
+    item: decorateLibraryItem(item),
+    duplicateCandidates,
+    duplicatePolicy,
     categories: buildCategoriesSummary(next),
     count: next.length,
     storage: buildSavedStorageMeta(nextBytes, next.length),
+  });
+}
+
+/** POST /api/strategies/duplicates/preview — 중복 그룹 미리보기(읽기 전용·KV 미변경) */
+async function handlePreviewDuplicates(request, env) {
+  let body = {};
+  try { body = await readJsonLimited(request, 256 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  let list = [];
+  let source = 'request';
+  if (hasKv(env)) {
+    const stored = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+    if (Array.isArray(stored) && stored.length) { list = stored; source = 'kv'; }
+  }
+  if (!list.length && Array.isArray(body?.strategies)) list = body.strategies;
+  if (body?.candidate && typeof body.candidate === 'object') {
+    const candidates = findDuplicateCandidates(body.candidate, list).slice(0, 10);
+    return jsonResponse({ ok: true, source, count: list.length, candidateDuplicates: candidates });
+  }
+  const groups = groupDuplicateStrategies(list);
+  return jsonResponse({
+    ok: true,
+    source,
+    count: list.length,
+    groupCount: groups.length,
+    strategyCount: groups.reduce((n, g) => n + g.ids.length, 0),
+    groups,
+    note: '읽기 전용 미리보기입니다. 보관함 데이터는 변경되지 않았습니다.',
+  });
+}
+
+/** POST /api/strategies/merge — 중복 전략 병합 미리보기(기본 dryRun=true, 영구 반영 없음) */
+async function handleMergeStrategiesPreview(request, env) {
+  let body = {};
+  try { body = await readJsonLimited(request, 256 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
+  const ids = Array.from(new Set((Array.isArray(body?.ids) ? body.ids : []).map((x) => String(x))));
+  if (ids.length < 2) return jsonResponse({ error: 'invalid_ids', message: '병합할 전략 2건 이상의 id가 필요합니다.' }, 400);
+  let list = [];
+  if (hasKv(env)) {
+    const stored = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+    if (Array.isArray(stored)) list = stored;
+  }
+  if (!list.length && Array.isArray(body?.strategies)) list = body.strategies;
+  const members = ids.map((id) => list.find((x) => x && x.id === id)).filter(Boolean);
+  if (members.length < 2) return jsonResponse({ error: 'not_found', message: '병합 대상 전략을 찾지 못했습니다.' }, 404);
+  const ranked = members.map((it) => ({ it, score: canonicalScore(it) }))
+    .sort((a, b) => (b.score - a.score) || String(b.it.updatedAt || '').localeCompare(String(a.it.updatedAt || '')) || String(a.it.id || '').localeCompare(String(b.it.id || '')));
+  const best = ranked[0].it;
+  const others = members.filter((m) => m !== best);
+  const merged = buildMergePreview(best, others);
+  return jsonResponse({
+    ok: true,
+    dryRun: true,
+    bestId: best.id,
+    bestName: best.name || best.strategy?.name || '',
+    members: ranked.map((r) => ({ id: r.it.id, name: r.it.name || r.it.strategy?.name || '', score: r.score })),
+    needsManualReview: ranked.length > 1 && (ranked[0].score - ranked[1].score) < 8,
+    conflicts: merged.conflicts,
+    supplementary: merged.supplementary,
+    preview: merged.preview,
+    note: '미리보기만 계산했습니다. 보관함 데이터는 변경되지 않았으며 영구 병합은 별도 단계에서 활성화합니다.',
   });
 }
 
@@ -2513,7 +2710,7 @@ export default {
         fallbackModels: MODELS.slice(1),
         endpoints: [
           'GET /', 'POST /api/extract-strategy', 'POST /api/extract-strategy-arena', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
-          'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
+          'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id', 'POST /api/strategies/duplicates/preview', 'POST /api/strategies/merge',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
@@ -2752,6 +2949,16 @@ export default {
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }
+    }
+
+    if (url.pathname === '/api/strategies/duplicates/preview') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePreviewDuplicates(request, env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
+    if (url.pathname === '/api/strategies/merge') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleMergeStrategiesPreview(request, env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname.startsWith('/api/strategies/')) {

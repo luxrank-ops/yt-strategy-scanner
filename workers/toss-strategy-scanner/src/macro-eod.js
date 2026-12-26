@@ -129,13 +129,35 @@ function toReturnMap(bars) {
   return map;
 }
 
+/**
+ * 시장 간 거래일 정렬 (v22.0) — KR 종목의 D일(KST 15:30 종가)에는 그 전날 미국 세션(로컬 날짜 < D)이 반영된다.
+ * 같은 달력 날짜로 매칭하면 한국 장 마감 "이후"의 미국 수익률을 쓰는 룩어헤드 시차가 생기므로,
+ * KR 종목은 "직전 미국 거래일" 수익률에 대응시킨다(US 종목은 같은 날짜 그대로).
+ */
+export function alignBenchmarkReturns(stockRetMap, benchRetMap, lagMode = 'same') {
+  if (lagMode !== 'previous') return benchRetMap;
+  const benchDates = Array.from(benchRetMap.keys()).sort();
+  const out = new Map();
+  let bi = 0;
+  let lastVal = null;
+  for (const d of Array.from(stockRetMap.keys()).sort()) {
+    while (bi < benchDates.length && benchDates[bi] < d) {
+      lastVal = benchRetMap.get(benchDates[bi]);
+      bi++;
+    }
+    if (lastVal !== null) out.set(d, lastVal);
+  }
+  return out;
+}
+
 /** simple-statistics 기반 두 수익률 시계열의 상관계수(r) 및 베타(β) 계산 */
-function computeCorrAndBeta(stockRetMap, benchRetMap) {
+function computeCorrAndBeta(stockRetMap, benchRetMap, lagMode = 'same') {
+  const alignedBench = alignBenchmarkReturns(stockRetMap, benchRetMap, lagMode);
   const xs = [];
   const ys = [];
   for (const [date, sRet] of stockRetMap.entries()) {
-    if (benchRetMap.has(date)) {
-      xs.push(benchRetMap.get(date));
+    if (alignedBench.has(date)) {
+      xs.push(alignedBench.get(date));
       ys.push(sRet);
     }
   }
@@ -161,6 +183,8 @@ export async function analyzeMacroSensitivity(stockItem, stockBars, macroEventId
   const ev = MACRO_EVENTS[macroEventId] || null;
   const out = MACRO_OUTCOMES[macroOutcomeId] || MACRO_OUTCOMES.inline;
   if (!ev) return null;
+  if (!Array.isArray(stockBars) || stockBars.length < 10) return null;
+  const lagMode = String(stockItem?.market || '').toUpperCase() === 'KR' ? 'previous' : 'same';
 
   // 핵심 거시 벤치마크 4종 동시 조회 (^TNX 미10년금리, ^VIX 공포지수, ^NDX 나스닥100, KRW=X 원달러)
   const benchSymbols = ev.primaryDriver === 'tech'
@@ -183,11 +207,11 @@ export async function analyzeMacroSensitivity(stockItem, stockBars, macroEventId
   const shockMovePct = topShockSlice.length ? round2(ss.mean(topShockSlice)) : round2(dailyVolPct * 1.8);
 
   const metrics = {
-    tnx: benchData['^TNX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^TNX'].bars)) : { corr: null, beta: null },
-    vix: benchData['^VIX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^VIX'].bars)) : { corr: null, beta: null },
-    ndx: benchData['^NDX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^NDX'].bars)) : { corr: null, beta: null },
-    sox: benchData['^SOX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^SOX'].bars)) : { corr: null, beta: null },
-    krw: benchData['KRW=X'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['KRW=X'].bars)) : { corr: null, beta: null },
+    tnx: benchData['^TNX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^TNX'].bars), lagMode) : { corr: null, beta: null },
+    vix: benchData['^VIX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^VIX'].bars), lagMode) : { corr: null, beta: null },
+    ndx: benchData['^NDX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^NDX'].bars), lagMode) : { corr: null, beta: null },
+    sox: benchData['^SOX'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['^SOX'].bars), lagMode) : { corr: null, beta: null },
+    krw: benchData['KRW=X'] ? computeCorrAndBeta(stockRetMap, toReturnMap(benchData['KRW=X'].bars), lagMode) : { corr: null, beta: null },
   };
 
   // 현재 매크로 스냅샷 (최신 수치)

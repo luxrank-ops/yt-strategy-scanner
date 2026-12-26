@@ -198,13 +198,14 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
     return { ok: false, error: 'insufficient_data', message: '1년 일봉 데이터(최소 80거래일 이상)를 가져오지 못했습니다.' };
   }
 
-  // 2. 현재 원본 매매법 기준선(Baseline) 실측
+  // 2. 현재 원본 매매법 기준선(Baseline) 실측 (runWalkForwardEval: inSample/outOfSample은 지표 객체, full은 {metrics,...})
   const baselineEval = runWalkForwardEval(stockPack, strategy);
-  const baseM = baselineEval.full.metrics;
-  const baselineDiagnostics = buildBaselineDiagnostics(baseM, strategy);
+  const baseFullM = baselineEval.full.metrics;
+  const baseM = baselineEval.inSample;
+  const baselineDiagnostics = buildBaselineDiagnostics(baseFullM, strategy);
 
-  // 단일 종목이면 표본이 적으므로 최소 거래 수 관문을 자동 완화
-  const minTradesGate = stockPack.length <= 2 ? 4 : 8;
+  // 단일 종목이면 표본이 적으므로 최소 거래 수 관문을 자동 완화 (선택 기준이 In-Sample이므로 표본도 In-Sample 기준)
+  const minTradesGate = stockPack.length <= 2 ? 3 : 6;
 
   // 3. 36개 퀀트 업그레이드 조합 전수 탐색 + Walk-Forward 과적합 검문
   const grid = buildCandidateGrid(strategy);
@@ -216,36 +217,40 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
     const isM = ev.inSample;
     const oosM = ev.outOfSample;
 
-    const gateWin = fm.winRatePct >= minWinGate;
-    const gatePf = fm.profitFactor >= 1.25 && fm.avgReturnPct > 0;
-    const gateTrades = fm.totalTrades >= minTradesGate;
-    const gateOos = oosM.totalTrades >= 2 ? (oosM.winRatePct >= 50) : (isM.winRatePct >= minWinGate);
-    const allGatesPassed = gateWin && gatePf && gateTrades && gateOos;
+    // [v22.0 과적합 가드] 후보 선택·점수는 In-Sample만으로 계산한다.
+    // (기존에는 OOS 승률·PF를 compositeScore에 넣고 그 OOS를 "미공개 검증"으로 제시해 룩어헤드 선택이 됐다.)
+    const sel = isM;
+    const gateWin = sel.winRatePct >= minWinGate;
+    const gatePf = sel.profitFactor >= 1.25 && sel.avgReturnPct > 0;
+    const gateTrades = sel.totalTrades >= minTradesGate;
+    // OOS 표본이 2건 미만이면 '실패'가 아니라 '판정 불가(null)'로 둔다.
+    const gateOos = oosM.totalTrades >= 2 ? (oosM.winRatePct >= 50) : null;
+    const isGatesPassed = gateWin && gatePf && gateTrades; // 선택 기준(IS 전용)
+    const allGatesPassed = isGatesPassed && gateOos === true; // 보고용 4대 관문 라벨
 
-    // 종합 퀀트 점수 (승률 + 수익팩터 + Walk-Forward 일관성 + 기존 규칙 보존 가점)
+    // 종합 퀀트 점수 (In-Sample 성과 + 기존 규칙 보존 가점만 사용 — OOS는 점수에 넣지 않는다)
     const sameMaBonus = cand.maRule === String(strategy.maRule || '').toUpperCase() ? 6 : 0;
-    const oosScore = oosM.totalTrades >= 2 ? (oosM.winRatePct * 0.45 + Math.min(3, oosM.profitFactor) * 10) : (fm.winRatePct * 0.3);
     const compositeScore =
-      (allGatesPassed ? 100 : 0) +
+      (isGatesPassed ? 100 : 0) +
       (gateWin ? 25 : 0) +
       (gatePf ? 25 : 0) +
-      (gateOos ? 20 : 0) +
       (gateTrades ? 10 : -20) +
-      fm.winRatePct * 0.65 +
-      Math.min(4, fm.profitFactor) * 14 +
-      fm.totalReturnPct * 0.8 +
-      (fm.maxDrawdownPct * 0.35) +
-      oosScore * 0.4 +
+      sel.winRatePct * 0.65 +
+      Math.min(4, sel.profitFactor) * 14 +
+      sel.totalReturnPct * 0.8 +
+      (sel.maxDrawdownPct * 0.35) +
       sameMaBonus;
 
     evaluated.push({
       cand,
       ev,
-      fm,
+      fm: isM,
+      fullM: fm,
       isM,
       oosM,
       gates: {
         allPassed: allGatesPassed,
+        isGatesPassed,
         winRateOk: gateWin,
         profitFactorOk: gatePf,
         minTradesOk: gateTrades,
@@ -269,7 +274,8 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
   }
 
   const topCandidates = picked.map((row, idx) => {
-    const fm = row.fm;
+    const fm = row.isM; // 선택 기준과 동일한 In-Sample 지표
+    const fullM = row.fullM;
     const winDelta = Math.round((fm.winRatePct - baseM.winRatePct) * 10) / 10;
     const retDelta = Math.round((fm.totalReturnPct - baseM.totalReturnPct) * 100) / 100;
     const pfDelta = Math.round((fm.profitFactor - baseM.profitFactor) * 100) / 100;
@@ -298,6 +304,8 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
       changes: buildStrategyChanges(strategy, row.cand.strategy),
       explanation,
       metrics: fm,
+      fullSampleMetrics: fullM,
+      selection: { basis: 'in_sample_only', oosUsedForSelection: false },
       delta: {
         winRatePct: winDelta,
         totalReturnPct: retDelta,
@@ -334,9 +342,11 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
     searchedCombinations: grid.length,
     passed4GateCount: passedCount,
     targetWinRatePct: minWinGate,
+    selectionPolicy: 'In-Sample 지표로만 후보를 선정하고 Out-of-Sample은 미공개 검증(보고 전용)으로 분리합니다 (v22.0).',
     baseline: {
       strategyName: strategy.name || '현재 매매법',
       metrics: baseM,
+      fullSampleMetrics: baseFullM,
       inSampleWinRatePct: baselineEval.inSample.winRatePct,
       outOfSampleWinRatePct: baselineEval.outOfSample.winRatePct,
       diagnostics: baselineDiagnostics,

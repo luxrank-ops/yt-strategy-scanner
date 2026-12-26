@@ -1,14 +1,14 @@
 {
   "name": "yt-strategy-extractor",
-  "version": "19.0.0",
+  "version": "22.0.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image/document AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite & Zod Deep Audit Worker (v19.0)",
+  "description": "YouTube/PDF/Image/document AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite, Zod Deep Audit & Strategy Guard Worker (v22.0)",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < src/index.js",
-    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs ../../tests/strategy-library-unlimited.test.mjs ../../tests/strategy-documents.test.mjs ../../tests/strategy-arena-provider.test.mjs"
+    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs ../../tests/strategy-library-unlimited.test.mjs ../../tests/strategy-documents.test.mjs ../../tests/strategy-arena-provider.test.mjs ../../tests/strategy-guard.test.mjs ../../tests/trade-engine-safety.test.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

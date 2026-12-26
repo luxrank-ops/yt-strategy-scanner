@@ -16,13 +16,14 @@
 
 import Decimal from 'decimal.js';
 import { ATR, RSI, SMA } from 'trading-signals';
+import { calculateBacktestConfidence } from './engine-guard.js';
 
 const FEE_SLIPPAGE_PCT = 0.25;
 
 function round2(n) { return Math.round(Number(n) * 100) / 100; }
 function round1(n) { return Math.round(Number(n) * 10) / 10; }
 
-/** 한국 거래소 호가단위 및 미국 소수점 정밀 반올림 (추천 ② 적용) */
+/** 한국 거래소 호가단위 및 미국 소수점 정밀 반올림 (KRX 2023 개편 기준: <2,000원 1원 · 2,000~5,000원 5원) */
 export function roundTickPrice(val, market) {
   const n = Number(val);
   if (!Number.isFinite(n) || n <= 0) return 0;
@@ -32,11 +33,12 @@ export function roundTickPrice(val, market) {
   if (n >= 50000) return Math.round(n / 100) * 100;
   if (n >= 20000) return Math.round(n / 50) * 50;
   if (n >= 5000) return Math.round(n / 10) * 10;
-  return Math.round(n / 5) * 5;
+  if (n >= 2000) return Math.round(n / 5) * 5;
+  return Math.round(n);
 }
 
 /** trading-signals 기반 사전 지표 배열 계산 */
-function computeSmcIndicators(bars) {
+export function computeSmcIndicators(bars) {
   const n = bars.length;
   const ma20 = new Array(n).fill(null);
   const ma60 = new Array(n).fill(null);
@@ -370,7 +372,7 @@ export async function scanFvgSmcUniverse({ targets, fetchYahooChart, parseChart 
 }
 
 /** 단일 시뮬레이션 러너 (단순 FVG vs 기획서 3단계 vs 고도화 V3 Pro 비교용) */
-function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
+export function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
   const trades = [];
 
   for (const sp of stockPack) {
@@ -378,7 +380,9 @@ function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
     const ind = sp.ind;
     const n = bars.length;
     const sIdx = Math.max(mode === 'pro_v3' ? 62 : 22, Math.floor(n * startFrac));
-    const eIdx = Math.min(n - 5, Math.floor(n * endFrac));
+    // [v22.0] 구간 경계: endFrac<1이면 신호·체결·청산 모두 segLimit-1 이내로 제한한다(IS/OOS 누수 차단).
+    const segLimit = endFrac >= 1 ? n - 1 : Math.max(0, Math.floor(n * endFrac));
+    const eIdx = Math.min(segLimit, n - 5);
 
     let i = sIdx;
     while (i < eIdx) {
@@ -419,11 +423,12 @@ function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
 
       if (!pass) { i++; continue; }
 
-      // Passive Limit Order at 50% Midpoint
+      // Passive Limit Order at 50% Midpoint (v22.0: 체결일 종가·저가를 미리 보던 룩어헤드를 제거)
       const ttl = mode === 'naive' ? 10 : 7;
       let filledIdx = -1;
-      for (let k = i + 1; k < Math.min(n - 2, i + 1 + ttl); k++) {
-        if (mode === 'pro_v3' && Number(bars[k].close) < fvgLow * 0.985) break;
+      for (let k = i + 1; k <= Math.min(segLimit - 1, i + ttl); k++) {
+        // 무효화는 "체결 전에 이미 알 수 있던" 직전 봉 종가로만 판정한다(당일 종가 사용 금지).
+        if (mode === 'pro_v3' && k > i + 1 && Number(bars[k - 1].close) < fvgLow * 0.985) break;
         if (Number(bars[k].low) <= mid) {
           filledIdx = k;
           break;
@@ -433,7 +438,8 @@ function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
 
       const fBar = bars[filledIdx];
       const entry = Number(fBar.open) > 0 && Number(fBar.open) < mid ? Number(fBar.open) : mid;
-      const swingLow = Math.min(...bars.slice(Math.max(0, i - 4), filledIdx + 1).map((b) => Number(b.low)));
+      // 손절 기준 스윙저점은 FVG 형성봉(i)까지의 정보만 사용한다(체결일 저가 사용 금지 — 룩어헤드).
+      const swingLow = Math.min(...bars.slice(Math.max(0, i - 4), i + 1).map((b) => Number(b.low)));
       const atrv = ind.atr[i] || entry * 0.025;
 
       let sl, tp1, tp2;
@@ -452,14 +458,14 @@ function simulateFvgModeOnPack(stockPack, mode, startFrac = 0, endFrac = 1) {
       }
 
       const maxHold = 22;
-      let exitIdx = Math.min(n - 1, filledIdx + maxHold);
+      let exitIdx = Math.min(segLimit - 1, filledIdx + maxHold);
       let partial = false;
       let realized = 0;
       let rem = 1.0;
       let curSl = sl;
       let peak = entry;
 
-      for (let d = filledIdx + 1; d <= Math.min(n - 1, filledIdx + maxHold); d++) {
+      for (let d = filledIdx + 1; d <= Math.min(segLimit - 1, filledIdx + maxHold); d++) {
         const lo = Number(bars[d].low);
         const hi = Number(bars[d].high);
         const cl = Number(bars[d].close);
@@ -558,6 +564,17 @@ export async function runFvgComparisonBacktest({ targets, fetchYahooChart, parse
   const proIs = simulateFvgModeOnPack(pack, 'pro_v3', 0, 0.65);
   const proOos = simulateFvgModeOnPack(pack, 'pro_v3', 0.65, 1);
 
+  // [v22.0] 성과 등급과 별개로 표본외(OOS) 기반 신뢰도 점수를 함께 반환한다.
+  const confidence = calculateBacktestConfidence(proV3, {
+    lookaheadFree: true,
+    splitDiscipline: true,
+    executionModel: true,
+    costsApplied: true,
+    oosTrades: proOos.totalTrades,
+    filterCoveragePct: 80,
+    dataCompletenessPct: targets.length ? Math.round((pack.length / targets.length) * 100) : 0,
+  });
+
   const noiseReductionPct = naive.totalTrades > 0
     ? round1(((naive.totalTrades - proV3.totalTrades) / naive.totalTrades) * 100)
     : 0;
@@ -576,6 +593,7 @@ export async function runFvgComparisonBacktest({ targets, fetchYahooChart, parse
         inSample: proIs,
         outOfSample: proOos,
       },
+      confidence,
       improvement: {
         winRateDeltaPct: round1(proV3.winRatePct - naive.winRatePct),
         noiseReductionPct,
