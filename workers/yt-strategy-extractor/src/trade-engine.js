@@ -63,6 +63,48 @@ async function kvGetChecked(env, key, fallback) {
   }
 }
 
+/** [v22.1] 종목코드 정규화 — 규칙 매칭·중복 락·KIS 전송이 같은 표기를 쓰도록 통일한다. */
+export function canonicalCode(code, market = 'KR') {
+  const raw = String(code || '').trim();
+  if (!raw) return '';
+  if (String(market).toUpperCase() === 'US') return raw.toUpperCase().slice(0, 20);
+  return raw.replace(/\.(KS|KQ)$/i, '').slice(0, 20);
+}
+
+/** [v22.1] KRX 2023 호가단위. */
+export function krxTickSize(price) {
+  const p = Number(price);
+  if (!(p > 0)) return 1;
+  if (p < 2000) return 1;
+  if (p < 5000) return 5;
+  if (p < 20000) return 10;
+  if (p < 50000) return 50;
+  if (p < 200000) return 100;
+  if (p < 500000) return 500;
+  return 1000;
+}
+
+/** [v22.1] 매수 지정가를 실제 전송 가능한 호가로 내림 보정한다(검증가=전송가 일치). */
+export function normalizeOrderPrice(priceDec, market = 'KR') {
+  const d = priceDec instanceof Decimal ? priceDec : new Decimal(Number(priceDec) || 0);
+  if (String(market).toUpperCase() === 'KR') {
+    const p = d.toNumber();
+    if (!(p > 0)) return new Decimal(0);
+    const tick = krxTickSize(p);
+    return new Decimal(Math.floor(p / tick) * tick);
+  }
+  return d.toDecimalPlaces(2, Decimal.ROUND_DOWN);
+}
+
+/** [v22.1] KIS 해외거래소 코드 매핑(NASD/NYSE/AMEX). 매수·잔고 조회가 같은 규칙을 쓴다. */
+export function kisOverseasExchange(raw) {
+  const x = String(raw || '').toUpperCase().trim();
+  if (x === 'NYSE' || x === 'NYS') return 'NYSE';
+  if (x === 'AMEX' || x === 'ASE') return 'AMEX';
+  if (x === 'NASD' || x === 'NASDAQ' || x === 'NAS') return 'NASD';
+  return null;
+}
+
 /** 감사 로그 영구 기록 (최근 50건) */
 async function appendAuditLog(env, entry) {
   const logs = await kvGet(env, 'trade_audit_log', []);
@@ -171,12 +213,20 @@ export async function handleTradeStatus(env, jsonResponse, isAuthorized = true) 
 export async function handleKillSwitch(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
-  const active = Boolean(body?.active);
+  // [v22.1] active 누락·null·문자열을 Boolean()으로 해석하면 {"reason":"..."} 같은 요청이 킬스위치를 해제시킨다.
+  if (typeof body?.active !== 'boolean') {
+    return jsonResponse({ error: 'invalid_request', message: '킬스위치 요청에는 active: true/false 불리언 값이 필요합니다.' }, 400);
+  }
+  const active = body.active;
   const reason = String(body?.reason || (active ? '사용자 긴급 킬스위치 가동' : '사용자 킬스위치 해제')).slice(0, 120);
   const state = { active, reason, updatedAt: new Date().toISOString() };
+  // [v22.1] 저장소 미연결 시 해제 성공을 응답하지 않는다.
+  if (!hasKv(env)) {
+    return jsonResponse({ ok: false, error: 'kill_switch_store_failed', message: '킬스위치 저장소가 연결되지 않아 상태를 저장하지 못했습니다.' }, 503);
+  }
   const saved = await kvPut(env, 'trade_kill_switch', state);
   // [v22.0] 저장 실패를 성공으로 응답하지 않는다(fail-closed). 실제 반영된 결과만 감사 로그에 남긴다.
-  if (hasKv(env) && !saved) {
+  if (!saved) {
     await appendAuditLog(env, { type: 'KILL_SWITCH', status: 'STORE_FAILED', message: `킬스위치 상태 저장 실패(주문 차단 유지): ${reason}` });
     return jsonResponse({ ok: false, error: 'kill_switch_store_failed', message: '킬스위치 상태를 저장하지 못했습니다. 저장소 장애 중에는 모든 자동 주문이 차단됩니다.' }, 503);
   }
@@ -217,7 +267,11 @@ export async function handleResetPaperAccount(request, env, jsonResponse) {
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
   const seed = Math.max(100000, Math.min(10000000000, Math.round(Number(body?.initialSeedKrw) || 10000000)));
   const fresh = defaultPaperAccount(seed);
-  await kvPut(env, 'paper_account_v1', fresh);
+  // [v22.1] 저장 실패를 성공으로 응답하지 않는다.
+  const resetSaved = await kvPut(env, 'paper_account_v1', fresh);
+  if (hasKv(env) && !resetSaved) {
+    return jsonResponse({ error: 'paper_store_failed', message: '가상계좌 저장소에 기록하지 못해 초기화를 취소했습니다.' }, 503);
+  }
   await appendAuditLog(env, { type: 'PAPER_RESET', status: 'OK', message: `가상 계좌 시드 ${seed.toLocaleString('ko-KR')}원으로 초기화` });
   return jsonResponse({ ok: true, account: fresh });
 }
@@ -226,7 +280,12 @@ export async function handlePaperBuy(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
 
-  const paper = await kvGet(env, 'paper_account_v1', defaultPaperAccount());
+  // [v22.1] 조회 실패를 '빈 계좌'로 오인해 기존 현금·보유 종목을 덮어쓰지 않는다.
+  const paperRes = await kvGetChecked(env, 'paper_account_v1', null);
+  if (!paperRes.ok) {
+    return jsonResponse({ error: 'paper_store_unavailable', message: '가상계좌를 읽지 못해 매수를 중단했습니다(기존 상태 보존).' }, 503);
+  }
+  const paper = paperRes.value && typeof paperRes.value === 'object' ? paperRes.value : defaultPaperAccount();
   const fx = await fetchUsdKrwRate();
   const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
   const symbol = String(body?.symbol || body?.code || '').trim().slice(0, 20);
@@ -292,17 +351,25 @@ export async function handlePaperBuy(request, env, jsonResponse) {
   paper.history = paper.history.slice(0, 60);
   paper.updatedAt = new Date().toISOString();
 
-  await kvPut(env, 'paper_account_v1', paper);
+  const buySaved = await kvPut(env, 'paper_account_v1', paper);
+  if (hasKv(env) && !buySaved) {
+    return jsonResponse({ error: 'paper_store_failed', message: '가상계좌 저장소에 매수 기록을 저장하지 못했습니다.' }, 503);
+  }
   await appendAuditLog(env, { type: 'PAPER_BUY', status: 'FILLED', message: `[가상 매수] ${name}(${code}) ${pos.quantity}주 @ ${pos.avgPrice} (${costKrw.toLocaleString('ko-KR')}원)` });
   return jsonResponse({ ok: true, position: pos, account: paper });
 }
 
 /** POST /api/paper-trade/evaluate — 실시간 시세로 가상 보유 종목 자동 익절/손절 평가 */
 export async function handlePaperEvaluate(env, jsonResponse) {
-  const [paper, fx] = await Promise.all([
-    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+  const [paperRes, fx] = await Promise.all([
+    kvGetChecked(env, 'paper_account_v1', null),
     fetchUsdKrwRate(),
   ]);
+  // [v22.1] 조회 실패 시 기본 계좌로 평가·저장하면 보유 종목·손익이 사라진다.
+  if (!paperRes.ok) {
+    return jsonResponse({ error: 'paper_store_unavailable', message: '가상계좌를 읽지 못해 평가를 중단했습니다(기존 상태 보존).' }, 503);
+  }
+  const paper = paperRes.value && typeof paperRes.value === 'object' ? paperRes.value : defaultPaperAccount();
   const positions = Array.isArray(paper.positions) ? paper.positions : [];
   const nextPositions = [];
   const events = [];
@@ -383,7 +450,10 @@ export async function handlePaperEvaluate(env, jsonResponse) {
   paper.positions = nextPositions;
   paper.history = (paper.history || []).slice(0, 60);
   paper.updatedAt = new Date().toISOString();
-  await kvPut(env, 'paper_account_v1', paper);
+  const evalSaved = await kvPut(env, 'paper_account_v1', paper);
+  if (hasKv(env) && !evalSaved) {
+    return jsonResponse({ error: 'paper_store_failed', message: '가상계좌 평가 결과를 저장하지 못했습니다.' }, 503);
+  }
 
   const totalEquityKrw = new Decimal(paper.cashKrw).plus(totalEvalKrw).round().toNumber();
   const totalReturnPct = paper.initialSeedKrw > 0
@@ -402,10 +472,14 @@ export async function handlePaperEvaluate(env, jsonResponse) {
 
 export async function handlePaperClosePosition(posId, env, jsonResponse) {
   const cleanId = String(posId || '').replace(/[^A-Za-z0-9_-]/g, '');
-  const [paper, fx] = await Promise.all([
-    kvGet(env, 'paper_account_v1', defaultPaperAccount()),
+  const [paperRes, fx] = await Promise.all([
+    kvGetChecked(env, 'paper_account_v1', null),
     fetchUsdKrwRate(),
   ]);
+  if (!paperRes.ok) {
+    return jsonResponse({ error: 'paper_store_unavailable', message: '가상계좌를 읽지 못해 청산을 중단했습니다(기존 상태 보존).' }, 503);
+  }
+  const paper = paperRes.value && typeof paperRes.value === 'object' ? paperRes.value : defaultPaperAccount();
   const target = (paper.positions || []).find((p) => p.id === cleanId);
   if (!target) return jsonResponse({ error: 'not_found', message: '해당 가상 포지션을 찾지 못했습니다.' }, 404);
 
@@ -423,7 +497,10 @@ export async function handlePaperClosePosition(posId, env, jsonResponse) {
   paper.history.unshift({ ts: new Date().toISOString(), action: 'MANUAL_SELL', name: target.name, code: target.code, price: livePrice, quantity: target.quantity, amountKrw: evalKrw, pnlKrw, note: '수동 가상 청산' });
   paper.updatedAt = new Date().toISOString();
 
-  await kvPut(env, 'paper_account_v1', paper);
+  const closeSaved = await kvPut(env, 'paper_account_v1', paper);
+  if (hasKv(env) && !closeSaved) {
+    return jsonResponse({ error: 'paper_store_failed', message: '가상계좌 청산 결과를 저장하지 못했습니다.' }, 503);
+  }
   return jsonResponse({ ok: true, closedPnlKrw: pnlKrw, account: paper });
 }
 
@@ -448,13 +525,15 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
   const modeOverride = await kvGet(env, 'kis_mode_override', null);
+  const ruleMarket = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
+  const ruleCode = canonicalCode(body?.code || body?.symbol, ruleMarket);
 
   const rule = {
     id: String(body?.id || (`atr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48),
-    code: String(body?.code || body?.symbol || '').trim().slice(0, 20),
+    code: ruleCode,
     symbol: String(body?.symbol || body?.code || '').trim().slice(0, 20),
     name: String(body?.name || body?.code || '종목').trim().slice(0, 50),
-    market: String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR',
+    market: ruleMarket,
     strategyName: String(body?.strategyName || '스캔 매매법').trim().slice(0, 60),
     budgetKrw: Math.max(10000, Math.min(1000000000, Math.round(Number(body?.budgetKrw) || 1000000))),
     maxOrderKrw: Math.max(10000, Math.min(500000000, Math.round(Number(body?.maxOrderKrw) || 1000000))),
@@ -473,11 +552,19 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
     updatedAt: new Date().toISOString(),
   };
 
-  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  // [v22.1] 조회 실패를 빈 목록으로 오인해 기존 규칙을 전부 덮어쓰지 않는다.
+  const prevRes = await kvGetChecked(env, 'auto_trade_rules_v1', []);
+  if (!prevRes.ok) {
+    return jsonResponse({ error: 'rules_unavailable', message: '자동매매 규칙을 읽지 못해 저장을 중단했습니다(기존 규칙 보존).' }, 503);
+  }
+  const prev = prevRes.value;
   const list = Array.isArray(prev) ? prev.filter((x) => x && x.id !== rule.id) : [];
   list.unshift(rule);
   const trimmed = list.slice(0, MAX_RULES);
-  await kvPut(env, 'auto_trade_rules_v1', trimmed);
+  const ruleSaved = await kvPut(env, 'auto_trade_rules_v1', trimmed);
+  if (hasKv(env) && !ruleSaved) {
+    return jsonResponse({ error: 'rules_store_failed', message: '자동매매 규칙을 저장하지 못했습니다.' }, 503);
+  }
   const typeTag = rule.strategyType === 'DAY_TRADING' ? '⚡단타(15:15당일청산)' : '🌊스윙';
   await appendAuditLog(env, {
     type: 'RULE_SAVED',
@@ -492,7 +579,11 @@ export async function handleToggleAutoTradeRule(ruleId, request, env, jsonRespon
   const cleanId = String(ruleId || '').replace(/[^A-Za-z0-9_-]/g, '');
   let body = {};
   try { body = await request.json(); } catch {}
-  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  const prevRes = await kvGetChecked(env, 'auto_trade_rules_v1', []);
+  if (!prevRes.ok) {
+    return jsonResponse({ error: 'rules_unavailable', message: '자동매매 규칙을 읽지 못해 변경을 중단했습니다(기존 규칙 보존).' }, 503);
+  }
+  const prev = prevRes.value;
   let updated = null;
   const next = (Array.isArray(prev) ? prev : []).map((r) => {
     if (r && r.id === cleanId) {
@@ -502,15 +593,25 @@ export async function handleToggleAutoTradeRule(ruleId, request, env, jsonRespon
     return r;
   });
   if (!updated) return jsonResponse({ error: 'not_found' }, 404);
-  await kvPut(env, 'auto_trade_rules_v1', next);
+  const toggleSaved = await kvPut(env, 'auto_trade_rules_v1', next);
+  if (hasKv(env) && !toggleSaved) {
+    return jsonResponse({ error: 'rules_store_failed', message: '자동매매 규칙 변경을 저장하지 못했습니다.' }, 503);
+  }
   return jsonResponse({ ok: true, rule: updated });
 }
 
 export async function handleDeleteAutoTradeRule(ruleId, env, jsonResponse) {
   const cleanId = String(ruleId || '').replace(/[^A-Za-z0-9_-]/g, '');
-  const prev = await kvGet(env, 'auto_trade_rules_v1', []);
+  const prevRes = await kvGetChecked(env, 'auto_trade_rules_v1', []);
+  if (!prevRes.ok) {
+    return jsonResponse({ error: 'rules_unavailable', message: '자동매매 규칙을 읽지 못해 삭제를 중단했습니다(기존 규칙 보존).' }, 503);
+  }
+  const prev = prevRes.value;
   const next = (Array.isArray(prev) ? prev : []).filter((r) => r && r.id !== cleanId);
-  await kvPut(env, 'auto_trade_rules_v1', next);
+  const delSaved = await kvPut(env, 'auto_trade_rules_v1', next);
+  if (hasKv(env) && !delSaved) {
+    return jsonResponse({ error: 'rules_store_failed', message: '자동매매 규칙 삭제를 저장하지 못했습니다.' }, 503);
+  }
   return jsonResponse({ ok: true, count: next.length });
 }
 
@@ -624,7 +725,7 @@ export async function handleKisBalance(request, env, jsonResponse) {
   const rawPrice = Number(url.searchParams.get('price'));
   const price = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : 1;
   const exchangeRaw = String(url.searchParams.get('exchange') || '').toUpperCase();
-  const exchange = exchangeRaw === 'NYSE' ? 'NYSE' : (exchangeRaw === 'AMEX' || exchangeRaw === 'ASE' ? 'AMEX' : 'NASD');
+  const exchange = kisOverseasExchange(exchangeRaw) || 'NASD';
   const isLive = kis.mode === 'live';
   const accountParams = { CANO: account.cano, ACNT_PRDT_CD: account.product };
   let token;
@@ -679,6 +780,31 @@ export async function handleKisBalance(request, env, jsonResponse) {
   });
 }
 
+/** KIS 주문 POST 공통 처리 — 접수 여부 불명(UNKNOWN)과 확정 거절(REJECTED)을 구분한다. */
+async function postKisOrder(url, headers, payload) {
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+  } catch (e) {
+    const err = new Error(String(e?.message || e));
+    err.kisOutcome = 'UNKNOWN';
+    throw err;
+  }
+  let text = '';
+  try { text = await res.text(); } catch { const err = new Error('KIS 응답 본문 읽기 실패'); err.kisOutcome = 'UNKNOWN'; throw err; }
+  let d = null;
+  try { d = text ? JSON.parse(text) : null; } catch { d = null; }
+  if (!res.ok) {
+    const err = new Error(d?.msg1 || `KIS HTTP ${res.status}`);
+    // [v22.1] 5xx·비JSON 응답은 주문 접수 여부 불명, 4xx+JSON 거절만 확정 실패로 본다.
+    err.kisOutcome = res.status >= 500 || !d ? 'UNKNOWN' : 'REJECTED';
+    throw err;
+  }
+  if (!d || typeof d !== 'object') { const err = new Error('KIS 응답 형식 오류'); err.kisOutcome = 'UNKNOWN'; throw err; }
+  if (String(d.rt_cd) !== '0') { const err = new Error(d.msg1 || 'KIS 주문 거절'); err.kisOutcome = 'REJECTED'; throw err; }
+  return d;
+}
+
 /** POST /api/auto-trade/execute — 6중 안전장치 검증 후 시뮬레이션 또는 KIS 공식 주문 실행 */
 export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   let body;
@@ -708,11 +834,25 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     return jsonResponse({ error: 'kill_switch_active', message: '🔴 긴급 킬스위치가 활성화되어 모든 자동 주문이 차단되었습니다. 먼저 킬스위치를 해제해 주세요.' }, 423);
   }
 
-  const code = String(body?.code || '').trim().slice(0, 20);
-  const name = String(body?.name || code).trim().slice(0, 50);
   const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
-  const orderPrice = new Decimal(Number(body?.price) || 0);
+  // [v22.1] 종목코드를 한 번만 정규화해 규칙 매칭·중복 락·KIS 전송이 같은 표기를 쓰게 한다.
+  const code = canonicalCode(body?.code || body?.symbol, market);
+  const name = String(body?.name || code).trim().slice(0, 50);
+  const quotePrice = new Decimal(Number(body?.price) || 0);
   const qty = new Decimal(Number(body?.quantity) || 0).floor();
+
+  if (!code || !quotePrice.isFinite() || quotePrice.lte(0) || !qty.isFinite() || qty.lte(0)) {
+    return jsonResponse({ error: 'invalid_order', message: '종목코드, 가격, 수량(1주 이상)을 확인해 주세요.' }, 400);
+  }
+  // [v22.1] 검증가와 실제 전송가를 일치시킨다(매수 지정가는 호가단위로 내림).
+  const orderPrice = normalizeOrderPrice(quotePrice, market);
+  if (orderPrice.lte(0)) {
+    return jsonResponse({ error: 'invalid_order', message: '호가단위 보정 후 주문가가 0 이하가 되어 주문할 수 없습니다.' }, 400);
+  }
+  // [v22.1] 비시뮬레이션 주문은 안전장치 저장소(킬스위치·락·규칙) 없이 진행할 수 없다.
+  if (kis.mode !== 'simulation' && !hasKv(env)) {
+    return jsonResponse({ error: 'kv_unavailable', message: '🔴 안전장치 저장소가 연결되지 않아 실제·모의 주문을 차단했습니다.' }, 503);
+  }
 
   // [v22.0] 주문 상한·기준가는 서버 정책(환경설정 + 저장된 자동매매 규칙)을 우선한다.
   //  - 상한: min(서버 기본/환경 MAX_ORDER_KRW, 규칙 maxOrderKrw, 클라이언트 값) — 클라이언트가 더 큰 값을 보내도 서버 상한이 이긴다.
@@ -726,9 +866,14 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   const reqSymbol = String(body?.symbol || '').trim();
   const matchedRule = rules.find((r) => {
     if (!r || r.enabled === false) return false;
-    const rCode = String(r.code || '').trim(), rSym = String(r.symbol || '').trim();
+    const rMarket = String(r.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
+    if (rMarket !== market) return false;
+    // [v22.1] 저장 규칙의 코드도 같은 정규화를 적용(005930.KS 규칙 우회 차단).
+    const rCode = canonicalCode(r.code, rMarket);
+    const rSym = canonicalCode(r.symbol, rMarket);
+    const reqSym = canonicalCode(reqSymbol, market);
     if (rCode && rCode === code) return true;
-    if (rSym && (rSym === code || (reqSymbol && rSym === reqSymbol))) return true;
+    if (rSym && (rSym === code || (reqSym && rSym === reqSym))) return true;
     return false;
   });
   const envCap = Number(env?.MAX_ORDER_KRW) > 0 ? Number(env.MAX_ORDER_KRW) : 1500000;
@@ -741,17 +886,6 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     : (Number(body?.refPrice) > 0 ? Number(body.refPrice) : 0);
   const refPrice = new Decimal(refPriceValue || 0);
 
-  if (!code || orderPrice.lte(0) || qty.lte(0)) {
-    return jsonResponse({ error: 'invalid_order', message: '종목코드, 가격, 수량(1주 이상)을 확인해 주세요.' }, 400);
-  }
-
-  // [안전장치 2] 60초 중복 주문 방지 (Idempotency Lock)
-  const lockKey = `order_lock:${code}:${qty.toString()}`;
-  const recentLock = await kvGet(env, lockKey, null);
-  if (recentLock && recentLock.ts && (Date.now() - recentLock.ts) < 60000) {
-    return jsonResponse({ error: 'duplicate_order_blocked', message: '🛡️ 60초 이내 동일 종목 중복 주문이 감지되어 안전장치가 차단했습니다.' }, 409);
-  }
-
   // [안전장치 3] 1회 최대 주문 금액 상한 검증
   const fx = await fetchUsdKrwRate();
   const orderKrw = orderPrice.mul(qty).mul(market === 'US' ? fx.rate : 1).round();
@@ -762,12 +896,16 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
       message: `🛡️ 1회 최대 주문 상한(${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원)을 초과(${orderKrw.toNumber().toLocaleString('ko-KR')}원)하여 안전장치가 차단했습니다.`,
     }, 400);
   }
+  let budgetCap = Infinity;
   if (body?.budgetKrw !== undefined && body?.budgetKrw !== null && body?.budgetKrw !== '') {
     const budget = Number(body.budgetKrw);
     if (!Number.isFinite(budget) || budget < 0) return jsonResponse({ error: 'invalid_budget', message: '자동매매 투입 한도를 올바른 금액으로 입력해 주세요.' }, 400);
-    if (orderKrw.gt(budget)) {
-      return jsonResponse({ error: 'budget_exceeded', message: `자동매매 투입 한도(${Math.round(budget).toLocaleString('ko-KR')}원)를 초과하는 주문입니다. 투자금 또는 수량을 조정해 주세요.` }, 400);
-    }
+    budgetCap = budget;
+  }
+  // [v22.1] 저장된 규칙의 투자 한도(budgetKrw)도 서버 상한으로 강제한다.
+  if (matchedRule && Number(matchedRule.budgetKrw) > 0) budgetCap = Math.min(budgetCap, Number(matchedRule.budgetKrw));
+  if (orderKrw.gt(budgetCap)) {
+    return jsonResponse({ error: 'budget_exceeded', message: `자동매매 투입 한도(${Math.round(budgetCap).toLocaleString('ko-KR')}원)를 초과하는 주문입니다. 투자금 또는 수량을 조정해 주세요.` }, 400);
   }
 
   // [안전장치 4] Fat-Finger 이상 가격 (±20% 이탈) 차단
@@ -778,8 +916,18 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     }
   }
 
-  // 중복 방지 락 설정 (저장 실패 시 주문을 진행하지 않는다)
-  const lockSaved = await kvPut(env, lockKey, { ts: Date.now(), code });
+  // [안전장치 2] 60초 중복 주문 방지 (Idempotency Lock)
+  // [v22.1] 락 조회는 kvGetChecked로 fail-closed, 조회 직후 곧바로 저장해 경쟁 창을 좁힌다.
+  const lockKey = `order_lock:${code}:${qty.toString()}`;
+  const lockRes = await kvGetChecked(env, lockKey, null);
+  if (!lockRes.ok) {
+    return jsonResponse({ error: 'order_lock_unavailable', message: '중복 주문 방지 락을 확인하지 못해 주문을 차단했습니다.' }, 503);
+  }
+  const recentLock = lockRes.value;
+  if (recentLock && recentLock.ts && (Date.now() - recentLock.ts) < 60000) {
+    return jsonResponse({ error: 'duplicate_order_blocked', message: '🛡️ 60초 이내 동일 종목 중복 주문이 감지되어 안전장치가 차단했습니다.' }, 409);
+  }
+  const lockSaved = await kvPut(env, lockKey, { ts: Date.now(), code, market });
   if (hasKv(env) && !lockSaved) {
     return jsonResponse({ error: 'order_lock_unavailable', message: '중복 주문 방지 락을 저장하지 못해 주문을 차단했습니다.' }, 503);
   }
@@ -812,7 +960,10 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   // 한국투자증권 공식 REST API 주문 전송 (모의투자 Paper 또는 실전 Live)
   try {
     const isLive = kis.mode === 'live';
-    const token = await getKisAccessToken(env, isLive);
+    // 토큰 발급 실패는 주문이 전송되지 않은 확정 실패다(재전송 위험 없음).
+    let token;
+    try { token = await getKisAccessToken(env, isLive); }
+    catch (e) { const err = new Error(String(e?.message || e)); err.kisOutcome = 'NOT_SENT'; throw err; }
     const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
     const acctRaw = String(env.KIS_ACCOUNT_NO || '').replace(/[^0-9]/g, '');
     const CANO = acctRaw.slice(0, 8);
@@ -821,29 +972,20 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     if (market === 'KR') {
       const trId = isLive ? 'TTTC0802U' : 'VTTC0802U';
       // [v22.0] 주문 POST는 멱등하지 않으므로 pRetry 자동 재전송을 제거했다(이중 체결 방지).
-      const kisRes = await (async () => {
-        const res = await fetch(`${baseUrl}/uapi/domestic-stock/v1/trading/order-cash`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            authorization: `Bearer ${token}`,
-            appkey: env.KIS_APP_KEY,
-            appsecret: env.KIS_APP_SECRET,
-            tr_id: trId,
-          },
-          body: JSON.stringify({
-            CANO,
-            ACNT_PRDT_CD,
-            PDNO: code.replace(/\.(KS|KQ)$/i, ''),
-            ORD_DVSN: '00', // 지정가
-            ORD_QTY: qty.toString(),
-            ORD_UNPR: String(Math.round(orderPrice.toNumber())),
-          }),
-        });
-        const d = await res.json();
-        if (!res.ok || d.rt_cd !== '0') throw new Error(d.msg1 || `KIS HTTP ${res.status}`);
-        return d;
-      })();
+      const kisRes = await postKisOrder(`${baseUrl}/uapi/domestic-stock/v1/trading/order-cash`, {
+        'Content-Type': 'application/json; charset=utf-8',
+        authorization: `Bearer ${token}`,
+        appkey: env.KIS_APP_KEY,
+        appsecret: env.KIS_APP_SECRET,
+        tr_id: trId,
+      }, {
+        CANO,
+        ACNT_PRDT_CD,
+        PDNO: code,
+        ORD_DVSN: '00', // 지정가
+        ORD_QTY: qty.toString(),
+        ORD_UNPR: orderPrice.toFixed(0),
+      });
 
       const msg = `✅ [KIS ${isLive ? '실전' : '모의'} 주문 접수] ${name}(${code}) ${qty.toString()}주 (주문번호 ${kisRes.output?.ODNO || '-'})`;
       await appendAuditLog(env, { type: 'KIS_ORDER', status: kis.mode.toUpperCase(), message: msg });
@@ -851,31 +993,23 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     } else {
       const trId = isLive ? 'TTTT1002U' : 'VTTT1002U';
       // [v22.0] 주문 POST는 멱등하지 않으므로 pRetry 자동 재전송을 제거했다(이중 체결 방지).
-      const kisRes = await (async () => {
-        const res = await fetch(`${baseUrl}/uapi/overseas-stock/v1/trading/order`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json; charset=utf-8',
-            authorization: `Bearer ${token}`,
-            appkey: env.KIS_APP_KEY,
-            appsecret: env.KIS_APP_SECRET,
-            tr_id: trId,
-          },
-          body: JSON.stringify({
-            CANO,
-            ACNT_PRDT_CD,
-            OVRS_EXCG_CD: 'NASD',
-            PDNO: code.toUpperCase(),
-            ORD_QTY: qty.toString(),
-            OVRS_ORD_UNPR: orderPrice.toFixed(2),
-            ORD_SVR_DVSN_CD: '0',
-            ORD_DVSN: '00',
-          }),
-        });
-        const d = await res.json();
-        if (!res.ok || d.rt_cd !== '0') throw new Error(d.msg1 || `KIS HTTP ${res.status}`);
-        return d;
-      })();
+      // [v22.1] 거래소 코드는 요청의 exchange를 존중한다(미지정 시 기존 기본값 NASD).
+      const kisRes = await postKisOrder(`${baseUrl}/uapi/overseas-stock/v1/trading/order`, {
+        'Content-Type': 'application/json; charset=utf-8',
+        authorization: `Bearer ${token}`,
+        appkey: env.KIS_APP_KEY,
+        appsecret: env.KIS_APP_SECRET,
+        tr_id: trId,
+      }, {
+        CANO,
+        ACNT_PRDT_CD,
+        OVRS_EXCG_CD: kisOverseasExchange(body?.exchange) || 'NASD',
+        PDNO: code.toUpperCase(),
+        ORD_QTY: qty.toString(),
+        OVRS_ORD_UNPR: orderPrice.toFixed(2),
+        ORD_SVR_DVSN_CD: '0',
+        ORD_DVSN: '00',
+      });
 
       const msg = `✅ [KIS 미국 ${isLive ? '실전' : '모의'} 주문 접수] ${name}(${code}) ${qty.toString()}주`;
       await appendAuditLog(env, { type: 'KIS_ORDER', status: kis.mode.toUpperCase(), message: msg });
@@ -884,7 +1018,10 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
   } catch (e) {
     const errMsg = String(e?.message || e).slice(0, 200);
     // [v22.0] 응답을 받지 못한 주문은 "접수 여부 불명(UNKNOWN_ORDER)"으로 구분한다 — 자동 재전송 금지, 체결 조회 후 수동 확인.
-    const ambiguous = /fetch failed|network|timeout|timed out|aborted|Unexpected end|JSON|에러/i.test(errMsg) && !/KIS HTTP|rt_cd|msg1/i.test(errMsg);
+    // [v22.1] postKisOrder가 판정한 kisOutcome(UNKNOWN/REJECTED/NOT_SENT)을 우선 신뢰한다.
+    const ambiguous = e?.kisOutcome === 'UNKNOWN'
+      || (e?.kisOutcome !== 'REJECTED' && e?.kisOutcome !== 'NOT_SENT'
+        && /fetch failed|network|timeout|timed out|aborted|Unexpected end|JSON|에러/i.test(errMsg) && !/KIS HTTP|rt_cd|msg1/i.test(errMsg));
     await appendAuditLog(env, { type: ambiguous ? 'KIS_ORDER_UNKNOWN' : 'KIS_ORDER_ERROR', status: ambiguous ? 'UNKNOWN_ORDER' : 'FAILED', message: `${name} 주문 ${ambiguous ? '응답 불명(재전송 금지)' : '오류'}: ${errMsg}` });
     if (ambiguous) {
       return jsonResponse({ error: 'kis_order_unknown', message: `KIS 주문 응답을 확인하지 못했습니다(자동 재전송 금지). 체결 내역을 확인한 뒤 수동으로 처리해 주세요: ${errMsg}` }, 502);
@@ -907,7 +1044,11 @@ export async function handleToggleKisMode(request, env, jsonResponse) {
     return jsonResponse({ error: 'confirm_required', message: '실전 모드 전환을 위해 confirm: "LIVE_MODE_CONFIRMED"가 필요합니다.' }, 400);
   }
 
-  await kvPut(env, 'kis_mode_override', targetMode);
+  // [v22.1] 모드 저장 실패를 성공으로 응답하지 않는다(실제 모드가 live로 남는 사고 방지).
+  const modeSaved = await kvPut(env, 'kis_mode_override', targetMode);
+  if (hasKv(env) && !modeSaved) {
+    return jsonResponse({ ok: false, error: 'mode_store_failed', message: '매매 모드 변경을 저장하지 못해 기존 모드를 유지했습니다.' }, 503);
+  }
   const kis = getKisConfigStatus(env, targetMode);
 
   await appendAuditLog(env, {
@@ -1004,7 +1145,12 @@ export async function handleZeroOvernightExecution(request, env, jsonResponse) {
     const isDay = pos.strategyType === 'DAY_TRADING' || pos.zeroOvernight === true;
     const qty = Number(pos.quantity ?? pos.qty) || 0;
     if (isDay) {
-      const price = Number(pos.currentPrice) > 0 ? Number(pos.currentPrice) : (Number(pos.avgPrice) || 0);
+      // [v22.1] 청산 전에 실시간 시세를 조회한다. 조회 실패 시 마지막 평가가·평단가로 대체하고 출처를 명시한다.
+      const liveQuote = await fetchLatestQuote(pos.symbol);
+      const hasLiveQuote = Number.isFinite(liveQuote) && liveQuote > 0;
+      const lastPrice = Number(pos.currentPrice) > 0 ? Number(pos.currentPrice) : 0;
+      const price = hasLiveQuote ? liveQuote : (lastPrice > 0 ? lastPrice : (Number(pos.avgPrice) || 0));
+      const priceSource = hasLiveQuote ? 'live' : (lastPrice > 0 ? 'lastEvaluated' : 'avgPrice');
       const rate = pos.market === 'US' ? fx.rate : 1;
       const proceedsKrw = new Decimal(price).mul(qty).mul(rate).round().toNumber();
       const pnlKrw = new Decimal(proceedsKrw).minus(Number(pos.costKrw) || 0).round().toNumber();
@@ -1013,11 +1159,12 @@ export async function handleZeroOvernightExecution(request, env, jsonResponse) {
       if (pnlKrw >= 0) account.wins = (account.wins || 0) + 1; else account.losses = (account.losses || 0) + 1;
       closedDayPositions.push({
         id: pos.id, code: pos.code, name: pos.name, qty, price, proceedsKrw, pnlKrw,
+        priceStale: !hasLiveQuote, priceSource,
         reason: '15:15 Zero-Overnight 규율에 따른 단타 전량 강제 청산',
       });
       account.history.unshift({
         ts: nowIso, action: 'AUTO_ZERO_OVERNIGHT', name: pos.name, code: pos.code, price, quantity: qty,
-        amountKrw: proceedsKrw, pnlKrw, note: '15:15 당일 단타 전량 강제청산 (Zero-Overnight)',
+        amountKrw: proceedsKrw, pnlKrw, priceSource, note: `15:15 당일 단타 전량 강제청산 (Zero-Overnight${hasLiveQuote ? '' : ' · 시세 대체 ' + priceSource})`,
       });
     } else {
       preservedSwingPositions.push({ id: pos.id, code: pos.code, name: pos.name, qty, reason: '스윙 포지션은 일봉 추세 유지로 오버나잇 보존' });

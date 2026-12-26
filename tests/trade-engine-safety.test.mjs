@@ -272,3 +272,176 @@ test('KIS 키가 있어도 simulation 모드를 선택하면 외부 주문 없�
     assert.equal(orderCalls, 0, 'KIS 주문 API를 호출하지 않는다');
   });
 });
+
+// ── v22.1 Loop 1 하드닝 회귀 테스트 ────────────────────────────────────────────
+test('킬스위치: active 누락·문자열 요청은 400으로 거부하고 상태를 유지한다', async () => {
+  const store = kv({ trade_kill_switch: { active: true, reason: 'on', updatedAt: '2026-12-26T00:00:00.000Z' } });
+  const res = await worker.fetch(req('/api/trade/kill-switch', 'POST', { reason: '상태 확인' }), { LEARNING_KV: store });
+  assert.equal(res.status, 400);
+  assert.equal((await res.json()).error, 'invalid_request');
+  assert.equal(JSON.parse(store.data.get('trade_kill_switch')).active, true, '킬스위치가 해제되지 않는다');
+  const res2 = await worker.fetch(req('/api/trade/kill-switch', 'POST', { active: 'false' }), { LEARNING_KV: store });
+  assert.equal(res2.status, 400);
+  assert.equal(JSON.parse(store.data.get('trade_kill_switch')).active, true);
+});
+
+test('킬스위치: KV 바인딩이 없으면 저장 성공을 응답하지 않는다(503)', async () => {
+  const res = await worker.fetch(req('/api/trade/kill-switch', 'POST', { active: false }), {});
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'kill_switch_store_failed');
+});
+
+test('안전장치: 비시뮬레이션(paper/live) 주문은 KV 저장소가 없으면 차단한다', async () => {
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper' };
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 1 }), env);
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'kv_unavailable');
+  });
+});
+
+test('안전장치: 중복 주문 락 조회 실패는 fail-closed(503)로 차단한다', async () => {
+  const store = kv({}, { getFailKeys: ['order_lock:005930:1'] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 1 }), { LEARNING_KV: store });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'order_lock_unavailable');
+  });
+});
+
+test('안전장치: 60초 내 같은 종목·수량 주문은 409로 차단한다', async () => {
+  const store = kv({ 'order_lock:005930:1': { ts: Date.now(), code: '005930' } });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 1 }), { LEARNING_KV: store });
+    assert.equal(res.status, 409);
+    assert.equal((await res.json()).error, 'duplicate_order_blocked');
+  });
+});
+
+test('종목코드 정규화: 005930.KS 요청도 005930 규칙의 상한을 적용한다', async () => {
+  const store = kv({ auto_trade_rules_v1: [{ id: 'r1', code: '005930', market: 'KR', enabled: true, maxOrderKrw: 30000, entryPrice: 10000 }] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930.KS', price: 10000, quantity: 5 }), { LEARNING_KV: store });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'max_order_exceeded');
+  });
+});
+
+test('호가단위: KRX 지정가는 틱으로 내림 보정되고 검증가·응답가가 같다', async () => {
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 70050, quantity: 10 }), { MAX_ORDER_KRW: 1000000 });
+    const data = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(data));
+    assert.equal(data.order.price, 70000);
+    assert.equal(data.order.estimatedKrw, 700000);
+  });
+});
+
+test('저장된 규칙의 투자 한도(budgetKrw)가 요청 예산 없이도 강제된다', async () => {
+  const store = kv({ auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 1000000, budgetKrw: 100000, entryPrice: 10000 }] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 11 }), { LEARNING_KV: store });
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, 'budget_exceeded');
+  });
+});
+
+test('모드 전환: KV 저장 실패를 성공으로 응답하지 않는다(503)', async () => {
+  const store = kv({}, { putFailKeys: ['kis_mode_override'] });
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'live', LEARNING_KV: store };
+  const res = await worker.fetch(req('/api/trade/mode', 'POST', { mode: 'simulation' }), env);
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'mode_store_failed');
+  assert.equal(store.data.has('kis_mode_override'), false, '실제 모드는 live로 유지');
+});
+
+test('규칙 저장: KV 조회 실패 시 기존 규칙을 덮어쓰지 않는다(503)', async () => {
+  const store = kv({ auto_trade_rules_v1: [{ id: 'old', code: '005930', enabled: true }] }, { getFailKeys: ['auto_trade_rules_v1'] });
+  const res = await worker.fetch(req('/api/auto-trade/rules', 'POST', { code: '000660', name: 'SK하이닉스' }), { LEARNING_KV: store });
+  assert.equal(res.status, 503);
+  assert.equal((await res.json()).error, 'rules_unavailable');
+  assert.equal(JSON.parse(store.data.get('auto_trade_rules_v1'))[0].id, 'old');
+});
+
+test('가상계좌 평가: KV 조회 실패 시 기본 계좌로 덮어쓰지 않는다(503)', async () => {
+  const store = kv({}, { getFailKeys: ['paper_account_v1'] });
+  const { mock } = fxMock();
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/paper-trade/evaluate', 'POST', {}), { LEARNING_KV: store });
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, 'paper_store_unavailable');
+    assert.equal(store.data.has('paper_account_v1'), false);
+  });
+});
+
+test('주문 응답: KIS 5xx(비정상 JSON)는 확정 실패가 아니라 kis_order_unknown으로 분류한다', async () => {
+  const store = kv({
+    kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
+    auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
+  });
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const mock = async (input) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
+    if (url.includes('/trading/order-cash')) return json({}, 502);
+    return new Response('', { status: 404 });
+  };
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const data = await res.json();
+    assert.equal(res.status, 502);
+    assert.equal(data.error, 'kis_order_unknown');
+  });
+  const audit = JSON.parse(store.data.get('trade_audit_log') || '[]');
+  assert.equal(audit[0].status, 'UNKNOWN_ORDER');
+});
+
+test('미국 주문: 요청 exchange(NYSE)를 OVRS_EXCG_CD로 전달한다', async () => {
+  const store = kv({ kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  let sent = null;
+  const mock = async (input, init = {}) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
+    if (url.includes('/overseas-stock/v1/trading/order')) { sent = JSON.parse(init.body); return json({ rt_cd: '0', output: { ODNO: '9' } }); }
+    return new Response('', { status: 404 });
+  };
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: 'ko', name: 'Coca-Cola', market: 'US', price: 100.129, quantity: 1, exchange: 'NYSE' }), env);
+    const data = await res.json();
+    assert.equal(res.status, 200, JSON.stringify(data));
+    assert.equal(sent.OVRS_EXCG_CD, 'NYSE');
+    assert.equal(sent.PDNO, 'KO', '미국 종목은 대문자로 정규화');
+    assert.equal(sent.OVRS_ORD_UNPR, '100.12', '미국 지정가는 소수 둘째 자리 내림');
+  });
+});
+
+test('Zero-Overnight: 실시간 시세를 조회하고 실패 시 가격 출처를 표시한다', async () => {
+  const seed = {
+    initialSeedKrw: 5000000, cashKrw: 2000000, realizedPnlKrw: 0, wins: 0, losses: 0, history: [],
+    positions: [
+      { id: 'p_day', code: '005930', name: '삼성전자', symbol: '005930.KS', market: 'KR', strategyType: 'DAY_TRADING', avgPrice: 100000, quantity: 10, costKrw: 1000000, currentPrice: 105000 },
+    ],
+  };
+  const store = kv({ paper_account_v1: seed });
+  const mock = async (input) => {
+    const url = String(typeof input === 'string' ? input : input.url);
+    if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
+    if (url.includes('/v8/finance/chart/005930.KS')) return json({ chart: { result: [{ meta: { regularMarketPrice: 107000 } }] } });
+    return new Response('', { status: 404 });
+  };
+  await withFetch(mock, async () => {
+    const res = await worker.fetch(req('/api/trade/zero-overnight', 'POST', {}), { LEARNING_KV: store });
+    const data = await res.json();
+    assert.equal(res.status, 200);
+    assert.equal(data.closedDayPositions[0].price, 107000, '실시간 시세로 정산');
+    assert.equal(data.closedDayPositions[0].priceStale, false);
+    assert.equal(data.closedDayPositions[0].priceSource, 'live');
+  });
+});

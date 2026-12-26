@@ -269,3 +269,20 @@ test('evaluateTradeMetrics: 거래 0건/NaN 안전', () => {
   assert.equal(one.metrics.totalTrades, 1);
   assert.equal(one.metrics.winRatePct, 100);
 });
+
+// ── v22.1 Loop 1: 신뢰도 판정 보강 ────────────────────────────────────────────
+test('engine-guard(v22.1): executionModel 미검증·비유한 지표·0거래는 VERIFIED로 판정하지 않는다', () => {
+  const perf = { totalTrades: 30, profitFactor: 1.8, totalReturnPct: 25 };
+  const base = { lookaheadFree: true, splitDiscipline: true, executionModel: true, costsApplied: true, oosTrades: 100, filterCoveragePct: 100, dataCompletenessPct: 100 };
+  const noExec = calculateBacktestConfidence(perf, { ...base, executionModel: false });
+  assert.equal(noExec.validationStatus, 'UNVERIFIED');
+  assert.ok(noExec.score <= 49);
+
+  const nullMetrics = calculateBacktestConfidence({ totalTrades: 30, profitFactor: null, totalReturnPct: 25 }, base);
+  assert.ok(nullMetrics.invalidReasons.includes('NON_FINITE_METRICS'), 'null 지표를 0으로 통과시키지 않는다');
+  assert.equal(nullMetrics.validationStatus, 'UNVERIFIED');
+
+  const zero = calculateBacktestConfidence({ totalTrades: 0, profitFactor: 0, totalReturnPct: 0 }, base);
+  assert.equal(zero.validationStatus, 'UNVERIFIED');
+  assert.ok(zero.invalidReasons.includes('NO_TRADES'));
+});
