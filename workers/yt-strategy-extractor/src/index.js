@@ -4,6 +4,7 @@
 // KV Binding: LEARNING_KV
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
+import { fetchArenaSafe, arenaModel, hasArenaKey } from './arena-provider.js';
 import '../../../js/strategy-inputs.js';
 import '../../../js/strategy-duplicates.js';
 import '../../../js/strategy-documents.js';
@@ -1090,6 +1091,30 @@ async function callGemini(model, apiKey, prompt, timeoutMs = 20000, extraParts =
   return text;
 }
 
+// Arena API(api.arena.ai, OpenAI 호환) 테스트 경로 전용 호출기 — 기본 Gemini 경로는 건드리지 않는다.
+async function callArena(model, prompt, timeoutMs = 20000, extraParts = [], env = null) {
+  const parts = [{ text: prompt }, ...(Array.isArray(extraParts) ? extraParts : [])];
+  const body = {
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      maxOutputTokens: 3072,
+    },
+  };
+  const res = await fetchArenaSafe(env, model, body, timeoutMs);
+  if (!res.ok) {
+    const err = new Error(`Arena ${model} HTTP ${res.status}: ${String(res.text || '').slice(0, 300)}`);
+    err.status = res.status;
+    err.route = res.route;
+    throw err;
+  }
+  const data = JSON.parse(res.text);
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  if (!text) throw new Error(`Arena ${model} empty response`);
+  return text;
+}
+
 function parseJsonLoose(text) {
   let t = String(text || '').trim();
   t = t.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
@@ -1239,7 +1264,7 @@ function publicUnmatched(notes) {
 
 function memoSignature(notes) { return (Array.isArray(notes) ? notes : []).map((note) => `${note.id}:${note.method || ''}:${note.text || ''}`).join('\n'); }
 
-async function handleExtract(request, env) {
+async function handleExtract(request, env, provider = 'gemini') {
   let body;
   try { body = await readJsonLimited(request, 24 * 1024 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 10MB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
   const parsed = inputVideoList(body);
@@ -1259,15 +1284,15 @@ async function handleExtract(request, env) {
     return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 문서 파일 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
   if (parsed.videos.length > 1 || (parsed.videos.length && parsed.invalid.length)) {
-    return handleBatchExtract({ ...body, manualTranscript }, parsed, pdfCheck, imgCheck, docCheck, env);
+    return handleBatchExtract({ ...body, manualTranscript }, parsed, pdfCheck, imgCheck, docCheck, env, provider);
   }
   if (parsed.videos.length === 1) {
     const video = parsed.videos[0];
     const blocks = splitMemoBlocks(manualTranscript);
     const autoMemo = body?.memoMode !== 'selected' && (blocks.length > 1 || blocks.some((block) => block.title || block.videoId || block.videoIds?.length > 1));
-    return extractSingle({ ...body, url: video.inputUrl, manualTranscript }, env, { pdfCheck, imgCheck, docCheck, video, autoMemo, overrides: body?.memoOverrides, matchedMemos: body?.memoMode === 'selected' ? publicMemos(body?.matchedMemos) : [] });
+    return extractSingle({ ...body, url: video.inputUrl, manualTranscript }, env, { pdfCheck, imgCheck, docCheck, video, autoMemo, overrides: body?.memoOverrides, matchedMemos: body?.memoMode === 'selected' ? publicMemos(body?.matchedMemos) : [], provider });
   }
-  return extractSingle({ ...body, url: '', manualTranscript }, env, { pdfCheck, imgCheck, docCheck, invalid: parsed.invalid });
+  return extractSingle({ ...body, url: '', manualTranscript }, env, { pdfCheck, imgCheck, docCheck, invalid: parsed.invalid, provider });
 }
 
 async function handleVideoMetadata(request, env) {
@@ -1279,7 +1304,7 @@ async function handleVideoMetadata(request, env) {
   return jsonResponse({ videos, invalid: parsed.invalid, duplicates: parsed.duplicates });
 }
 
-async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, docCheck, env) {
+async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, docCheck, env, provider = 'gemini') {
   const videos = await resolveVideoTitles(parsed.videos, env);
   let blocks = splitMemoBlocks(body.manualTranscript, videos);
   let matching = matchMemoBlocks(blocks, videos, body?.memoOverrides);
@@ -1287,7 +1312,7 @@ async function handleBatchExtract(body, parsed, pdfCheck, imgCheck, docCheck, en
   const jobs = new Map();
   const run = async (video) => {
     const notes = matching.byVideo[video.videoId] || [];
-    const options = { video, matchedMemos: notes, pdfCheck: allowAttachments ? pdfCheck : emptyPdfInputs(), imgCheck: allowAttachments ? imgCheck : emptyImageInputs(), docCheck: allowAttachments ? docCheck : emptyDocumentInputs(), memoMode: 'selected' };
+    const options = { video, matchedMemos: notes, pdfCheck: allowAttachments ? pdfCheck : emptyPdfInputs(), imgCheck: allowAttachments ? imgCheck : emptyImageInputs(), docCheck: allowAttachments ? docCheck : emptyDocumentInputs(), memoMode: 'selected', provider };
     try {
       const response = await extractSingle({ ...body, url: video.inputUrl, manualTranscript: memoText(notes), memoMode: 'selected' }, env, options);
       const data = await response.json();
@@ -1336,6 +1361,7 @@ async function extractSingle(body, env, options = {}) {
   if (docCheck.error) return jsonResponse({ error: docCheck.error, message: docCheck.message }, docCheck.status || 400);
   const countError = validateAttachmentCount(pdfCheck, imgCheck, docCheck);
   if (countError) return jsonResponse({ error: countError.error, message: countError.message }, countError.status);
+  const provider = options.provider === 'arena' ? 'arena' : 'gemini';
   const { pdfText, pdfNames, pdfFiles } = pdfCheck;
   const { imageFiles, imageNames } = imgCheck;
   const { documentText, documentNames } = docCheck;
@@ -1346,7 +1372,10 @@ async function extractSingle(body, env, options = {}) {
   if (!url && !manualTranscript && !hasPdfText && !hasPdfBinary && !hasImages && !hasDocuments) {
     return jsonResponse({ error: 'missing_input', message: '유튜브 URL, 수동 자막, 문서 파일 또는 이미지 중 하나는 필요합니다.' }, 400);
   }
-  if (!env.GEMINI_API_KEY) return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
+  if (provider === 'arena') {
+    if (!hasArenaKey(env)) return jsonResponse({ error: 'missing_arena_key', message: 'ARENA_API_KEY Secret이 설정되지 않았습니다.' }, 503);
+    if (pdfFiles.length > 0) return jsonResponse({ error: 'arena_pdf_unsupported', message: 'Arena 테스트 경로는 PDF 바이너리 직접 첨부를 지원하지 않습니다. 텍스트 추출 결과나 수동 메모로 시도해 주세요.' }, 400);
+  } else if (!env.GEMINI_API_KEY) return jsonResponse({ error: 'missing_gemini_key', message: 'GEMINI_API_KEY Secret이 설정되지 않았습니다.' }, 503);
 
   const videoId = parseYouTubeId(url);
   const meta = videoId ? await fetchYouTubeMeta(videoId, env) : {
@@ -1404,13 +1433,16 @@ async function extractSingle(body, env, options = {}) {
   });
 
   let rawText = '', usedModel = '', errors = [];
-  for (const model of MODELS) {
+  const candidateModels = provider === 'arena' ? [arenaModel(env)] : MODELS;
+  for (const model of candidateModels) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        const pdfParts = pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
+        const pdfParts = provider === 'arena' ? [] : pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
         const imgParts = imageFiles.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }));
         const mediaParts = pdfParts.concat(imgParts);
-        rawText = await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts, env);
+        rawText = provider === 'arena'
+          ? await callArena(model, pass1Prompt, 20000, mediaParts, env)
+          : await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts, env);
         usedModel = model;
         break;
       } catch (e) {
@@ -1433,7 +1465,10 @@ async function extractSingle(body, env, options = {}) {
     else if (/HTTP 400|INVALID_ARGUMENT/i.test(joined)) { reason = 'bad_request_400'; lastStatus = 400; }
     else if (/AbortError|timeout|timed out/i.test(joined)) { reason = 'timeout'; lastStatus = 504; }
     else if (/HTTP 5\d\d/i.test(joined)) { reason = 'upstream_5xx'; lastStatus = 503; }
+    if (/HTTP 402|out_of_credits|insufficient_credits|paid_credits_required/i.test(joined)) { reason = 'arena_credits_exhausted'; lastStatus = 402; }
+    else if (/HTTP 401|missing_or_invalid_bearer_token|invalid_or_inactive_api_key/i.test(joined)) { reason = 'invalid_api_key_403'; lastStatus = 401; }
     const suggestionMap = {
+      arena_credits_exhausted: 'Arena API 무료/선불 크레딧이 부족합니다(402). 크레딧을 충전하거나 기본 Gemini 경로를 이용해 주세요.',
       quota_exceeded_429: 'Gemini API 호출 한도(429)에 도달했습니다. 잠시 후 다시 시도하거나 키 할당량을 확인해 주세요.',
       invalid_api_key_403: 'Worker의 GEMINI_API_KEY 설정 또는 권한을 확인해 주세요.',
       region_blocked_400: 'Cloudflare 일시적 리전 경유 제한이 감지되었습니다. 잠시 후 다시 시도해 주세요.',
@@ -1444,7 +1479,8 @@ async function extractSingle(body, env, options = {}) {
       upstream_error: 'Gemini API 응답을 받지 못했습니다. 잠시 후 다시 시도해 주세요.',
     };
     return jsonResponse({
-      error: 'gemini_failed',
+      error: provider === 'arena' ? 'arena_failed' : 'gemini_failed',
+      provider,
       reason,
       lastStatus,
       hasPdfBinary,
@@ -1457,7 +1493,7 @@ async function extractSingle(body, env, options = {}) {
   let parsed = parseJsonLoose(rawText);
   if (!parsed) {
     await recordEvolutionAfterRun(env, { qualityReport: null, strategy: null, ctx: { hasTranscript: meta.hasTranscript, manualTranscript: Boolean(manualTranscript) }, parseFailed: true, usedFallback: false });
-    return jsonResponse({ error: 'parse_failed', message: 'Gemini 응답을 JSON으로 해석하지 못했습니다.', raw: rawText.slice(0, 500), video }, 502);
+    return jsonResponse({ error: 'parse_failed', message: provider === 'arena' ? 'Arena 응답을 JSON으로 해석하지 못했습니다.' : 'Gemini 응답을 JSON으로 해석하지 못했습니다.', raw: rawText.slice(0, 500), video }, 502);
   }
 
   const ctx = {
@@ -1488,7 +1524,9 @@ async function extractSingle(body, env, options = {}) {
         video: { ...video, description: meta.description, transcript: meta.transcript, pdfText, documentText },
         manualTranscript,
       });
-      const pass2Raw = await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs), [], env);
+      const pass2Raw = provider === 'arena'
+        ? await callArena(usedModel || arenaModel(env), auditPrompt, Math.min(12000, remainingMs), [], env)
+        : await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, Math.min(12000, remainingMs), [], env);
       const pass2Parsed = parseJsonLoose(pass2Raw);
       if (pass2Parsed && pass2Parsed.refinedStrategy && typeof pass2Parsed.refinedStrategy === 'object') {
         const refined = sanitizeStrategy(pass2Parsed.refinedStrategy, ctx);
@@ -1554,6 +1592,7 @@ async function extractSingle(body, env, options = {}) {
 
   return jsonResponse({
     version: VERSION,
+    provider,
     sourceBreakdown,
     activePromptVersion: evoResult.activePromptVersion,
     autoRolledBack: evoResult.autoRolledBack,
@@ -2467,12 +2506,13 @@ export default {
         version: VERSION,
         status: 'ok',
         hasGeminiKey: Boolean(env.GEMINI_API_KEY),
+        hasArenaKey: hasArenaKey(env),
         hasYoutubeApiKey: Boolean(env.YOUTUBE_API_KEY),
         hasLearningKv: hasKv(env),
         model: PRIMARY_MODEL,
         fallbackModels: MODELS.slice(1),
         endpoints: [
-          'GET /', 'POST /api/extract-strategy', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
+          'GET /', 'POST /api/extract-strategy', 'POST /api/extract-strategy-arena', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
           'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
@@ -2665,6 +2705,16 @@ export default {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try {
         return await handleExtract(request, env);
+      } catch (e) {
+        return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
+      }
+    }
+
+    // Arena API(api.arena.ai) 테스트 전용 경로 — 기본 Gemini 경로(/api/extract-strategy)는 그대로 유지
+    if (url.pathname === '/api/extract-strategy-arena') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try {
+        return await handleExtract(request, env, 'arena');
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }

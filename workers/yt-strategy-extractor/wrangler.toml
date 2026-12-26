@@ -24,3 +24,5 @@ crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5"]
 # Secrets (코드에 직접 적지 말고 Cloudflare Dashboard 또는 wrangler secret put 으로만 등록):
 # - GEMINI_API_KEY (필수 — 이미 등록됨)
 # - YOUTUBE_API_KEY (선택 — 권장)
+# - ARENA_API_KEY (선택 — 테스트 전용 라우트 POST /api/extract-strategy-arena 에서만 사용, 기본 Gemini 경로는 그대로)
+# - ARENA_MODEL (선택 — 기본 arena-auto, 예: gemini-3.8-flash)

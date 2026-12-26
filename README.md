@@ -20,6 +20,12 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 2. **Pages 켜기**: GitHub 저장소 **Settings → Pages → Source**에서 **GitHub Actions**를 선택하면 자동 배포(`.github/workflows/deploy-pages.yml`)가 실행됩니다.
 3. **휴대폰·PC 앱 설치**: 배포된 주소(`https://<아이디>.github.io/<저장소명>/`)를 Chrome/Safari로 열고 **“홈 화면에 추가”** 또는 **“앱 설치”**를 누릅니다.
 
+## (선택) Arena API 테스트 경로
+- 기본 매매법 분석은 기존대로 `POST /api/extract-strategy`(Gemini) 를 씁니다. 기본 경로는 바뀌지 않습니다.
+- `ARENA_API_KEY` Secret 을 등록하면 테스트 전용 `POST /api/extract-strategy-arena` 가 열립니다. Arena API(OpenAI 호환 `https://api.arena.ai/v1/chat/completions`)를 같은 프롬프트·같은 JSON 스키마로 호출해 결과를 비교할 수 있습니다.
+- 모델은 `ARENA_MODEL` Secret/변수로 지정합니다(미지정 시 `arena-auto`). 예: `gemini-3.8-flash`, `claude-haiku-5-5`.
+- Arena API 는 선불 크레딧제입니다. 크레딧이 없으면 402 를 돌려주며 이 경로는 `arena_credits_exhausted` 로 응답합니다(자동 충전·과금 없음).
+
 ## (선택) Cloudflare Worker v7.1 재배포
 PDF·문서 단독 분석과 멀티모달 분석까지 완전히 켜려면 아래 명령으로 Worker를 재배포하세요(키는 `wrangler secret put`으로만 등록):
 ```bash
