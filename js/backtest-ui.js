@@ -172,9 +172,13 @@
         var confLine = document.createElement('p');
         confLine.className = 'field-hint';
         var cmeta = conf.meta || {};
-        confLine.textContent = '상태 ' + (conf.validationStatus || '-') + ' · 표본외 거래 ' + (Number(cmeta.oosTrades) || 0) + '건'
-          + ' · 필터 반영 ' + (Number(cmeta.filterCoveragePct) || 0) + '%'
-          + ' · 데이터 충족 ' + (Number(cmeta.dataCompletenessPct) || 0) + '%'
+        // [v22.2] 미제공(null/undefined) 값과 실제 0을 구분해 표시한다.
+        var numText = function (v, suffix) { return (v === null || v === undefined || !Number.isFinite(Number(v))) ? '-' : (Number(v) + (suffix || '')); };
+        var scoreText = (conf.score === null || conf.score === undefined || !Number.isFinite(Number(conf.score))) ? '-' : String(conf.score);
+        confHead.textContent = '백테스트 신뢰도 ' + scoreText + '/100점 · ' + (conf.label || conf.validationStatus || '');
+        confLine.textContent = '상태 ' + (conf.validationStatus || '-') + ' · 표본외 거래 ' + numText(cmeta.oosTrades, '건')
+          + ' · 필터 반영 ' + numText(cmeta.filterCoveragePct, '%')
+          + ' · 데이터 충족 ' + numText(cmeta.dataCompletenessPct, '%')
           + (Array.isArray(conf.invalidReasons) && conf.invalidReasons.length ? ' · 사유: ' + conf.invalidReasons.join(', ') : '');
         confBox.appendChild(confLine);
       } else {

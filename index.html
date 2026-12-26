@@ -4444,7 +4444,8 @@
           var exChip = h('span', 'sc-chip', info.label);
           exChip.title = info.hint;
           gchips.appendChild(exChip);
-          if (ex.blockers && ex.blockers.length) gchips.appendChild(h('span', 'sc-chip', '보완: ' + ex.blockers.slice(0, 4).map(blockerLabel).join(', ')));
+          var blockers = Array.isArray(ex.blockers) ? ex.blockers : (typeof ex.blockers === 'string' && ex.blockers ? [ex.blockers] : []);
+          if (blockers.length) gchips.appendChild(h('span', 'sc-chip', '보완: ' + blockers.slice(0, 4).map(blockerLabel).join(', ')));
         }
         if (rc && rc.verified !== false && rc.rr1 !== null && rc.rr1 !== undefined) {
           gchips.appendChild(h('span', 'sc-chip', '손익비 1:' + rc.rr1 + (rc.rr2 ? ' / 1:' + rc.rr2 : '') + ' · 손익분기 승률 ' + rc.breakevenWinRatePct + '%'));
@@ -4497,8 +4498,10 @@
 
         // [v22.1] 서버 진단(실행적격성·손익비·파라미터 출처) 안전 표시
         if (typeof renderStrategyGuardBox === 'function') {
-          var guardBox = renderStrategyGuardBox(st);
-          if (guardBox) card.appendChild(guardBox);
+          try {
+            var guardBox = renderStrategyGuardBox(st);
+            if (guardBox) card.appendChild(guardBox);
+          } catch (guardErr) { console.warn('전략 안전 진단 표시 생략:', guardErr); }
         }
 
         var notes = normalizeNotes(status);
@@ -5596,19 +5599,36 @@
         setNotice('libStatus', 'ok', '기존 항목을 열었습니다. 조건을 적용하려면 ‘불러오기’를 눌러 주세요.');
       }
 
+      function saveCandidatePreWarnings(candSt) {
+        var preWarn = [];
+        var exInfo = executabilityInfo(candSt && candSt.executability);
+        if (exInfo && candSt.executability && candSt.executability.level !== 'executable') preWarn.push('실행적격성 ' + exInfo.label);
+        if (candSt && candSt.riskCheck && candSt.riskCheck.level === 'high') preWarn.push('손익비 위험(1:' + candSt.riskCheck.rr1 + ', 손익분기 승률 ' + candSt.riskCheck.breakevenWinRatePct + '%)');
+        return preWarn;
+      }
+
       function refreshSaveDuplicates() {
         var tools = window.YTStrategyDuplicates, panel = $('saveDuplicatePanel'), list = $('saveDuplicateList'), confirm = $('confirmSaveBtn');
         if (!tools || !panel || !list) return [];
-        // [v22.1] 이 분석을 자동 저장한 자기 사본은 중복 경고 대상에서 제외한다(편집 후 자기 사본과의 가짜 차이 방지).
-        var dupPool = typeof tools.excludeAutoSaved === 'function'
-          ? tools.excludeAutoSaved(state.savedStrategies, state.autoSavedItemId)
-          : state.savedStrategies;
-        var matches = tools.findDuplicates(saveCandidate(), dupPool);
+        var candidate = saveCandidate();
+        var preWarn = saveCandidatePreWarnings(candidate.strategy);
+        // [v22.2] 자동 저장 자기 사본은 "편집했을 때만" 비교 대상에서 뺀다.
+        //  - 편집 전 그대로면 기존처럼 '이미 저장됨' 경고를 유지하고, 편집 후에는 자기 사본과의 가짜 차이 표시를 막는다.
+        var pool = state.savedStrategies;
+        var autoItem = state.autoSavedItemId
+          ? state.savedStrategies.filter(function (it) { return it && it.id === state.autoSavedItemId; })[0]
+          : null;
+        if (autoItem && typeof tools.excludeAutoSaved === 'function') {
+          var selfMatch = tools.findDuplicates(candidate, [autoItem]).some(function (m) { return m.kind === 'duplicate'; });
+          if (!selfMatch) pool = tools.excludeAutoSaved(state.savedStrategies, state.autoSavedItemId);
+        }
+        var matches = tools.findDuplicates(candidate, pool);
         state.saveDuplicates = matches;
-        if (!matches.length) { clearSaveDuplicates(); return matches; }
+        // 중복이 없어도 저장 전 위험 경고가 있으면 패널을 보여 준다(L3-03).
+        if (!matches.length && !preWarn.length) { clearSaveDuplicates(); return matches; }
         panel.classList.remove('hidden');
         list.innerHTML = '';
-        if (confirm) confirm.textContent = '중복 확인 후 저장';
+        if (confirm) confirm.textContent = matches.length ? '중복 확인 후 저장' : '보관함에 저장';
         matches.forEach(function (match) {
           var item = match.item, st = item.strategy || {};
           var row = h('div', 'save-duplicate-item');
@@ -5635,11 +5655,6 @@
           list.appendChild(row);
         });
         // [v22.1] 저장 전 안전 진단 경고(실행적격성·손익비)를 같은 패널에 표시
-        var candSt = saveCandidate().strategy || {};
-        var preWarn = [];
-        var candEx = executabilityInfo(candSt.executability);
-        if (candEx && candSt.executability && candSt.executability.level !== 'executable') preWarn.push('실행적격성 ' + candEx.label);
-        if (candSt.riskCheck && candSt.riskCheck.level === 'high') preWarn.push('손익비 위험(1:' + candSt.riskCheck.rr1 + ', 손익분기 승률 ' + candSt.riskCheck.breakevenWinRatePct + '%)');
         if (preWarn.length) list.appendChild(h('div', 'field-hint', '저장 전 확인: ' + preWarn.join(' · ')));
         return matches;
       }
@@ -5762,7 +5777,9 @@
           return r.json().catch(function () { return {}; }).then(function (data) {
             if (r.ok && (!data || data.ok !== false) && data && data.id) {
               item.id = data.id;
-              if (state.autoSavedItemRef === item) { state.autoSavedItemId = data.id; job.autoSavedItemId = data.id; }
+              // [v22.2] 서버 ID는 job에 항상 반영하고, 전역 선택 상태는 현재 그 항목을 추적 중일 때만 갱신한다.
+              job.autoSavedItemId = data.id;
+              if (state.autoSavedItemRef === item) state.autoSavedItemId = data.id;
               persistLibraryLocal();
             }
           });
