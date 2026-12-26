@@ -78,7 +78,8 @@ test('Zero-Overnight 청산: 실제 가상계좌(paper_account_v1)의 단타만 
 });
 
 test('안전장치: 킬스위치 KV 조회 실패는 fail-closed(503)로 주문을 차단한다', async () => {
-  const store = kv({}, { getThrows: true });
+  // v22.1: 전역 인증 가드도 fail-closed이므로 킬스위치 키만 실패하도록 지정한다.
+  const store = kv({}, { getFailKeys: ['trade_kill_switch'] });
   const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', price: 10000, quantity: 1 }), { LEARNING_KV: store });
   const data = await res.json();
   assert.equal(res.status, 503);

@@ -41,6 +41,18 @@ async function kvPut(env, key, val) {
   }
 }
 
+/** [v22.1] 보안 설정 조회용 strict KV — 키 부재(null)와 조회·파싱 오류를 구분한다(fail-closed 판단용). */
+async function kvGetStrict(env, key, fallback = null) {
+  if (!hasKv(env)) return { ok: true, value: fallback, hasStore: false };
+  try {
+    const raw = await env.LEARNING_KV.get(key);
+    if (!raw) return { ok: true, value: fallback, hasStore: true };
+    return { ok: true, value: JSON.parse(raw), hasStore: true };
+  } catch (e) {
+    return { ok: false, value: fallback, hasStore: true, error: String(e?.message || e).slice(0, 120) };
+  }
+}
+
 function bytesToBase64(bytes) {
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
@@ -67,12 +79,17 @@ async function getMasterSecretString(env) {
   if (env && env.APP_AUTH_SECRET && String(env.APP_AUTH_SECRET).length >= 16) {
     return String(env.APP_AUTH_SECRET);
   }
-  const stored = await kvGet(env, AUTH_SECRET_KEY, null);
+  // [v22.1] 조회 오류를 '최초 실행'으로 오인해 새 시크릿으로 교체(기존 JWT·암호문 전부 무효화)하지 않는다.
+  const res = await kvGetStrict(env, AUTH_SECRET_KEY, null);
+  if (!res.ok) throw new Error('auth_secret_unavailable');
+  const stored = res.value;
   if (stored && stored.secret) return stored.secret;
+  if (!hasKv(env)) throw new Error('auth_secret_unavailable');
   const rand = new Uint8Array(32);
   crypto.getRandomValues(rand);
   const secret = bytesToBase64(rand);
-  await kvPut(env, AUTH_SECRET_KEY, { secret, createdAt: new Date().toISOString() });
+  const saved = await kvPut(env, AUTH_SECRET_KEY, { secret, createdAt: new Date().toISOString() });
+  if (!saved) throw new Error('auth_secret_store_failed');
   return secret;
 }
 
@@ -156,7 +173,12 @@ export async function verifyRequestToken(request, env, expectedPinVersion) {
 
 /** 보호 API 인증 가드 — 잠금이 켜져 있을 때만 JWT 강제 검증 */
 export async function requireAuthIfEnabled(request, env, jsonResponse) {
-  const cfg = await kvGet(env, AUTH_CONFIG_KEY, { enabled: false });
+  const cfgRes = await kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false });
+  // [v22.1] 인증 설정을 읽지 못하면 '잠금 미설정'으로 간주하던 fail-open을 차단한다.
+  if (!cfgRes.ok) {
+    return jsonResponse({ error: 'auth_config_unavailable', message: '🔐 보안 설정을 확인할 수 없어 요청을 차단했습니다. 잠시 후 다시 시도해 주세요.' }, 503);
+  }
+  const cfg = cfgRes.value;
   if (!cfg || !cfg.enabled) return null; // 미설정 시 기존 사용성 100% 유지
   const check = await verifyRequestToken(request, env, cfg.version || 1);
   if (check.valid) return null;
@@ -169,10 +191,13 @@ export async function requireAuthIfEnabled(request, env, jsonResponse) {
 
 /** GET /api/auth/status */
 export async function handleAuthStatus(request, env, jsonResponse) {
-  const [cfg, lock] = await Promise.all([
-    kvGet(env, AUTH_CONFIG_KEY, { enabled: false, version: 1 }),
-    kvGet(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 }),
+  const [cfgRes, lockRes] = await Promise.all([
+    kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false, version: 1 }),
+    kvGetStrict(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 }),
   ]);
+  if (!cfgRes.ok) return jsonResponse({ error: 'auth_config_unavailable', message: '보안 설정 상태를 확인하지 못했습니다.' }, 503);
+  const cfg = cfgRes.value;
+  const lock = lockRes.ok ? lockRes.value : { fails: 0, lockedUntil: 0 };
   const enabled = Boolean(cfg && cfg.enabled);
   let unlocked = !enabled;
   if (enabled) {
@@ -191,6 +216,38 @@ export async function handleAuthStatus(request, env, jsonResponse) {
   });
 }
 
+/** [v22.1] PIN 검증 + 실패 횟수/ 잠금 공통 처리 (login·setup·disable 모두 같은 브루트포스 방어 적용) */
+async function verifyPinWithLockout(env, cfg, lock, pin) {
+  const now = Date.now();
+  if (lock && lock.lockedUntil > now) {
+    const mins = Math.max(1, Math.ceil((lock.lockedUntil - now) / 60000));
+    return {
+      ok: false, status: 429, error: 'too_many_attempts', lockedUntil: lock.lockedUntil,
+      message: `🚨 PIN 5회 연속 오입력으로 약 ${mins}분간 잠겼습니다. 잠시 후 다시 시도해 주세요.`,
+    };
+  }
+  let matched = false;
+  try {
+    const calc = await hashPin(pin, base64ToBytes(cfg.salt));
+    matched = timingSafeEqual(calc, base64ToBytes(cfg.hash));
+  } catch { matched = false; }
+  if (matched) return { ok: true };
+
+  const fails = (Number(lock?.fails) || 0) + 1;
+  const lockedUntil = fails >= MAX_FAILED_ATTEMPTS ? (now + LOCKOUT_MS) : 0;
+  await kvPut(env, AUTH_LOCKOUT_KEY, { fails: lockedUntil ? 0 : fails, lockedUntil });
+  return {
+    ok: false,
+    status: lockedUntil ? 429 : 401,
+    error: lockedUntil ? 'too_many_attempts' : 'wrong_pin',
+    lockedUntil: lockedUntil || null,
+    remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - fails),
+    message: lockedUntil
+      ? '🚨 PIN 5회 오입력으로 15분간 보안 잠금되었습니다.'
+      : `PIN이 올바르지 않습니다. (남은 시도: ${MAX_FAILED_ATTEMPTS - fails}회)`,
+  };
+}
+
 /** POST /api/auth/setup — PIN 최초 등록 또는 변경 */
 export async function handleAuthSetup(request, env, jsonResponse) {
   let body;
@@ -202,17 +259,20 @@ export async function handleAuthSetup(request, env, jsonResponse) {
     return jsonResponse({ error: 'invalid_pin', message: '보안 PIN(비밀번호)은 4자~20자 사이로 입력해 주세요.' }, 400);
   }
 
-  const cfg = await kvGet(env, AUTH_CONFIG_KEY, { enabled: false, version: 0 });
+  const cfgRes = await kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false, version: 0 });
+  if (!cfgRes.ok) return jsonResponse({ error: 'auth_config_unavailable', message: '🔐 보안 설정을 읽지 못해 PIN 변경을 거부했습니다.' }, 503);
+  const cfg = cfgRes.value;
   if (cfg && cfg.enabled) {
     // 이미 잠금이 켜져 있다면 현재 PIN 또는 유효 토큰 검증 필수
     const checkTok = await verifyRequestToken(request, env, cfg.version || 1);
-    let currentOk = false;
-    if (currentPin && cfg.salt && cfg.hash) {
-      const calc = await hashPin(currentPin, base64ToBytes(cfg.salt));
-      currentOk = timingSafeEqual(calc, base64ToBytes(cfg.hash));
-    }
-    if (!currentOk && !checkTok.valid) {
-      return jsonResponse({ error: 'invalid_current_pin', message: '현재 PIN이 일치하지 않습니다.' }, 401);
+    if (!checkTok.valid) {
+      if (!currentPin) return jsonResponse({ error: 'invalid_current_pin', message: '현재 PIN이 일치하지 않습니다.' }, 401);
+      const lockRes = await kvGetStrict(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
+      const lock = lockRes.ok ? lockRes.value : { fails: 0, lockedUntil: 0 };
+      const pinCheck = await verifyPinWithLockout(env, cfg, lock, currentPin);
+      if (!pinCheck.ok) {
+        return jsonResponse({ error: pinCheck.error, remainingAttempts: pinCheck.remainingAttempts, lockedUntil: pinCheck.lockedUntil || null, message: pinCheck.message }, pinCheck.status);
+      }
     }
   }
 
@@ -221,16 +281,22 @@ export async function handleAuthSetup(request, env, jsonResponse) {
   const hash = await hashPin(newPin, salt);
   const nextVersion = (Number(cfg?.version) || 0) + 1;
 
-  await kvPut(env, AUTH_CONFIG_KEY, {
+  // [v22.1] 설정 저장 실패를 성공으로 응답하지 않는다(저장 확인 전 토큰 발급 금지).
+  const savedCfg = await kvPut(env, AUTH_CONFIG_KEY, {
     enabled: true,
     version: nextVersion,
     salt: bytesToBase64(salt),
     hash: bytesToBase64(hash),
     updatedAt: new Date().toISOString(),
   });
+  if (!savedCfg) {
+    return jsonResponse({ ok: false, error: 'auth_store_failed', message: '보안 설정을 저장하지 못해 PIN 변경을 취소했습니다.' }, 503);
+  }
   await kvPut(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
 
-  const token = await issueJwt(env, nextVersion);
+  let token = '';
+  try { token = await issueJwt(env, nextVersion); }
+  catch (e) { return jsonResponse({ ok: false, error: 'auth_secret_unavailable', message: '보안 서명 키를 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.' }, 503); }
   return jsonResponse({
     ok: true,
     enabled: true,
@@ -245,43 +311,33 @@ export async function handleAuthLogin(request, env, jsonResponse) {
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
   const pin = String(body?.pin || '').trim();
 
-  const [cfg, lock] = await Promise.all([
-    kvGet(env, AUTH_CONFIG_KEY, { enabled: false }),
-    kvGet(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 }),
+  const [cfgRes, lockRes] = await Promise.all([
+    kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false }),
+    kvGetStrict(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 }),
   ]);
+  // [v22.1] 설정 조회 실패 시 '잠금 없음'으로 통과시키지 않는다.
+  if (!cfgRes.ok) return jsonResponse({ error: 'auth_config_unavailable', message: '🔐 보안 설정을 확인할 수 없어 잠시 후 다시 시도해 주세요.' }, 503);
+  const cfg = cfgRes.value;
+  const lock = lockRes.ok ? lockRes.value : { fails: 0, lockedUntil: 0 };
 
   if (!cfg || !cfg.enabled) {
     return jsonResponse({ ok: true, enabled: false, message: '보안 잠금이 설정되어 있지 않습니다.' });
   }
 
-  const now = Date.now();
-  if (lock && lock.lockedUntil > now) {
-    const mins = Math.max(1, Math.ceil((lock.lockedUntil - now) / 60000));
+  const pinCheck = await verifyPinWithLockout(env, cfg, lock, pin);
+  if (!pinCheck.ok) {
     return jsonResponse({
-      error: 'too_many_attempts',
-      lockedUntil: lock.lockedUntil,
-      message: `🚨 PIN 5회 연속 오입력으로 약 ${mins}분간 잠겼습니다. 잠시 후 다시 시도해 주세요.`,
-    }, 429);
-  }
-
-  const calc = await hashPin(pin, base64ToBytes(cfg.salt));
-  const matched = timingSafeEqual(calc, base64ToBytes(cfg.hash));
-  if (!matched) {
-    const fails = (Number(lock?.fails) || 0) + 1;
-    const lockedUntil = fails >= MAX_FAILED_ATTEMPTS ? (now + LOCKOUT_MS) : 0;
-    await kvPut(env, AUTH_LOCKOUT_KEY, { fails: lockedUntil ? 0 : fails, lockedUntil });
-    return jsonResponse({
-      error: 'wrong_pin',
-      remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - fails),
-      lockedUntil: lockedUntil || null,
-      message: lockedUntil
-        ? '🚨 PIN 5회 오입력으로 15분간 보안 잠금되었습니다.'
-        : `PIN이 올바르지 않습니다. (남은 시도: ${MAX_FAILED_ATTEMPTS - fails}회)`,
-    }, lockedUntil ? 429 : 401);
+      error: pinCheck.error,
+      remainingAttempts: pinCheck.remainingAttempts,
+      lockedUntil: pinCheck.lockedUntil || null,
+      message: pinCheck.message,
+    }, pinCheck.status);
   }
 
   await kvPut(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
-  const token = await issueJwt(env, cfg.version || 1);
+  let token = '';
+  try { token = await issueJwt(env, cfg.version || 1); }
+  catch (e) { return jsonResponse({ ok: false, error: 'auth_secret_unavailable', message: '보안 서명 키를 준비하지 못했습니다. 잠시 후 다시 시도해 주세요.' }, 503); }
   return jsonResponse({
     ok: true,
     enabled: true,
@@ -295,15 +351,25 @@ export async function handleAuthDisable(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
   const currentPin = String(body?.currentPin || '').trim();
-  const cfg = await kvGet(env, AUTH_CONFIG_KEY, { enabled: false });
+  const [cfgRes, lockRes] = await Promise.all([
+    kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false }),
+    kvGetStrict(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 }),
+  ]);
+  if (!cfgRes.ok) return jsonResponse({ error: 'auth_config_unavailable', message: '🔐 보안 설정을 확인할 수 없어 잠시 후 다시 시도해 주세요.' }, 503);
+  const cfg = cfgRes.value;
+  const lock = lockRes.ok ? lockRes.value : { fails: 0, lockedUntil: 0 };
   if (!cfg || !cfg.enabled) {
     return jsonResponse({ ok: true, enabled: false, message: '이미 보안 잠금이 해제되어 있습니다.' });
   }
-  const calc = await hashPin(currentPin, base64ToBytes(cfg.salt));
-  if (!timingSafeEqual(calc, base64ToBytes(cfg.hash))) {
-    return jsonResponse({ error: 'wrong_pin', message: '현재 PIN이 일치하지 않아 잠금을 해제할 수 없습니다.' }, 401);
+  // [v22.1] disable도 login과 같은 실패 횟수·잠금 정책을 적용한다(PIN 무차별 대입 차단).
+  const pinCheck = await verifyPinWithLockout(env, cfg, lock, currentPin);
+  if (!pinCheck.ok) {
+    return jsonResponse({ error: pinCheck.error, remainingAttempts: pinCheck.remainingAttempts, lockedUntil: pinCheck.lockedUntil || null, message: pinCheck.message }, pinCheck.status);
   }
-  await kvPut(env, AUTH_CONFIG_KEY, { enabled: false, version: (Number(cfg.version) || 1) + 1, updatedAt: new Date().toISOString() });
+  const savedCfg = await kvPut(env, AUTH_CONFIG_KEY, { enabled: false, version: (Number(cfg.version) || 1) + 1, updatedAt: new Date().toISOString() });
+  if (!savedCfg) {
+    return jsonResponse({ ok: false, error: 'auth_store_failed', message: '잠금 해제 상태를 저장하지 못했습니다. 기존 잠금이 유지됩니다.' }, 503);
+  }
   await kvPut(env, AUTH_LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
   return jsonResponse({ ok: true, enabled: false, message: '🔓 개인 보안 잠금이 해제되었습니다.' });
 }

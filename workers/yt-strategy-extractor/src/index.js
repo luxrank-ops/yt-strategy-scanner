@@ -339,6 +339,52 @@ async function kvPutJson(kv, key, value) {
   }
 }
 
+/** [v22.1] 쓰기 경로용 엄격 조회 — 키 부재(null)와 조회·파싱 오류를 구분한다. */
+async function kvGetJsonStrict(kv, key, fallback = null) {
+  if (!kv) return { ok: true, value: fallback, hasStore: false };
+  try {
+    const raw = await kv.get(key);
+    if (raw === null || raw === undefined || raw === '') return { ok: true, value: fallback, hasStore: true };
+    return { ok: true, value: JSON.parse(raw), hasStore: true };
+  } catch (e) {
+    return { ok: false, value: fallback, hasStore: true, error: String(e?.message || e).slice(0, 120) };
+  }
+}
+
+/**
+ * [v22.1] 보관함 변경 직렬화(best-effort 락). Workers KV에는 원자적 CAS가 없으므로
+ * 짧은 락을 두고 획득 재확인 후 read-modify-write를 실행한다. 실패 시 { lockError: true }.
+ * (강한 일관성이 필요하면 Durable Object로 이전하는 것이 정본 해법이다.)
+ */
+async function withLibraryLock(env, fn) {
+  const kv = env.LEARNING_KV;
+  if (!hasKv(env)) return fn();
+  const lockKey = 'saved_strategies_lock_v1';
+  const token = `lk_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const cur = await kvGetJsonStrict(kv, lockKey, null);
+    if (!cur.ok) return { lockError: true };
+    const held = cur.value && cur.value.ts && (Date.now() - cur.value.ts) < 5000;
+    if (!held) {
+      const putOk = await kvPutJson(kv, lockKey, { token, ts: Date.now() });
+      if (!putOk) return { lockError: true };
+      const verify = await kvGetJsonStrict(kv, lockKey, null);
+      if (verify.ok && verify.value && verify.value.token === token) {
+        try {
+          return await fn();
+        } finally {
+          try {
+            const rel = await kvGetJsonStrict(kv, lockKey, null);
+            if (rel.ok && rel.value && rel.value.token === token) await kv.put(lockKey, JSON.stringify({ token: '', ts: 0 }));
+          } catch { /* 락 해제 실패는 TTL(5초)로 자연 만료 */ }
+        }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 75 + attempt * 50));
+  }
+  return { lockError: true };
+}
+
 function mergeLessons(existing, newItems, maxItems = MAX_LESSONS) {
   const out = [];
   const seen = new Set();
@@ -482,8 +528,9 @@ async function saveLearningUpdate(env, { videoId, author, strategy, hasTranscrip
     }));
   }
 
-  await Promise.all(tasks);
-  return true;
+  // [v22.1] 개별 저장 결과를 확인해 실패를 성공으로 보고하지 않는다.
+  const results = await Promise.all(tasks);
+  return results.every(Boolean);
 }
 
 // 문서의 줄·표 구분을 유지하고, 긴 문서는 파일별로 고르게 샘플링합니다.
@@ -1007,10 +1054,12 @@ function buildPrompt({ video, manualTranscript, learning }) {
   "confidenceScore": 정수 0~100,
   "conflicts": ["유튜브·PDF·문서·이미지 사이 상충되는 수치/조건 (없으면 빈 배열)"],
   "missingInfo": ["영상·첨부 자료에서 확인되지 않은 항목 목록"],
-  "notes": [{"level": "확정 | 추정 | 미확인", "text": "근거 한 줄"}]
+  "notes": [{"level": "확정 | 추정 | 미확인", "text": "근거 한 줄"}],
+  "paramQuotes": {"stopLossPct": "", "sellTargetPct": "", "takeProfitPct": "", "rsiMin": "", "rsiMax": "", "volumeRatio": "", "buyBandPct": ""}
 }`);
   parts.push('');
   parts.push('반-환각 및 출처 구분 규칙: 원문에 직접 등장한 수치만 "확정"으로 적고, 문서·이미지 수치를 영상에서 말한 것처럼 섞지 말고 출처(영상/PDF/문서/이미지/미확인)를 구분하세요. 두 소스가 다르면 conflicts 배열에 기록하세요.');
+  parts.push('인용 규칙(paramQuotes): stopLossPct·sellTargetPct·takeProfitPct·rsiMin·rsiMax·volumeRatio·buyBandPct 각각에 대해 그 수치의 근거가 된 원문 문장을 원문 그대로(숫자 포함, 200자 이내) 복사해 넣으세요. 원문에 근거가 없으면 해당 값을 빈 문자열로 두고, 숫자를 지어내지 마세요.');
   return parts.join('\n');
 }
 
@@ -1171,10 +1220,22 @@ function sanitizeStrategy(raw, ctx) {
 
   // [v22.0 파라미터 가드] 결측(빈 값·0 이하)과 LLM 값·원문 인용 값을 구분하고 출처(paramMeta)를 남긴다.
   // 기존처럼 결측이 클램프 하한(손절 1% · 1차 익절 1%)으로 붕괴하던 문제를 막는다.
+  // [v22.1] 모델이 제시한 원문 인용(paramQuotes)을 실제 원문과 대조해 인정된 경우에만 출처를 'source'로 올린다.
+  const normWs = (x) => String(x || '').replace(/\s+/g, ' ').trim();
+  const sourceNorm = normWs(sourceText);
+  const rawQuotes = r.paramQuotes && typeof r.paramQuotes === 'object' && !Array.isArray(r.paramQuotes) ? r.paramQuotes : {};
+  const verifiedQuote = (field) => {
+    const q = normWs(rawQuotes[field]).slice(0, 200);
+    if (q.length < 2 || !sourceNorm.includes(q)) return '';
+    return q;
+  };
   const resolve = (field, rawValue, min, max, fallback, round, allowNegative = false) => {
     const parsed = parseOptionalNumber(rawValue, { allowNegative });
-    const quoted = parsed !== null && valueQuotedInSource(sourceText, field, parsed);
-    return resolveParam(rawValue, { min, max, fallback, quoted, round, allowNegative });
+    const quote = verifiedQuote(field);
+    const quoted = parsed !== null && (valueQuotedInSource(sourceText, field, parsed) || (quote && valueQuotedInSource(quote, field, parsed)));
+    const resolved = resolveParam(rawValue, { min, max, fallback, quoted, round, allowNegative });
+    if (quote && resolved.origin === 'source') resolved.quote = quote.slice(0, 120);
+    return resolved;
   };
   const rParam = {
     rsiMin: resolve('rsiMin', r.rsiMin, 5, 90, 40, Math.round),
@@ -1285,7 +1346,7 @@ function sanitizeStrategy(raw, ctx) {
   }
   strategy.conditionEvidence = finalEvidence;
   // [v22.0] 파라미터 출처 메타 + 손익비/실행적격성 진단(값은 바꾸지 않는다)
-  strategy.paramMeta = Object.fromEntries(Object.entries(rParam).map(([key, v]) => [key, { origin: v.origin, rawValue: v.rawValue, clamped: Boolean(v.clamped) }]));
+  strategy.paramMeta = Object.fromEntries(Object.entries(rParam).map(([key, v]) => [key, { origin: v.origin, rawValue: v.rawValue, clamped: Boolean(v.clamped), ...(v.quote ? { quote: v.quote } : {}) }]));
   strategy.riskCheck = assessRiskReward(strategy);
   strategy.executability = classifyExecutability(strategy);
   return { strategy, notes };
@@ -1479,15 +1540,21 @@ async function extractSingle(body, env, options = {}) {
 
   let rawText = '', usedModel = '', errors = [];
   const candidateModels = provider === 'arena' ? [arenaModel(env)] : MODELS;
+  // [v22.1] 메타데이터 수집에 쓴 시간도 차감해 Pass 1 시도마다 남은 전체 예산(23초) 안에서 타임아웃을 잡는다.
+  const PASS1_RESERVE_MS = 2500;
+  const remainingForPass1 = () => TOTAL_BUDGET_MS - (Date.now() - startedAt) - PASS1_RESERVE_MS;
   for (const model of candidateModels) {
     for (let attempt = 1; attempt <= 2; attempt++) {
+      const callBudget = remainingForPass1();
+      if (callBudget < 4000) { errors.push(`${model}#${attempt}: budget_exhausted`); break; }
+      const callTimeout = Math.min(20000, callBudget);
       try {
         const pdfParts = provider === 'arena' ? [] : pdfFiles.map((pf) => ({ inlineData: { mimeType: 'application/pdf', data: pf.base64 } }));
         const imgParts = imageFiles.map((im) => ({ inlineData: { mimeType: im.mimeType, data: im.base64 } }));
         const mediaParts = pdfParts.concat(imgParts);
         rawText = provider === 'arena'
-          ? await callArena(model, pass1Prompt, 20000, mediaParts, env)
-          : await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, 20000, mediaParts, env);
+          ? await callArena(model, pass1Prompt, callTimeout, mediaParts, env)
+          : await callGemini(model, env.GEMINI_API_KEY, pass1Prompt, callTimeout, mediaParts, env);
         usedModel = model;
         break;
       } catch (e) {
@@ -1552,7 +1619,8 @@ async function extractSingle(body, env, options = {}) {
     captionLang: meta.captionLang,
     captionKind: meta.captionKind,
     videoId: videoId || '',
-    sourceText: [manualTranscript, meta.description, meta.transcript, pdfText, documentText].filter(Boolean).join('\n').slice(0, 24000),
+    // [v22.1] 프롬프트에 실제로 전달한 샘플(자막·PDF·문서)이 인용 검증에서 잘려 빠지지 않도록 상한을 넓힌다.
+    sourceText: [manualTranscript, meta.description, meta.transcript, pdfText, documentText].filter(Boolean).join('\n').slice(0, 120000),
   };
 
   let { strategy, notes } = sanitizeStrategy(parsed, ctx);
@@ -1581,8 +1649,14 @@ async function extractSingle(body, env, options = {}) {
         : await callGemini(usedModel || PRIMARY_MODEL, env.GEMINI_API_KEY, auditPrompt, pass2Budget.timeoutMs, [], env);
       pass2ElapsedMs = Date.now() - pass2StartedAt;
       const pass2Parsed = parseJsonLoose(pass2Raw);
-      if (pass2Parsed && pass2Parsed.refinedStrategy && typeof pass2Parsed.refinedStrategy === 'object') {
-        const refined = sanitizeStrategy(pass2Parsed.refinedStrategy, ctx);
+      const refinedRaw = pass2Parsed && pass2Parsed.refinedStrategy;
+      const validRefined = Boolean(refinedRaw && typeof refinedRaw === 'object' && !Array.isArray(refinedRaw)
+        && typeof refinedRaw.name === 'string' && refinedRaw.name.trim()
+        && (Array.isArray(refinedRaw.entryConditions) || Array.isArray(refinedRaw.exitConditions) || typeof refinedRaw.summary === 'string'));
+      // [v22.1] 잘린 JSON·빈 객체를 '검수 완료'로 표시하지 않는다 — catch의 로컬 검수 경로로 보낸다.
+      if (!validRefined) throw new Error('pass2_invalid_response');
+      {
+        const refined = sanitizeStrategy(refinedRaw, ctx);
         // [v22.0] Pass 2가 Pass 1의 보정값(기본값·클램프)을 그대로 돌려준 경우 출처를 승계한다.
         // (그대로 두면 기본값으로 채워진 손절·익절이 LLM 값(llm)으로 둔갑해 실행 가능으로 오분류된다.)
         const prevMeta = strategy.paramMeta && typeof strategy.paramMeta === 'object' ? strategy.paramMeta : {};
@@ -2199,8 +2273,15 @@ async function handleGetStrategies(request, env) {
 async function handleSaveStrategy(request, env) {
   let body;
   try { body = await readJsonLimited(request, 65536); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 64KB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
-  if (!body || typeof body !== 'object' || !body.strategy || typeof body.strategy !== 'object') {
+  if (!body || typeof body !== 'object' || Array.isArray(body) || !body.strategy || typeof body.strategy !== 'object' || Array.isArray(body.strategy)) {
     return jsonResponse({ error: 'missing_strategy', message: '저장할 전략(strategy) 데이터가 없습니다.' }, 400);
+  }
+  // [v22.1] 명시적 ID는 손실 변환 없이 전체 형식을 검증한다(문자 제거로 다른 항목을 덮어쓰는 사고 방지).
+  if (body.id !== undefined && body.id !== null && body.id !== '') {
+    const rawId = String(body.id);
+    if (!/^[A-Za-z0-9_-]{1,48}$/.test(rawId)) {
+      return jsonResponse({ error: 'invalid_id', message: '전략 ID는 영문·숫자·밑줄(_)·하이픈(-) 조합 1~48자만 허용합니다.' }, 400);
+    }
   }
   const item = sanitizeSavedItem(body);
   if (!hasKv(env)) {
@@ -2212,70 +2293,84 @@ async function handleSaveStrategy(request, env) {
       message: 'LEARNING_KV가 미바인딩 상태여서 서버 대신 브라우저 보관함에 저장됩니다.',
     });
   }
-  const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
-  const list = Array.isArray(all) ? all : [];
-  const storedCount = list.length;
-  const storedBytes = savedStrategiesByteSize(list);
-  // [v22.0] 저장 시 중복 후보를 경고한다. duplicatePolicy: 'warn'(기본) | 'rejectExact' | 'allow'
-  const duplicatePolicy = String(body?.duplicatePolicy || 'warn').toLowerCase();
-  const duplicateCandidates = duplicatePolicy === 'allow' ? [] : findDuplicateCandidates(item, list.filter((x) => x && x.id !== item.id)).slice(0, 5);
-  if (duplicatePolicy === 'rejectexact') {
-    const exact = duplicateCandidates.find((c) => c.sameSource && c.kind === 'strong');
-    if (exact) {
+
+  const locked = await withLibraryLock(env, async () => {
+    // [v22.1] 조회 실패·손상된 값을 빈 보관함으로 오인해 기존 데이터를 덮어쓰지 않는다.
+    const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+    if (!allRes.ok) {
+      return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    if (allRes.value !== null && !Array.isArray(allRes.value)) {
+      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    const list = Array.isArray(allRes.value) ? allRes.value.slice() : [];
+    const storedCount = list.length;
+    const storedBytes = savedStrategiesByteSize(list);
+    // [v22.0] 저장 시 중복 후보를 경고한다. duplicatePolicy: 'warn'(기본) | 'rejectExact' | 'allow'
+    const duplicatePolicy = String(body?.duplicatePolicy || 'warn').toLowerCase();
+    const duplicateCandidates = duplicatePolicy === 'allow' ? [] : findDuplicateCandidates(item, list.filter((x) => x && x.id !== item.id)).slice(0, 5);
+    if (duplicatePolicy === 'rejectexact') {
+      const exact = duplicateCandidates.find((c) => c.sameSource && c.kind === 'strong');
+      if (exact) {
+        return jsonResponse({
+          ok: false,
+          error: 'duplicate_detected',
+          message: `같은 영상에서 추출된 유사 전략이 이미 보관함에 있습니다(${exact.name}). 기존 항목을 갱신하거나 중복을 확인해 주세요.`,
+          duplicate: exact,
+          duplicateCandidates,
+          count: storedCount,
+        }, 409);
+      }
+    }
+    const idx = list.findIndex((x) => x && x.id === item.id);
+    if (idx >= 0) {
+      item.createdAt = list[idx].createdAt || item.updatedAt;
+      list[idx] = item;
+    } else {
+      item.createdAt = item.updatedAt;
+      list.unshift(item);
+    }
+    // [보관함 상한 해제] 오래된 전략을 잘라내지 않고 전부 보관한다 (예전: list.slice(0, MAX_SAVED_STRATEGIES)).
+    const next = list;
+    const serialized = JSON.stringify(next);
+    const nextBytes = new TextEncoder().encode(serialized).length;
+    if (nextBytes > SAVED_STRATEGIES_KV_HARD_GUARD_BYTES) {
       return jsonResponse({
         ok: false,
-        error: 'duplicate_detected',
-        message: `같은 영상에서 추출된 유사 전략이 이미 보관함에 있습니다(${exact.name}). 기존 항목을 갱신하거나 중복을 확인해 주세요.`,
-        duplicate: exact,
-        duplicateCandidates,
+        error: 'storage_limit_reached',
+        message: `보관함 저장 용량이 Cloudflare KV 단일 값 한도(25MiB)에 근접해(약 ${(nextBytes / (1024 * 1024)).toFixed(1)}MB) 이번 저장을 거부했습니다. 기존 보관함 ${storedCount}건은 그대로 보존됩니다. JSON 백업 후 오래된 항목을 정리하면 다시 저장할 수 있습니다.`,
         count: storedCount,
-      }, 409);
+        storage: buildSavedStorageMeta(storedBytes, storedCount),
+      }, 507);
     }
-  }
-  const idx = list.findIndex((x) => x && x.id === item.id);
-  if (idx >= 0) {
-    item.createdAt = list[idx].createdAt || item.updatedAt;
-    list[idx] = item;
-  } else {
-    item.createdAt = item.updatedAt;
-    list.unshift(item);
-  }
-  // [보관함 상한 해제] 오래된 전략을 잘라내지 않고 전부 보관한다 (예전: list.slice(0, MAX_SAVED_STRATEGIES)).
-  const next = list;
-  const serialized = JSON.stringify(next);
-  const nextBytes = new TextEncoder().encode(serialized).length;
-  if (nextBytes > SAVED_STRATEGIES_KV_HARD_GUARD_BYTES) {
+    try {
+      await env.LEARNING_KV.put('saved_strategies', serialized);
+    } catch (e) {
+      return jsonResponse({
+        ok: false,
+        error: 'storage_write_failed',
+        message: `보관함 저장에 실패했습니다(기존 ${storedCount}건은 그대로 보존): ${String(e?.message || e).slice(0, 200)}`,
+        count: storedCount,
+        storage: buildSavedStorageMeta(storedBytes, storedCount),
+      }, 503);
+    }
     return jsonResponse({
-      ok: false,
-      error: 'storage_limit_reached',
-      message: `보관함 저장 용량이 Cloudflare KV 단일 값 한도(25MiB)에 근접해(약 ${(nextBytes / (1024 * 1024)).toFixed(1)}MB) 이번 저장을 거부했습니다. 기존 보관함 ${storedCount}건은 그대로 보존됩니다. JSON 백업 후 오래된 항목을 정리하면 다시 저장할 수 있습니다.`,
-      count: storedCount,
-      storage: buildSavedStorageMeta(storedBytes, storedCount),
-    }, 507);
-  }
-  try {
-    await env.LEARNING_KV.put('saved_strategies', serialized);
-  } catch (e) {
-    return jsonResponse({
-      ok: false,
-      error: 'storage_write_failed',
-      message: `보관함 저장에 실패했습니다(기존 ${storedCount}건은 그대로 보존): ${String(e?.message || e).slice(0, 200)}`,
-      count: storedCount,
-      storage: buildSavedStorageMeta(storedBytes, storedCount),
-    }, 503);
-  }
-  return jsonResponse({
-    ok: true,
-    hasLearningKv: true,
-    persisted: true,
-    unlimited: true,
-    item: decorateLibraryItem(item),
-    duplicateCandidates,
-    duplicatePolicy,
-    categories: buildCategoriesSummary(next),
-    count: next.length,
-    storage: buildSavedStorageMeta(nextBytes, next.length),
+      ok: true,
+      hasLearningKv: true,
+      persisted: true,
+      unlimited: true,
+      item: decorateLibraryItem(item),
+      duplicateCandidates,
+      duplicatePolicy,
+      categories: buildCategoriesSummary(next),
+      count: next.length,
+      storage: buildSavedStorageMeta(nextBytes, next.length),
+    });
   });
+  if (locked && locked.lockError) {
+    return jsonResponse({ ok: false, error: 'library_busy', message: '보관함이 다른 저장·삭제 요청을 처리 중입니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
+  }
+  return locked;
 }
 
 /** POST /api/strategies/duplicates/preview — 중복 그룹 미리보기(읽기 전용·KV 미변경) */
@@ -2285,7 +2380,9 @@ async function handlePreviewDuplicates(request, env) {
   let list = [];
   let source = 'request';
   if (hasKv(env)) {
-    const stored = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
+    const storedRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+    if (!storedRes.ok) return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 중복 미리보기를 계산할 수 없습니다.' }, 503);
+    const stored = storedRes.value;
     if (Array.isArray(stored) && stored.length) { list = stored; source = 'kv'; }
   }
   if (!list.length && Array.isArray(body?.strategies)) list = body.strategies;
@@ -2311,13 +2408,20 @@ async function handleMergeStrategiesPreview(request, env) {
   try { body = await readJsonLimited(request, 256 * 1024); } catch (e) { return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, e.status || 400); }
   const ids = Array.from(new Set((Array.isArray(body?.ids) ? body.ids : []).map((x) => String(x))));
   if (ids.length < 2) return jsonResponse({ error: 'invalid_ids', message: '병합할 전략 2건 이상의 id가 필요합니다.' }, 400);
+  if (ids.length > 20) return jsonResponse({ error: 'too_many_ids', message: '한 번에 최대 20건까지 병합 미리보기할 수 있습니다.' }, 400);
   let list = [];
   if (hasKv(env)) {
-    const stored = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
-    if (Array.isArray(stored)) list = stored;
+    const storedRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+    if (!storedRes.ok) return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 병합 미리보기를 계산할 수 없습니다.' }, 503);
+    if (Array.isArray(storedRes.value)) list = storedRes.value;
   }
   if (!list.length && Array.isArray(body?.strategies)) list = body.strategies;
   const members = ids.map((id) => list.find((x) => x && x.id === id)).filter(Boolean);
+  // [v22.1] 일부 ID가 사라졌는데 남은 항목만으로 조용히 병합 미리보기를 만들지 않는다.
+  const missingIds = ids.filter((id) => !members.some((m) => m && m.id === id));
+  if (missingIds.length) {
+    return jsonResponse({ error: 'not_found', message: `병합 대상 중 ${missingIds.length}건을 찾지 못했습니다. 최신 보관함으로 새로고침 후 다시 시도해 주세요.`, missingIds }, 404);
+  }
   if (members.length < 2) return jsonResponse({ error: 'not_found', message: '병합 대상 전략을 찾지 못했습니다.' }, 404);
   const ranked = members.map((it) => ({ it, score: canonicalScore(it) }))
     .sort((a, b) => (b.score - a.score) || String(b.it.updatedAt || '').localeCompare(String(a.it.updatedAt || '')) || String(a.it.id || '').localeCompare(String(b.it.id || '')));
@@ -2353,22 +2457,40 @@ async function handleDeleteStrategy(id, env) {
       message: 'LEARNING_KV가 미바인딩 상태여서 브라우저 보관함에서만 삭제됩니다.',
     });
   }
-  const all = await kvGetJson(env.LEARNING_KV, 'saved_strategies', []);
-  const list = Array.isArray(all) ? all : [];
-  const next = list.filter((x) => x && x.id !== cleanId);
-  const deleted = next.length !== list.length;
-  await kvPutJson(env.LEARNING_KV, 'saved_strategies', next);
-  return jsonResponse({
-    ok: true,
-    hasLearningKv: true,
-    persisted: true,
-    deleted,
-    id: cleanId,
-    categories: buildCategoriesSummary(next),
-    count: next.length,
+  const locked = await withLibraryLock(env, async () => {
+    const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+    if (!allRes.ok) {
+      return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    if (allRes.value !== null && !Array.isArray(allRes.value)) {
+      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    const list = Array.isArray(allRes.value) ? allRes.value : [];
+    const next = list.filter((x) => x && x.id !== cleanId);
+    const deleted = next.length !== list.length;
+    if (!deleted) {
+      return jsonResponse({ ok: true, hasLearningKv: true, persisted: true, deleted: false, id: cleanId, categories: buildCategoriesSummary(list), count: list.length });
+    }
+    // [v22.1] 삭제 쓰기 실패를 성공으로 응답하지 않는다.
+    const saved = await kvPutJson(env.LEARNING_KV, 'saved_strategies', next);
+    if (!saved) {
+      return jsonResponse({ ok: false, hasLearningKv: true, persisted: false, error: 'storage_write_failed', message: '보관함 삭제를 저장하지 못했습니다(기존 데이터 보존).' }, 503);
+    }
+    return jsonResponse({
+      ok: true,
+      hasLearningKv: true,
+      persisted: true,
+      deleted: true,
+      id: cleanId,
+      categories: buildCategoriesSummary(next),
+      count: next.length,
+    });
   });
+  if (locked && locked.lockError) {
+    return jsonResponse({ ok: false, error: 'library_busy', message: '보관함이 다른 저장·삭제 요청을 처리 중입니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
+  }
+  return locked;
 }
-
 
 async function handleGetEvolution(env) {
   const st = await loadEvolutionState(env);
@@ -2752,7 +2874,11 @@ export default {
       url.pathname === '/api/trade/mode' ||
       url.pathname.startsWith('/api/alerts') ||
       (url.pathname === '/api/hf/config' && method !== 'GET') ||
-      (url.pathname.startsWith('/api/strategies') && method !== 'GET');
+      (url.pathname.startsWith('/api/strategies') && method !== 'GET') ||
+      // [v22.1] 학습·진화 상태를 바꾸는 쓰기 경로도 보호한다(활성 프롬프트·학습 데이터 오염 방지).
+      (url.pathname.startsWith('/api/evolution') && method !== 'GET') ||
+      (url.pathname === '/api/feedback' && method !== 'GET') ||
+      (url.pathname === '/api/upgrade-strategy' && method !== 'GET');
     if (isProtectedRoute) {
       const authDenied = await requireAuthIfEnabled(request, env, jsonResponse);
       if (authDenied) return authDenied;
