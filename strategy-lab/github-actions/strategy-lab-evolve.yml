@@ -1,0 +1,133 @@
+name: Strategy Lab — weekly self-evolution (Draft PR only)
+
+# 정기 자가 진화(주 1회 일요일 21:00 KST = 12:00 UTC) + 수동 실행.
+# 안전선: 실주문 없음 · main 머지/배포 없음 · 결과는 산출물(artifact)과 Draft PR 뿐.
+# 0토큰 프리체크: 스냅샷 해시·시세 최신일·커밋 SHA가 바뀐 게 없으면 evolve(LLM 호출 포함)를 건너뛴다.
+
+on:
+  schedule:
+    - cron: '0 12 * * 0'
+  workflow_dispatch:
+    inputs:
+      arena_budget_usd:
+        description: 'Arena API 예산 상한(USD, 최대 5.0)'
+        required: false
+        default: '1.0'
+      mc_runs:
+        description: '몬테카를로 반복 횟수'
+        required: false
+        default: '1000'
+      force:
+        description: '변경이 없어도 강제 실행'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: strategy-lab-evolve
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Node deps
+        working-directory: strategy-lab
+        run: npm ci
+      - name: Install Python deps (QuantStats, Optuna)
+        run: pip install -r strategy-lab/requirements.txt
+      - name: Test (Node 62 + Python bridges)
+        working-directory: strategy-lab
+        env:
+          STRATEGY_LAB_PYTHON: python
+        run: npm test
+
+  evolve:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Node deps
+        working-directory: strategy-lab
+        run: npm ci
+      - name: Install Python deps
+        run: pip install -r strategy-lab/requirements.txt
+
+      - name: 0-token precheck (skip when nothing changed)
+        id: precheck
+        working-directory: strategy-lab
+        run: |
+          set -euo pipefail
+          OUT=$(node src/precheck.mjs)
+          echo "precheck=$OUT"
+          CHANGED=$(node -e 'console.log(JSON.parse(process.argv[1]).changed ? "true" : "false")' "$OUT")
+          if [ "${{ inputs.force || false }}" = "true" ]; then CHANGED=true; fi
+          echo "changed=$CHANGED" >> "$GITHUB_OUTPUT"
+
+      - name: Run strategy lab evolve
+        if: steps.precheck.outputs.changed == 'true'
+        working-directory: strategy-lab
+        env:
+          ARENA_API_KEY: ${{ secrets.ARENA_API_KEY }}
+          BUDGET: ${{ inputs.arena_budget_usd || '1.0' }}
+          MC_RUNS: ${{ inputs.mc_runs || '1000' }}
+          STRATEGY_LAB_PYTHON: python
+        run: |
+          set -euo pipefail
+          BUDGET=$(python3 -c "print(min(5.0, max(0.0, float('${BUDGET}'))))")
+          ARGS="--mc-runs ${MC_RUNS} --quiet"
+          if [ -n "${ARENA_API_KEY:-}" ] && python3 -c "import sys; sys.exit(0 if float('${BUDGET}')>0 else 1)"; then
+            ARGS="$ARGS --arena --arena-budget ${BUDGET}"
+          fi
+          echo "node src/evolve.mjs $ARGS"
+          node src/evolve.mjs $ARGS
+
+      - name: Upload report artifacts
+        if: steps.precheck.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: strategy-lab-out-${{ github.run_number }}
+          path: strategy-lab/out
+          retention-days: 30
+
+      - name: Create Draft PR (never merge, never deploy)
+        if: steps.precheck.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/strategy-lab-evolve-${{ github.run_number }}
+          base: main
+          draft: true
+          add-paths: |
+            strategy-lab/out/**
+            strategy-lab/ledger.jsonl
+            strategy-lab/data/strategies-snapshot-*.json
+            strategy-lab/data/prices/*.json
+          title: "chore(strategy-lab): 정기 자가 진화 리포트 #${{ github.run_number }}"
+          commit-message: "chore(strategy-lab): 정기 자가 진화 실행 #${{ github.run_number }}"
+          body: |
+            주 1회 자가 진화(워크플로 `strategy-lab-evolve.yml`) 결과입니다.
+
+            - 검증: 정적 감사 → 홀드아웃(70/30) → IS 내부 확장 워크포워드 → 몬테카를로 1,000회 → 국면 스위치 → 레드팀 게이트(hard/soft) → 등급
+            - 산출물: `strategy-lab/out/report.md`, `grade-ledger.json`, `regime-policy.json`, `paper-ledgers.sample.json`
+            - Arena 사용액·누적: `strategy-lab/ledger.jsonl` 참고 (예산 상한 `${{ inputs.arena_budget_usd || '1.0' }}`)
+
+            **Draft PR — 자동 머지·배포·실주문 없음.** 검토 후 사람이 결정합니다.
+          labels: strategy-lab, automated

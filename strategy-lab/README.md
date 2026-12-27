@@ -1,0 +1,78 @@
+# strategy-lab — 유튜브 매매법 정밀검증 · 승률 업그레이드 · 자가 진화 실험실
+
+`luxrank-ops/yt-strategy-scanner`의 **독립 모듈**이다(기존 Worker의 `trade-engine.js`·`backtest.js`·`index.html` 등은 건드리지 않는다 — 진행 중인 안전장치 PR과 충돌 방지).
+등록 매매법(라이브 보관함 스냅샷)을 정적으로 감사하고, 공개 일봉으로 In-Sample/Out-of-Sample 검증 + 몬테카를로 + 국면 스위치 + 등급제 + 페이퍼 트레이딩 루프를 돌려 **Draft PR용 리포트/원장**을 만든다.
+
+- **안전선**: 실주문 0 · `main` 머지/배포 0 · KV 쓰기 0 · Draft PR 전용.
+- **운영 규칙 정본**: [`RULES.md`](./RULES.md) · **장착 OSS**: [`OPEN_SOURCE.md`](./OPEN_SOURCE.md)
+
+## 1. 빠른 실행
+
+```bash
+cd strategy-lab
+npm install                      # technicalindicators(MIT), simple-statistics(ISC)
+pip install -r requirements.txt  # 선택: quantstats(Apache-2.0), optuna(MIT)
+
+# 오프라인 전체 파이프라인(Arena 0원, 약 70~80초) — 120개 전략 전수
+python3 evolve.py --mc-runs 1000 --quiet
+#   또는: node src/evolve.mjs --mc-runs 1000 --quiet
+
+# Arena 상위모델 진단 포함(예산 상한 기본 $5, ledger.jsonl 기록)
+ARENA_API_KEY=... python3 evolve.py --mc-runs 1000 --arena --arena-budget 5
+
+# 테스트(61개)
+npm test
+STRATEGY_LAB_PYTHON=.venv/bin/python npm test   # QuantStats/Optuna 브리지 테스트까지
+
+# 시세·스냅샷 새로 받기(네트워크 사용)
+node src/fetch-prices.mjs --range 3y
+node src/snapshot.mjs             # 라이브 Worker GET /api/strategies → data/strategies-snapshot-YYYY-MM-DD.json
+```
+
+## 2. 파이프라인 (evolve)
+
+```
+스냅샷 로드 → 정적 감사 → [홀드아웃 70/30: 원본 → 규칙복원 → IS 탐색 업그레이드 → 국면 스위치]
+            → 확장 워크포워드(IS 내부 3블록, 블록마다 재탐색) → 몬테카를로 1,000회
+            → BH-FDR 다중검정 보정 · 중복 거래열 통합 → 레드팀 게이트(hard/soft) → 등급(A/B/C/격리)
+            → 페이퍼 트레이딩 괴리 진단 → (선택) Arena 진단 → out/ 산출물
+```
+
+### 모듈 4종 (사용자 요청 아이디어 → 실제 모듈)
+| # | 모듈 | 파일 | 하는 일 |
+|---|---|---|---|
+| ① | **시장 국면(Regime) 자동 스위치** | `src/regime.mjs` | 벤치마크(^KS11/^GSPC)를 BULL·SIDEWAYS·BEAR·HIGH_VOLATILITY로 분류, 시장 게이트(BULL 100%·SIDEWAYS 75%·BEAR/HV 0%) × 전략 적합성(train 거래로 판정) = 노출/현금 비중. `out/regime-policy.json` |
+| ② | **워크포워드(70/30) + 몬테카를로 1,000회** | `src/walkforward.mjs`, `src/montecarlo.mjs` | 70/30 분할, IS 내부 확장 워크포워드 3블록, 부트스트랩 1,000회(랜덤 슬리피지 U(0,0.20%)·순서 셔플·시드 고정) → pValue = P(기대 ≤ 0) |
+| ③ | **전략별 자동 등급제(A/B/C/격리)** | `src/grading.mjs`, `src/redteam.mjs` | 실측 승률·PF·기대R·OOS 안정성 점수(100) → 관찰 등급 A/B/C/격리 + 상태 ADOPT/HOLD/QUARANTINE, 상위 20% 노출 우선순위(ADOPT만 가중치), 연속 부진 격리 플래그. `out/grade-ledger.json` |
+| ④ | **페이퍼 트레이딩 피드백 루프** | `src/paper-trading.mjs` | 가상 체결 원장 스키마(1.0.0)·시뮬레이터(슬리피지 지터·미체결)·월별 손익·백테스트 괴리(슬리피지·체결률·승률·기대) 진단 → 교정 제안. 실주문 없음. `out/paper-ledgers.sample.json` |
+
+그 밖에: `src/audit.mjs`(정적 감사 25규칙 레지스트리), `src/backtest.mjs`(룩어헤드 차단 일봉 엔진), `src/indicators.mjs`(technicalindicators), `src/upgrade.mjs`(규칙 복원 + IS 격자 탐색), `src/arena.mjs`(Arena 클라이언트 + 예산 원장), `src/quantstats_bridge.py`·`src/optuna_search.py`·`src/optuna_eval.mjs`(Python OSS 브리지), `src/fetch-prices.mjs`·`src/snapshot.mjs`(데이터 수집).
+
+## 3. 산출물 (`out/`)
+| 파일 | 내용 |
+|---|---|
+| `report.md` | 핵심 결론·정적 감사·Before/After 실측표(홀드아웃·워크포워드)·등급/게이트·국면·해석 주의 |
+| `grade-ledger.json` | 120개 전략별 감사·전/후 지표·게이트 체크·등급·국면·페이퍼 진단 전체 원장 |
+| `regime-policy.json` | ① 국면 스위치: 전략별 국면 적합성·현금 비중·OOS 영향 |
+| `paper-ledgers.sample.json` | ④ 페이퍼 원장 예시(상위 전략 3개) |
+| `run-meta.json` | runId·실행시간·기준 해시·Arena 비용 요약 |
+| `arena-review-2026-12-27.md` | 이번 구축에서 진행한 Arena 1·2차 교차검증(발견→반영) 기록 |
+| `ledger.jsonl` (상위 `strategy-lab/ledger.jsonl`) | Arena 호출별 비용·누적·예산 원장 |
+
+## 4. 이번 실행(2026-12-27) 결과 요약
+- 대상: 라이브 Worker 스냅샷 **120개**(`meta.hash c50a0a3172ee…`). 미니앱 화면 건수가 126으로 보인다면, 서버(120) + 기기 localStorage 전용 6건이 병합된 것(`reconcileCounts()` 참고).
+- 정적 감사: 죽은 신호(RSI 밴드 불가) 75 · 기본값 붕괴 90 · 손절 1% 89 · 1차=손절 78 · maRule 기본값 강제 75 · 무손절 명시 모순 14 · 지표 대리 65 · 동적 청산 덮어쓰기 13.
+- 게이트: **ADOPT 0 · HOLD 23 · 격리 97** (관찰 등급 A 8 / B 5 / C 10 / 격리 97). BH-FDR 통과 0/120.
+- 국면 스위치: 홀드아웃 하락장(KOSPI −29%)에서 MDD 중앙값 −12.59% → −4.31%, 누적수익 중앙값 −7.13% → −2.67%.
+- 상세: [`out/report.md`](./out/report.md).
+
+## 5. 테스트
+`npm test` → 62개 테스트(감사·지표·룩어헤드·체결·국면·워크포워드·몬테카를로·등급·레드팀·페이퍼·Arena 예산·E2E·QuantStats/Optuna 브리지). Python 브리지는 해당 패키지가 없으면 자동 skip.
+
+## 6. 정기 실행
+템플릿: [`github-actions/strategy-lab-evolve.yml`](./github-actions/strategy-lab-evolve.yml) — 주 1회(일요일 21:00 KST = 12:00 UTC) + 수동 dispatch.
+
+> 이 브랜치를 만든 GitHub App 토큰에는 `workflows` 권한이 없어 `.github/workflows/`에 직접 추가할 수 없었다. 머지 후 누군가 `strategy-lab/github-actions/strategy-lab-evolve.yml`을 `.github/workflows/strategy-lab-evolve.yml`로 옮기는 커밋(또는 GitHub 웹 UI에서 파일 추가)을 한 번 하면 스케줄이 활성화된다. 워크플로가 요구하는 시크릿은 `ARENA_API_KEY`(없으면 오프라인 실행)뿐이다.
+- 0토큰 프리체크: 스냅샷·시세·main SHA가 지난 실행과 같으면 evolve 생략.
+- Arena 비용은 `arena_budget_usd`(기본 1.0, 최대 5.0)로 제한. 결과는 artifact 업로드 + 변경 시 **Draft PR**만 생성(자동 머지·배포 없음).
+- **이 워크플로는 PR이 main에 머지된 뒤에야 스케줄이 활성화된다.** 머지 전에도 Actions 탭에서 수동 실행(workflow_dispatch) 가능.

@@ -1,0 +1,17 @@
+{
+  "name": "yt-strategy-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "유튜브 매매법 정밀 검증·승률 업그레이드·자가 진화 실험실 (백테스트·워크포워드·몬테카를로·국면 스위치·등급제·페이퍼 트레이딩·레드팀 게이트)",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "fetch-prices": "node src/fetch-prices.mjs",
+    "evolve": "node src/evolve.mjs"
+  },
+  "dependencies": {
+    "simple-statistics": "^8.0.1",
+    "technicalindicators": "^3.1.0"
+  },
+  "engines": { "node": ">=22" }
+}
