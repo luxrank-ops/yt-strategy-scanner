@@ -151,10 +151,19 @@ export function evaluateCandidate({ candidate, priceData, benchKR, regimeBySymbo
   const mc = monteCarloGate(wfPolicyTrades, { runs: mcRuns, seed: MC_DEFAULTS.seed, clusterBy: 'entryMonth' });
 
   // 5) 게이트·등급(2차 패스에서 BH-FDR q 주입)
+  // 손익분기 승률: 고정 손절·목표 구조면 R:R 공식, 정통 규칙(가변 청산)은 실현 손익비(payoff) 기반 — 게이트 하드/소프트 판정은 동일,
+  // 등급 점수(100) 중 승률우위 10점 구성요소만 정확하게 보정한다(2026-12-27 정통 원형 실측).
+  const beFixed = breakevenWinRatePct(params, costMarket === 'US' ? 0.23 : 0.41);
+  const usePayoff = candidate.breakevenMode === 'realizedPayoff' || params.breakevenMode === 'realizedPayoff';
+  const payoff = wfAfterMetrics?.payoffRatio;
+  const bePayoff = usePayoff && Number.isFinite(payoff) && payoff > 0 && wfAfterMetrics.avgLossPct < 0
+    ? +((Math.abs(wfAfterMetrics.avgLossPct) / (wfAfterMetrics.avgWinPct + Math.abs(wfAfterMetrics.avgLossPct))) * 100).toFixed(1)
+    : undefined;
   const rr = {
     rr1: params.stopLossPct > 0 ? +(params.sellTargetPct / params.stopLossPct).toFixed(2) : null,
     rr2: params.stopLossPct > 0 ? +(params.takeProfitPct / params.stopLossPct).toFixed(2) : null,
-    breakevenWinRatePct: breakevenWinRatePct(params, costMarket === 'US' ? 0.23 : 0.41),
+    breakevenWinRatePct: usePayoff ? bePayoff : beFixed,
+    breakevenMode: usePayoff ? 'realizedPayoff' : 'fixedRR',
   };
   const tradeSignature = tradeStreamSignature(wfPolicyTrades);
   const foldSummarySlim = folds.map(({ trainTrades, ...rest }) => rest);
