@@ -95,3 +95,12 @@ test('source aliases and non-YouTube source URLs are handled without mutating it
   assert.equal(JSON.stringify([saved, candidate]), before);
   assert.equal(duplicates.sourceKey({ strategy: {}, video: { videoId: A } }), 'yt:' + A);
 });
+
+test('excludeAutoSaved: 방금 자동 저장한 자기 사본은 중복 후보에서 제외한다', () => {
+  const saved = [item('auto-1', {}, `https://youtu.be/${A}`, '자동 저장본'), item('user-1', { stopLossPct: 5 }, `https://youtu.be/${B}`, '사용자 저장')];
+  const pool = duplicates.excludeAutoSaved(saved, 'auto-1');
+  assert.equal(pool.length, 1);
+  assert.equal(pool[0].id, 'user-1');
+  assert.equal(duplicates.excludeAutoSaved(saved, null).length, 2);
+  assert.equal(duplicates.excludeAutoSaved(null, 'auto-1').length, 0);
+});

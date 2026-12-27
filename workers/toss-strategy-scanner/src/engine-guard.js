@@ -57,15 +57,19 @@ export function calculateBacktestConfidence(metrics, meta = {}) {
     dataCompleteness: Math.round(5 * Math.min(100, Math.max(0, Number(x.dataCompletenessPct) || 0)) / 100),
   };
   let raw = Object.values(breakdown).reduce((a, b) => a + b, 0);
-  if (!isNum(Number(m.totalTrades)) || Number(m.totalTrades) <= 0) { raw = Math.min(raw, 20); invalidReasons.push('NO_TRADES'); }
-  if (!isNum(Number(m.profitFactor)) || !isNum(Number(m.totalReturnPct))) invalidReasons.push('NON_FINITE_METRICS');
+  // [v22.1] Number(null)===0 통과를 막기 위해 원시 타입만 유한수로 인정한다.
+  const hasTrades = isNum(m.totalTrades) && m.totalTrades > 0;
+  if (!hasTrades) { raw = Math.min(raw, 20); invalidReasons.push('NO_TRADES'); }
+  if (!isNum(m.profitFactor) || !isNum(m.totalReturnPct)) invalidReasons.push('NON_FINITE_METRICS');
 
-  const coreUndefined = x.lookaheadFree === undefined || x.splitDiscipline === undefined || x.executionModel === undefined;
+  // [v22.1] executionModel !== true도 검증 불가로 보고, 거래 없음·비유한 지표도 VERIFIED를 막는다.
+  const coreMissing = x.lookaheadFree !== true || x.splitDiscipline !== true || x.executionModel !== true;
+  const metricsUnusable = !hasTrades || invalidReasons.includes('NON_FINITE_METRICS');
   let validationStatus = 'VERIFIED';
   let cap = 100;
   if (invalidReasons.some((r) => r === 'LOOKAHEAD_DETECTED' || r === 'OOS_USED_FOR_SELECTION' || r === 'IS_OOS_BOUNDARY_LEAK')) {
     validationStatus = 'INVALID'; cap = 39;
-  } else if (coreUndefined || x.lookaheadFree !== true || x.splitDiscipline !== true) {
+  } else if (coreMissing || metricsUnusable) {
     validationStatus = 'UNVERIFIED'; cap = 49;
   } else {
     const oos = Number(x.oosTrades) || 0;

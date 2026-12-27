@@ -152,7 +152,39 @@
       $('btKpiPf').style.color = m.profitFactor >= 1.25 ? '#34d399' : (m.profitFactor >= 1.0 ? '#fbbf24' : '#f87171');
     }
     if ($('btKpiSharpe')) $('btKpiSharpe').textContent = String(m.sharpeRatio);
-    if ($('btKpiTrades')) $('btKpiTrades').textContent = m.totalTrades + '회 (평균 ' + (m.avgReturnPct >= 0 ? '+' : '') + m.avgReturnPct + '%)';
+    if ($('btKpiSortino')) $('btKpiSortino').textContent = m.sortinoRatio != null ? String(m.sortinoRatio) : '-';
+    if ($('btKpiCalmar')) $('btKpiCalmar').textContent = m.calmarRatio != null ? String(m.calmarRatio) : '-';
+    if ($('btKpiTrades')) {
+      var skippedNote = Number(m.capacitySkippedTrades) > 0 ? ' · 노출 초과 제외 ' + m.capacitySkippedTrades + '회' : '';
+      $('btKpiTrades').textContent = m.totalTrades + '회 (평균 ' + (m.avgReturnPct >= 0 ? '+' : '') + m.avgReturnPct + '%)' + skippedNote;
+    }
+
+    // [v22.1] 백테스트 신뢰도 점수(수익률과 분리한 '이 숫자를 믿어도 되는가') 안전 표시
+    var confBox = $('btConfidenceBox');
+    if (confBox) {
+      confBox.textContent = '';
+      var conf = data.confidence && typeof data.confidence === 'object' ? data.confidence : null;
+      if (conf) {
+        confBox.classList.remove('hidden');
+        var confHead = document.createElement('h4');
+        confHead.textContent = '백테스트 신뢰도 ' + conf.score + '/100점 · ' + (conf.label || conf.validationStatus || '');
+        confBox.appendChild(confHead);
+        var confLine = document.createElement('p');
+        confLine.className = 'field-hint';
+        var cmeta = conf.meta || {};
+        // [v22.2] 미제공(null/undefined) 값과 실제 0을 구분해 표시한다.
+        var numText = function (v, suffix) { return (v === null || v === undefined || !Number.isFinite(Number(v))) ? '-' : (Number(v) + (suffix || '')); };
+        var scoreText = (conf.score === null || conf.score === undefined || !Number.isFinite(Number(conf.score))) ? '-' : String(conf.score);
+        confHead.textContent = '백테스트 신뢰도 ' + scoreText + '/100점 · ' + (conf.label || conf.validationStatus || '');
+        confLine.textContent = '상태 ' + (conf.validationStatus || '-') + ' · 표본외 거래 ' + numText(cmeta.oosTrades, '건')
+          + ' · 필터 반영 ' + numText(cmeta.filterCoveragePct, '%')
+          + ' · 데이터 충족 ' + numText(cmeta.dataCompletenessPct, '%')
+          + (Array.isArray(conf.invalidReasons) && conf.invalidReasons.length ? ' · 사유: ' + conf.invalidReasons.join(', ') : '');
+        confBox.appendChild(confLine);
+      } else {
+        confBox.classList.add('hidden');
+      }
+    }
 
     renderActiveFiltersRow(data.activeQuantFilters || []);
 

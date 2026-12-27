@@ -390,3 +390,27 @@ test('POST /api/strategies/duplicates/preview·merge: 읽기 전용 미리보기
   const bad = await worker.fetch(req('/api/strategies/merge', 'POST', { ids: ['only-one'] }), { LEARNING_KV: store });
   assert.equal(bad.status, 400);
 });
+
+// ── v22.1 Loop 1: 결측 파라미터 보정·중복 id 병합 안전성 ──────────────────────
+test('buildEffectiveFilters(v22.1): null·빈 문자열·음수 파라미터는 0이 아니라 기본값으로 보정한다', () => {
+  const s = { rsiMin: 30, rsiMax: 70, volumeRatio: 1.5, buyBandPct: 2, stopLossPct: null, sellTargetPct: '', takeProfitPct: -1 };
+  const eff = buildEffectiveFilters(s);
+  assert.equal(eff.filters.stopLossPct, 5);
+  assert.equal(eff.filters.sellTargetPct, 8.5);
+  assert.equal(eff.filters.takeProfitPct, 16);
+  assert.ok(eff.replaced.some((r) => r.field === 'stopLossPct' && r.from === null && r.to === 5));
+  assert.ok(eff.needsReview, '결측 보정은 검토 대상으로 표시');
+});
+
+test('groupDuplicateStrategies(v22.1): id가 중복되거나 누락돼도 무관한 전략을 한 그룹으로 묶지 않는다', () => {
+  const dupIds = groupDuplicateStrategies([
+    { id: 'x', name: 'Alpha 돌파', strategy: { entryConditions: ['20일선 돌파 진입'], exitConditions: ['손절'] } },
+    { id: 'x', name: 'Beta 역추세', strategy: { entryConditions: ['RSI 과매도 반등 진입'], exitConditions: ['익절'] } },
+  ]);
+  assert.equal(dupIds.length, 0, 'id만 같은 무관 전략은 병합하지 않는다');
+  const noIds = groupDuplicateStrategies([
+    { name: 'Gamma 눌림목', strategy: { entryConditions: ['5일선 눌림 진입'], exitConditions: ['손절'] } },
+    { name: 'Delta 모멘텀', strategy: { entryConditions: ['거래량 급증 돌파 진입'], exitConditions: ['익절'] } },
+  ]);
+  assert.equal(noIds.length, 0, 'id 누락 항목도 무관하면 병합하지 않는다');
+});

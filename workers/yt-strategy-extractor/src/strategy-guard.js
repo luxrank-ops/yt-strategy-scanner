@@ -161,13 +161,14 @@ export function buildEffectiveFilters(strategy) {
   const filters = {};
   const replaced = [];
   for (const key of NUMERIC_FIELDS) {
-    const raw = Number(s[key]);
-    let value = Number.isFinite(raw) ? raw : defaults[key];
-    let useDefault = !Number.isFinite(raw) || meta[key]?.origin === 'default' || meta[key]?.origin === 'clamped';
+    // [v22.1] Number(null)===0·Number('')===0을 유효한 0으로 오인하지 않는다. 결측·음수는 기본값으로 보정.
+    const raw = parseOptionalNumber(s[key]);
+    let value = raw === null ? defaults[key] : raw;
+    let useDefault = raw === null || meta[key]?.origin === 'default' || meta[key]?.origin === 'clamped';
     if (collapsed.collapsed && collapsed.matched.includes(key)) useDefault = true;
     if (useDefault) {
-      if (value !== defaults[key] || meta[key]?.origin === 'default' || meta[key]?.origin === 'clamped') {
-        replaced.push({ field: key, from: Number.isFinite(raw) ? raw : null, to: defaults[key] });
+      if (raw === null || value !== defaults[key] || meta[key]?.origin === 'default' || meta[key]?.origin === 'clamped') {
+        replaced.push({ field: key, from: raw, to: defaults[key] });
       }
       value = defaults[key];
     }
@@ -503,29 +504,30 @@ export function groupDuplicateStrategies(items) {
   }
 
   // 2) 트레이더/이름 계열 클러스터 (출처가 다르거나 없는 항목) — union-find로 여러 이름 키를 묶는다.
+  // [v22.1] 노드 키를 id가 아니라 입력 순서 인덱스로 쓴다(id 중복·누락 항목이 무관하게 병합되는 문제 차단).
   const rest = list.filter((it) => !used.has(it));
-  const parent = new Map(rest.map((it) => [it.id, it.id]));
+  const parent = new Map(rest.map((it, i) => [i, i]));
   const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
   const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent.set(rb, ra); };
   const firstOfKey = new Map();
-  const linkKey = (key, id) => { if (!key) return; if (firstOfKey.has(key)) union(firstOfKey.get(key), id); else firstOfKey.set(key, id); };
-  for (const it of rest) {
+  const linkKey = (key, idx) => { if (!key) return; if (firstOfKey.has(key)) union(firstOfKey.get(key), idx); else firstOfKey.set(key, idx); };
+  rest.forEach((it, idx) => {
     const nk = normName(it.name || it.strategy?.name || '');
     const trader = traderKeyOf(it);
-    if (trader) linkKey('t:' + trader, it.id);
+    if (trader) linkKey('t:' + trader, idx);
     if (nk) {
-      linkKey('n:' + nk, it.id);
+      linkKey('n:' + nk, idx);
       // 트레이더 이름 앞부분(3자) 일치: '존 볼린저' vs '존 볼린저의 …' 같은 변형을 묶는다.
       // 지표·기법 이름은 앞3자 일치로 묶지 않는다(예: '하이킨아시…'·'볼린저밴드…').
-      if (nk.length >= 4 && !GENERIC_NAME_TOKENS.has(nk.slice(0, 3)) && !GENERIC_NAME_PREFIX_RE.test(nk)) linkKey('p:' + nk.slice(0, 3), it.id);
+      if (nk.length >= 4 && !GENERIC_NAME_TOKENS.has(nk.slice(0, 3)) && !GENERIC_NAME_PREFIX_RE.test(nk)) linkKey('p:' + nk.slice(0, 3), idx);
     }
-  }
+  });
   const clusters = new Map();
-  for (const it of rest) {
-    const root = find(it.id);
+  rest.forEach((it, idx) => {
+    const root = find(idx);
     if (!clusters.has(root)) clusters.set(root, []);
     clusters.get(root).push(it);
-  }
+  });
   for (const members of clusters.values()) {
     if (members.length < 2) continue;
     groups.push(buildGroup(members, 'trader', '다른 영상 · 같은 트레이더/이름 계열 (병합 전 조건 비교 필요)'));
@@ -534,7 +536,7 @@ export function groupDuplicateStrategies(items) {
 
   // 3) 남은 단일 항목은 이름 토큰/규칙 토큰 유사도로 'similar' 후보를 추가로 찾는다.
   const leftovers = list.filter((it) => !used.has(it));
-  const simParent = new Map(leftovers.map((it) => [it.id, it.id]));
+  const simParent = new Map(leftovers.map((it, i) => [i, i]));
   const sfind = (x) => { while (simParent.get(x) !== x) { simParent.set(x, simParent.get(simParent.get(x))); x = simParent.get(x); } return x; };
   for (let i = 0; i < leftovers.length; i++) {
     for (let j = i + 1; j < leftovers.length; j++) {
@@ -545,17 +547,17 @@ export function groupDuplicateStrategies(items) {
       const pair = compareStrategyPair(a, b);
       const ruleJ = pair ? pair.ruleJaccard : jaccard(ruleTokensFrom(a), ruleTokensFrom(b));
       if ((nameJ >= 0.5 && ta.length + tb.length >= 3) || ruleJ >= 0.6) {
-        const ra = sfind(a.id), rb = sfind(b.id);
+        const ra = sfind(i), rb = sfind(j);
         if (ra !== rb) simParent.set(rb, ra);
       }
     }
   }
   const simClusters = new Map();
-  for (const it of leftovers) {
-    const root = sfind(it.id);
+  leftovers.forEach((it, idx) => {
+    const root = sfind(idx);
     if (!simClusters.has(root)) simClusters.set(root, []);
     simClusters.get(root).push(it);
-  }
+  });
   for (const members of simClusters.values()) {
     if (members.length < 2) continue;
     groups.push(buildGroup(members, 'similar', '다른 출처 · 이름/규칙 토큰 유사 (병합 전 조건 비교 필요)'));

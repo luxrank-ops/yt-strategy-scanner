@@ -230,5 +230,12 @@
     });
   }
 
-  return { evidenceFromStrategy: evidenceFromStrategy, normalizeEvidence: normalizeEvidence, findDuplicates: findDuplicates, sourceKey: sourceKey, fieldLabel: label };
+  /** [v22.1] 자동 저장된 자기 사본은 저장 시 중복 경고 대상에서 제외한다(편집 후 자기 복사본과의 차이 표시 방지). */
+  function excludeAutoSaved(items, autoSavedId) {
+    if (!Array.isArray(items)) return [];
+    if (!autoSavedId) return items.slice();
+    return items.filter(function (item) { return !(item && item.id && String(item.id) === String(autoSavedId)); });
+  }
+
+  return { evidenceFromStrategy: evidenceFromStrategy, normalizeEvidence: normalizeEvidence, findDuplicates: findDuplicates, excludeAutoSaved: excludeAutoSaved, sourceKey: sourceKey, fieldLabel: label };
 });

@@ -127,18 +127,44 @@ function buildCandidateGrid(baseStrategy) {
   return candidates;
 }
 
+/**
+ * [v22.1] 종목별 봉 개수가 달라도 같은 날짜를 기준으로 IS/OOS을 나누도록 공통 분할 인덱스를 계산한다.
+ * (종목별 floor(n*0.65) 분할은 종목 간 IS/OOS 구간이 달력상 겹치는 록어헤드를 만들었다.)
+ */
+export function computeCommonSplitIdx(stockPack) {
+  const dates = new Set();
+  for (const sp of stockPack) for (const b of sp.bars) if (b && b.date) dates.add(String(b.date));
+  const sortedDates = Array.from(dates).sort();
+  if (sortedDates.length < 20) return null;
+  const splitDate = sortedDates[Math.floor(sortedDates.length * 0.65)];
+  const map = new Map();
+  for (const sp of stockPack) {
+    const n = sp.bars.length;
+    let idx = sp.bars.findIndex((b) => String(b && b.date) >= splitDate);
+    // 분할일 이후 봉이 없는 종목은 전부 In-Sample(OOS 거래 0건)로 둔다.
+    if (idx < 0) idx = n;
+    else idx = Math.max(66, idx);
+    map.set(sp, idx);
+  }
+  return map;
+}
+
+// [v22.1] baseline과 모든 후보가 같은 시작 인덱스(60일선 워밍업 포함)에서 평가되도록 고정한다.
+export const COMMON_START_IDX = 62;
+
 /** 데이터셋 전체 · In-Sample(앞 65%) · Out-of-Sample(뒤 35%) 동시 시뮬레이션 */
-function runWalkForwardEval(stockPack, strategy) {
+function runWalkForwardEval(stockPack, strategy, commonSplit = null) {
   const fullTrades = [];
   const isTrades = [];
   const oosTrades = [];
+  const splitMap = commonSplit || computeCommonSplitIdx(stockPack);
 
   for (const sp of stockPack) {
     const n = sp.bars.length;
-    const splitIdx = Math.max(66, Math.floor(n * 0.65));
+    const splitIdx = (splitMap && splitMap.get(sp)) || Math.max(66, Math.floor(n * 0.65));
 
-    fullTrades.push(...simulateSingleStock(sp.item, sp.bars, strategy, { series: sp.series }));
-    isTrades.push(...simulateSingleStock(sp.item, sp.bars, strategy, { series: sp.series, endIdx: splitIdx }));
+    fullTrades.push(...simulateSingleStock(sp.item, sp.bars, strategy, { series: sp.series, startIdx: COMMON_START_IDX }));
+    isTrades.push(...simulateSingleStock(sp.item, sp.bars, strategy, { series: sp.series, startIdx: COMMON_START_IDX, endIdx: splitIdx }));
     oosTrades.push(...simulateSingleStock(sp.item, sp.bars, strategy, { series: sp.series, startIdx: splitIdx }));
   }
 
@@ -198,8 +224,11 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
     return { ok: false, error: 'insufficient_data', message: '1년 일봉 데이터(최소 80거래일 이상)를 가져오지 못했습니다.' };
   }
 
+  // [v22.1] 공통 분할 날짜(IS/OOS)를 한 번만 계산해 baseline과 모든 후보에 동일하게 적용한다.
+  const commonSplit = computeCommonSplitIdx(stockPack);
+
   // 2. 현재 원본 매매법 기준선(Baseline) 실측 (runWalkForwardEval: inSample/outOfSample은 지표 객체, full은 {metrics,...})
-  const baselineEval = runWalkForwardEval(stockPack, strategy);
+  const baselineEval = runWalkForwardEval(stockPack, strategy, commonSplit);
   const baseFullM = baselineEval.full.metrics;
   const baseM = baselineEval.inSample;
   const baselineDiagnostics = buildBaselineDiagnostics(baseFullM, strategy);
@@ -212,7 +241,7 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
   const evaluated = [];
 
   for (const cand of grid) {
-    const ev = runWalkForwardEval(stockPack, cand.strategy);
+    const ev = runWalkForwardEval(stockPack, cand.strategy, commonSplit);
     const fm = ev.full.metrics;
     const isM = ev.inSample;
     const oosM = ev.outOfSample;
@@ -224,7 +253,10 @@ export async function runWinRateOptimizer({ targets, strategy, targetWinRate = 5
     const gatePf = sel.profitFactor >= 1.25 && sel.avgReturnPct > 0;
     const gateTrades = sel.totalTrades >= minTradesGate;
     // OOS 표본이 2건 미만이면 '실패'가 아니라 '판정 불가(null)'로 둔다.
-    const gateOos = oosM.totalTrades >= 2 ? (oosM.winRatePct >= 50) : null;
+    // [v22.1] 승률만 보던 OOS 관문에 수익팩터(≥1)와 평균수익(>0)을 추가한다(승률 50%인 손실 전략 통과 방지).
+    const gateOos = oosM.totalTrades >= 2
+      ? (oosM.winRatePct >= 50 && oosM.profitFactor >= 1 && oosM.avgReturnPct > 0)
+      : null;
     const isGatesPassed = gateWin && gatePf && gateTrades; // 선택 기준(IS 전용)
     const allGatesPassed = isGatesPassed && gateOos === true; // 보고용 4대 관문 라벨
 

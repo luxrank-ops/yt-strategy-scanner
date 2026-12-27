@@ -221,7 +221,9 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
     if (filterPass) {
       const entryIdx = i + 1;
       const entryBar = bars[entryIdx];
-      const entryPrice = Number(entryBar.open) > 0 ? Number(entryBar.open) : Number(entryBar.close);
+      // [v22.1] 진입일 시가가 없으면 당일 종가로 대체하지 않고 신호를 건너뛴다(같은 날 고가·저가로 청산하는 룩어헤드 차단).
+      if (!entryBar || !Number.isFinite(Number(entryBar.open)) || !(Number(entryBar.open) > 0)) { i++; continue; }
+      const entryPrice = Number(entryBar.open);
       const isDowntrendEntry = Boolean(ma60 && c < ma60);
 
       let stopPct = baseStopPct;
@@ -247,6 +249,8 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
       let finalExitPrice = Number(bars[exitIdx].close);
 
       // [v22.0] 시가 진입 당일(entryIdx)의 장중 저가·고가도 손절·익절 검사에 포함한다.
+      // [v22.1] 종가 손절 모드는 장중 익절을 먼저 반영하고 당일 종가로 잔여 물량만 손절한다.
+      //         비분할 모드는 1차 목표가(targetPrice)에서 전량 청산한다(최종 목표가를 먼저 보던 사후선택 제거).
       for (let d = entryIdx; d <= Math.min(exitLimit, entryIdx + maxHoldDays); d++) {
         const lo = Number(bars[d].low);
         const hi = Number(bars[d].high);
@@ -254,21 +258,26 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
         const op = Number(bars[d].open) > 0 ? Number(bars[d].open) : cl;
         if (hi > peakPrice) peakPrice = hi;
 
-        const stopHit = useCloseStop ? (cl > 0 && cl <= curStopPrice) : (lo > 0 && lo <= curStopPrice);
-        if (stopHit) {
-          // [v22.0] 갭하락으로 시가가 손절가 아래이면 시가에 체결된 것으로 계산한다(손절가 과대 체결 방지).
-          const hitPrice = useCloseStop ? cl : ((op > 0 && op < curStopPrice) ? op : curStopPrice);
-          realizedPct += remainWeight * (((hitPrice - entryPrice) / entryPrice) * 100);
-          remainWeight = 0;
-          exitIdx = d;
-          finalExitPrice = hitPrice;
-          exitReason = partialDone ? '분할익절 후 본절/트레일링 청산' : '손절 도달';
-          break;
+        // 1) 장중 손절(종가 손절 모드가 아닐 때) — 갭하락으로 시가가 손절가 아래이면 시가 체결.
+        if (!useCloseStop) {
+          const stopHit = lo > 0 && lo <= curStopPrice;
+          if (stopHit) {
+            const hitPrice = (op > 0 && op < curStopPrice) ? op : curStopPrice;
+            realizedPct += remainWeight * (((hitPrice - entryPrice) / entryPrice) * 100);
+            remainWeight = 0;
+            exitIdx = d;
+            finalExitPrice = hitPrice;
+            exitReason = partialDone ? '분할익절 후 본절/트레일링 청산' : '손절 도달';
+            break;
+          }
         }
 
+        // 2) 장중 익절
+        let tpExited = false;
         if (useSplitBreakeven) {
           if (!partialDone && hi >= targetPrice) {
-            realizedPct += 0.5 * tp1Pct;
+            const fill = (op > 0 && op > targetPrice) ? op : targetPrice;
+            realizedPct += 0.5 * (((fill - entryPrice) / entryPrice) * 100);
             remainWeight = 0.5;
             partialDone = true;
             curStopPrice = entryPrice * 1.005; // 잔여 50% 본절(+0.5%) 보호!
@@ -279,28 +288,32 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
             exitIdx = d;
             finalExitPrice = finalPrice;
             exitReason = '분할+최종 익절';
+            tpExited = true;
             break;
           }
           if (partialDone && trailPct > 0) {
             curStopPrice = Math.max(curStopPrice, peakPrice * (1 - trailPct / 100));
           }
-        } else {
-          if (hi >= finalPrice) {
-            realizedPct = tpFinalPct;
-            remainWeight = 0;
-            exitIdx = d;
-            finalExitPrice = finalPrice;
-            exitReason = '최종 익절';
-            break;
-          }
-          if (hi >= targetPrice) {
-            realizedPct = tp1Pct;
-            remainWeight = 0;
-            exitIdx = d;
-            finalExitPrice = targetPrice;
-            exitReason = '1차 익절';
-            break;
-          }
+        } else if (hi >= targetPrice) {
+          const fill = (op > 0 && op > targetPrice) ? op : targetPrice;
+          realizedPct = ((fill - entryPrice) / entryPrice) * 100;
+          remainWeight = 0;
+          exitIdx = d;
+          finalExitPrice = fill;
+          exitReason = '1차 익절';
+          tpExited = true;
+          break;
+        }
+        if (tpExited) break;
+
+        // 3) 종가 손절(종가 손절 모드) — 당일 익절을 반영한 뒤 남은 물량에만 적용한다.
+        if (useCloseStop && cl > 0 && cl <= curStopPrice) {
+          realizedPct += remainWeight * (((cl - entryPrice) / entryPrice) * 100);
+          remainWeight = 0;
+          exitIdx = d;
+          finalExitPrice = cl;
+          exitReason = partialDone ? '분할익절 후 본절/트레일링 청산' : '손절 도달';
+          break;
         }
       }
 
@@ -333,60 +346,141 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
   return trades;
 }
 
-/** 거래 목록에서 고정밀 성과 지표(승률·PF·기대값·MDD·샤프지수·자산곡선) 계산 */
+/**
+ * 거래 목록에서 고정밀 성과 지표(승률·PF·기대값·MDD·샤프·소르티노·칼마·자산곡선) 계산
+ * [v22.1] 동시 보유를 순차 복리로 합산하던 왜곡을 제거한다:
+ *  - 거래당 초기 자본의 30% 고정 투입, 동시 보유 최대 3개(총 노출 90% 상한, 레버리지 금지)
+ * [v22.2] 슬롯 배정은 당시 알 수 있는 값(입력 순서)으로만 하고, 당일 청산 대금은 다음 거래일부터 재사용한다.
+ */
 export function evaluateTradeMetrics(allTrades) {
-  const sorted = [...allTrades].sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)));
-  let equity = new Decimal(100);
-  let peak = new Decimal(100);
-  let maxDd = new Decimal(0);
-  let grossProfit = new Decimal(0);
-  let grossLoss = new Decimal(0);
+  const withIdx = (Array.isArray(allTrades) ? allTrades : [])
+    .map((t, origIdx) => ({ t, origIdx }))
+    .filter((x) => x.t && Number.isFinite(Number(x.t.netRetPct)));
+  const sorted = withIdx
+    .map((x) => ({ ...x.t, _origIdx: x.origIdx }))
+    .sort((a, b) => String(a.exitDate || '').localeCompare(String(b.exitDate || '')));
+
+  const INITIAL = 100;
+  const STAKE = 30;           // 거래당 초기 자본의 30% 고정 투입
+  const MAX_CONCURRENT = 3;   // 동시 노출 최대 90%
+  let cash = new Decimal(INITIAL);
+  const open = new Map();     // 거래 인덱스 -> 투입 원금(Decimal)
+  const skipped = new Set();  // 슬롯·현금 부족으로 실행 불가한 신호
+
+  const byDate = new Map();
+  const bucket = (date) => {
+    const key = String(date || '');
+    if (!byDate.has(key)) byDate.set(key, { entries: [], exits: [] });
+    return byDate.get(key);
+  };
+  sorted.forEach((tr, idx) => {
+    const eDate = String(tr.entryDate || tr.exitDate || '');
+    const xDate = String(tr.exitDate || tr.entryDate || '');
+    bucket(eDate).entries.push(idx);
+    bucket(xDate).exits.push(idx);
+  });
+
   let wins = 0;
   let losses = 0;
   let stopLossCount = 0;
   let downtrendEntryCount = 0;
-
-  const equityCurve = [{ tradeNo: 0, date: '시작', equity: 100 }];
+  let grossProfit = new Decimal(0);
+  let grossLoss = new Decimal(0);
+  let peak = new Decimal(INITIAL);
+  let maxDd = new Decimal(0);
+  let maxExposurePct = 0;
+  let closedCount = 0;
+  const equityCurve = [{ tradeNo: 0, date: '시작', equity: INITIAL }];
   const retSeries = [];
+  const executedDates = [];
 
-  sorted.forEach((tr, idx) => {
-    const rDec = new Decimal(tr.netRetPct);
-    retSeries.push(tr.netRetPct);
-    if (tr.exitReason === '손절 도달') stopLossCount++;
-    if (tr.isDowntrendEntry) downtrendEntryCount++;
+  const totalStaked = () => Array.from(open.values()).reduce((a, b) => a.plus(b), new Decimal(0));
+  const currentEquity = () => cash.plus(totalStaked());
 
-    if (rDec.gt(0)) {
-      wins++;
-      grossProfit = grossProfit.plus(rDec);
-    } else {
-      losses++;
-      grossLoss = grossLoss.plus(rDec.abs());
+  for (const date of Array.from(byDate.keys()).sort()) {
+    const g = byDate.get(date);
+    // 1) 당일 진입은 전일 종가 기준 가용 현금·슬롯으로만 배정한다(당일 청산 대금 재사용 금지).
+    //    우선순위는 미래 청산일이 아니라 당시 알 수 있는 입력 순서(_origIdx)로 고정한다.
+    g.entries.sort((a, b) => (sorted[a]._origIdx - sorted[b]._origIdx));
+    for (const idx of g.entries) {
+      const tr = sorted[idx];
+      const stake = Decimal.min(STAKE, cash);
+      if (open.size >= MAX_CONCURRENT || stake.lt(1)) {
+        skipped.add(idx);
+        tr.capacitySkipped = true;
+        continue;
+      }
+      tr.capacitySkipped = false;
+      cash = cash.minus(stake);
+      open.set(idx, stake);
+      const exposure = totalStaked();
+      const expPct = exposure.div(cash.plus(exposure)).mul(100).toNumber();
+      if (expPct > maxExposurePct) maxExposurePct = expPct;
     }
-    const portfolioImpact = rDec.mul(0.3).div(100);
-    equity = equity.mul(new Decimal(1).plus(portfolioImpact));
-    if (equity.gt(peak)) peak = equity;
-    const dd = peak.gt(0) ? equity.minus(peak).div(peak).mul(100) : new Decimal(0);
-    if (dd.lt(maxDd)) maxDd = dd;
+    // 2) 당일 청산(장중·종가)은 진입 배정 후에 처리한다. 청산 대금은 종가에 확정돼 다음 거래일부터 쓸 수 있다.
+    let releasedToday = new Decimal(0);
+    g.exits.sort((a, b) => (sorted[a]._origIdx - sorted[b]._origIdx));
+    for (const idx of g.exits) {
+      if (skipped.has(idx) || !open.has(idx)) continue;
+      const tr = sorted[idx];
+      const stake = open.get(idx);
+      open.delete(idx);
+      const r = new Decimal(Number(tr.netRetPct) || 0);
+      const pnl = stake.mul(r).div(100);
+      releasedToday = releasedToday.plus(stake).plus(pnl);
+      closedCount++;
+      retSeries.push(Number(tr.netRetPct));
+      executedDates.push(String(tr.exitDate || ''));
+      if (r.gt(0)) {
+        wins++;
+        grossProfit = grossProfit.plus(r);
+      } else {
+        losses++;
+        grossLoss = grossLoss.plus(r.abs());
+      }
+      if (tr.exitReason === '손절 도달') stopLossCount++;
+      if (tr.isDowntrendEntry) downtrendEntryCount++;
 
-    equityCurve.push({
-      tradeNo: idx + 1,
-      date: tr.exitDate,
-      equity: equity.toDecimalPlaces(2).toNumber(),
-    });
-  });
+      const eq = cash.plus(releasedToday).plus(totalStaked());
+      if (eq.gt(peak)) peak = eq;
+      const dd = peak.gt(0) ? eq.minus(peak).div(peak).mul(100) : new Decimal(0);
+      if (dd.lt(maxDd)) maxDd = dd;
+      equityCurve.push({ tradeNo: closedCount, date: tr.exitDate, equity: eq.toDecimalPlaces(2).toNumber() });
+    }
+    cash = cash.plus(releasedToday);
+  }
 
-  const totalTrades = sorted.length;
+  const totalTrades = closedCount;
+  const capacitySkippedTrades = skipped.size;
   const winRatePct = totalTrades > 0 ? Math.round((wins / totalTrades) * 1000) / 10 : 0;
-  const totalReturnPct = equity.minus(100).toDecimalPlaces(2).toNumber();
+  const finalEquity = currentEquity();
+  const totalReturnPct = finalEquity.minus(INITIAL).toDecimalPlaces(2).toNumber();
   const maxDrawdownPct = maxDd.toDecimalPlaces(2).toNumber();
   const avgReturnPct = retSeries.length > 0 ? Math.round(ss.mean(retSeries) * 100) / 100 : 0;
   const stdDev = retSeries.length >= 2 ? ss.sampleStandardDeviation(retSeries) : 0;
-  const sharpeRatio = stdDev > 0 ? Math.round(((avgReturnPct / stdDev) * Math.sqrt(Math.min(52, totalTrades))) * 100) / 100 : 0;
+
+  // [v22.1] 관측 기간(첫 거래~마지막 청산)으로 연환산 거래 빈도를 구해 샤프·소르티노를 보정한다.
+  const dateMs = executedDates.map((d) => Date.parse(d)).filter((v) => Number.isFinite(v));
+  const spanDays = dateMs.length >= 2 ? Math.max(1, (Math.max(...dateMs) - Math.min(...dateMs)) / 86400000) : 365;
+  const years = Math.max(spanDays / 365.25, 1 / 52);
+  const tradesPerYear = totalTrades > 0 ? Math.min(252, Math.max(1, totalTrades / years)) : 1;
+  const annFactor = Math.sqrt(tradesPerYear);
+
+  const sharpeRatio = stdDev > 0 ? Math.round(((avgReturnPct / stdDev) * annFactor) * 100) / 100 : 0;
+  const downsideVals = retSeries.map((r) => Math.min(0, r));
+  const downsideDev = downsideVals.length >= 2
+    ? Math.sqrt(downsideVals.reduce((a, v) => a + v * v, 0) / downsideVals.length)
+    : 0;
+  const sortinoRatio = downsideDev > 0 ? Math.round(((avgReturnPct / downsideDev) * annFactor) * 100) / 100 : 0;
+  const calmarRatio = maxDrawdownPct < 0 ? Math.round((totalReturnPct / Math.abs(maxDrawdownPct)) * 100) / 100 : (totalReturnPct > 0 ? 99 : 0);
+
   const profitFactor = grossLoss.gt(0)
     ? grossProfit.div(grossLoss).toDecimalPlaces(2).toNumber()
     : (grossProfit.gt(0) ? 9.99 : 0);
   const stopLossRatePct = totalTrades > 0 ? Math.round((stopLossCount / totalTrades) * 1000) / 10 : 0;
   const downtrendEntryRatePct = totalTrades > 0 ? Math.round((downtrendEntryCount / totalTrades) * 1000) / 10 : 0;
+  const avgWinPct = wins > 0 ? Math.round(grossProfit.div(wins).toNumber() * 100) / 100 : 0;
+  const avgLossPct = losses > 0 ? Math.round(grossLoss.div(losses).toNumber() * 100) / 100 : 0;
 
   let grade = 'C';
   let verdict = '시그널 부족 또는 수익성 보완 필요 — 아래 [승률 50%+ 자동 업그레이드 연구하기]로 필터를 최적화해 보세요.';
@@ -404,21 +498,27 @@ export function evaluateTradeMetrics(allTrades) {
   return {
     metrics: {
       totalTrades,
+      capacitySkippedTrades,
       wins,
       losses,
       winRatePct,
       totalReturnPct,
       avgReturnPct,
+      avgWinPct,
+      avgLossPct,
       maxDrawdownPct,
       profitFactor,
       sharpeRatio,
+      sortinoRatio,
+      calmarRatio,
+      maxExposurePct: Math.round(maxExposurePct * 10) / 10,
       stopLossRatePct,
       downtrendEntryRatePct,
       grade,
       verdict,
     },
     equityCurve: equityCurve.slice(-60),
-    recentTrades: sorted.slice(-15).reverse(),
+    recentTrades: sorted.slice(-15).reverse().map(({ _origIdx, ...rest }) => rest),
   };
 }
 
