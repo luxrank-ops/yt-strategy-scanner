@@ -2539,6 +2539,41 @@
       .trade-abc-btn { font-size: 10px; }
       .mob-tab-btn { font-size: 9.5px; }
     }
+
+    /* ── v22.4 매매법 등록 입구 게이트 모달 (중복·죽은 신호 알림 → 자동 복원 재검증 / 삭제) ── */
+    .intake-modal { max-width: 480px; }
+    .intake-section { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(7, 11, 20, 0.55); margin-top: 10px; min-width: 0; }
+    .intake-section h4 { margin: 0; font-size: 13px; color: var(--text-0); }
+    .intake-section.is-dup { border-color: rgba(245, 158, 11, 0.55); }
+    .intake-section.is-dead { border-color: rgba(248, 113, 113, 0.55); }
+    .intake-section.is-upgrade { border-color: rgba(52, 211, 153, 0.5); }
+    .intake-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+    .intake-row { padding: 7px 8px; border-radius: 8px; background: var(--bg-2); border: 1px solid var(--line); font-size: 12px; color: var(--text-1); overflow-wrap: anywhere; line-height: 1.45; min-width: 0; }
+    .intake-row strong { color: var(--text-0); }
+    .intake-row .intake-code { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 800; border: 1px solid var(--line-strong); color: var(--text-0); }
+    .intake-row.is-critical .intake-code { color: #fecaca; border-color: rgba(248, 113, 113, 0.7); background: rgba(239, 68, 68, 0.18); }
+    .intake-row.is-high .intake-code { color: #fed7aa; border-color: rgba(251, 146, 60, 0.7); background: rgba(249, 115, 22, 0.16); }
+    .intake-row.is-warn .intake-code { color: #fde68a; border-color: rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.12); }
+    .intake-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .intake-actions .btn { width: 100%; }
+    .intake-actions .btn.btn-danger { border-color: rgba(248, 113, 113, 0.65); color: #fecaca; }
+    .intake-actions .btn.btn-ok { border-color: rgba(52, 211, 153, 0.65); color: #a7f3d0; }
+    .intake-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .intake-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--bg-2); font-size: 11px; font-weight: 800; color: var(--text-0); }
+    .intake-chip.is-warn { border-color: rgba(245, 158, 11, 0.6); color: #fde68a; }
+    .intake-chip.is-ok { border-color: rgba(52, 211, 153, 0.55); color: #a7f3d0; }
+    .intake-chip.is-repaired { border-color: rgba(56, 189, 248, 0.6); color: #bae6fd; }
+    .intake-chip.is-oos { border-color: rgba(148, 163, 184, 0.6); color: #cbd5e1; }
+    html[data-theme="light"] .intake-section { background: rgba(15, 23, 42, 0.04); }
+    html[data-theme="light"] .intake-row.is-critical .intake-code { color: #991b1b; }
+    html[data-theme="light"] .intake-row.is-high .intake-code { color: #9a3412; }
+    html[data-theme="light"] .intake-row.is-warn .intake-code { color: #854d0e; }
+    html[data-theme="light"] .intake-chip.is-warn { color: #92400e; }
+    html[data-theme="light"] .intake-chip.is-ok { color: #065f46; }
+    html[data-theme="light"] .intake-chip.is-repaired { color: #075985; }
+    html[data-theme="light"] .intake-chip.is-oos { color: #334155; }
+    html[data-theme="light"] .intake-actions .btn.btn-danger { color: #991b1b; }
+    html[data-theme="light"] .intake-actions .btn.btn-ok { color: #065f46; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3593,6 +3628,40 @@
     </div>
   </div>
 
+  <!-- v22.4 매매법 등록 입구 게이트: 중복·죽은 신호 알림 → 자동 복원 재검증 / 이 전략 삭제 / 기존 중복 건 삭제 -->
+  <div id="intakeGateBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="intakeGateTitle">
+    <div class="install-modal trade-hub-modal intake-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill" id="intakeGatePill">등록 전 점검 · 0토큰 결정론</span>
+          <h3 class="install-modal-title" id="intakeGateTitle" style="margin-top:4px;">🚧 매매법 등록 전 점검</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseIntakeGateModal">✕ 닫기</button>
+      </div>
+      <p class="field-hint" id="intakeGateSummary"></p>
+      <div class="intake-chips" id="intakeGateBadges"></div>
+      <div class="intake-section is-dup hidden" id="intakeGateDupSection">
+        <h4>겹치는 기존 매매법</h4>
+        <ul class="intake-list" id="intakeGateDuplicates"></ul>
+      </div>
+      <div class="intake-section is-dead hidden" id="intakeGateIssueSection">
+        <h4>죽은 신호·모순 원인</h4>
+        <ul class="intake-list" id="intakeGateIssues"></ul>
+      </div>
+      <div class="intake-section is-upgrade hidden" id="intakeGateUpgradeSection">
+        <h4>자동 업그레이드(규칙 복원) 제안 · before → after</h4>
+        <div class="intake-list" id="intakeGateUpgrade"></div>
+      </div>
+      <div id="intakeGateNote" class="notice hidden" role="status" aria-live="polite"></div>
+      <div class="intake-actions">
+        <button type="button" class="btn btn-primary" id="intakeRepairBtn">🔧 자동 복원 후 재검증·등록</button>
+        <button type="button" class="btn btn-ghost btn-ok hidden" id="intakeDeleteDupBtn">🗑️ 기존 중복 건 삭제</button>
+        <button type="button" class="btn btn-ghost btn-danger" id="intakeDeleteBtn">🗑️ 이 전략 삭제/취소</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="intakeForceBtn">그래도 등록 (강제)</button>
+      </div>
+    </div>
+  </div>
+
   <!-- v18.0 허깅페이스(Hugging Face) 금융 AI 설정 모달 -->
   <div id="hfModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hfModalTitle">
     <div class="install-modal trade-hub-modal">
@@ -3802,7 +3871,8 @@
         libraryHealth: null,
         libraryDuplicates: null,
         autoSavedItemId: null,
-        autoSavedItemRef: null
+        autoSavedItemRef: null,
+        intakePending: null
       };
 
       function $(id) { return document.getElementById(id); }
@@ -5720,6 +5790,344 @@
         return '기타';
       }
 
+      /* ── [v22.4] 매매법 등록 입구 게이트 (0토큰 결정론: 중복·죽은 신호 알림 → 자동 복원 재검증 / 삭제) ── */
+      var INTAKE_FIELD_LABELS = {
+        stopLossPct: '손절', sellTargetPct: '1차 목표', takeProfitPct: '최종 익절',
+        rsiMin: 'RSI 최소', rsiMax: 'RSI 최대', 'rsiMin/rsiMax': 'RSI 밴드',
+        volumeRatio: '거래량 배수', buyBandPct: '매수 밴드', exitMode: '청산 방식'
+      };
+      function intakeFieldLabel(field) { return INTAKE_FIELD_LABELS[field] || field; }
+      function intakeFmtValue(field, v) {
+        if (v === null || v === undefined || v === '') return '없음';
+        if (field === 'exitMode') return v === 'dynamic' ? '동적 청산(무손절)' : String(v);
+        var n = Number(v);
+        if (!Number.isFinite(n)) return String(v);
+        if (field === 'volumeRatio') return n + '배';
+        if (field === 'buyBandPct') return '±' + n + '%';
+        if (field === 'stopLossPct') return '-' + n + '%';
+        if (field === 'sellTargetPct' || field === 'takeProfitPct') return '+' + n + '%';
+        return String(n);
+      }
+
+      function intakeBadgeList(info) {
+        info = info || {};
+        var out = [];
+        if (info.forced) out.push({ text: '⚠️ 강제 등록', cls: 'is-warn' });
+        else if (info.blocked) out.push({ text: '⛔ 등록 보류', cls: 'is-warn' });
+        else if (info.repaired) out.push({ text: '🔧 규칙 복원됨', cls: 'is-repaired' });
+        else if (info.deadDetected) out.push({ text: '⚠️ 죽은 신호 감지', cls: 'is-warn' });
+        else out.push({ text: '✅ 검증 완료', cls: 'is-ok' });
+        if (info.suggestRepair) out.push({ text: '🔧 규칙 복원 제안', cls: 'is-repaired' });
+        if (info.grade) out.push({ text: '등급 ' + info.grade, cls: info.grade === 'QUARANTINE' ? 'is-warn' : 'is-ok' });
+        var status = String(info.validationStatus || '');
+        if (/BLOCKED_UNREPAIRABLE/.test(status)) out.push({ text: '복원 불가', cls: 'is-warn' });
+        else if (/NEEDS_OOS/.test(status)) out.push({ text: 'OOS 검증 필요', cls: 'is-oos' });
+        return out;
+      }
+
+      function intakeItemBadges(item) {
+        var qr = item && item.qualityReport && typeof item.qualityReport === 'object' ? item.qualityReport : null;
+        var gate = item && item.intakeGate && typeof item.intakeGate === 'object' ? item.intakeGate : null;
+        if (!qr && !gate) return [];
+        return intakeBadgeList({
+          grade: (qr && qr.grade) || (gate && gate.grade),
+          validationStatus: (qr && qr.validationStatus) || (gate && gate.validationStatus),
+          repaired: Boolean((qr && Array.isArray(qr.repairs) && qr.repairs.length) || (gate && gate.repaired)),
+          forced: Boolean(gate && gate.forced)
+        });
+      }
+
+      function intakeBadgeText(info) {
+        return intakeBadgeList(info).map(function (b) { return b.text; }).join(' · ');
+      }
+
+      function runIntakePreflight(item) {
+        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies/preflight') : 'api/strategies/preflight';
+        var payload = {
+          strategy: item.strategy,
+          name: item.name,
+          category: item.category,
+          memo: item.memo,
+          video: item.video || null,
+          analysis_status: item.analysis_status || null
+        };
+        if (item.id) payload.id = item.id;
+        return safeFetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (d) {
+            if (!r.ok || !d || typeof d !== 'object' || d.ok === false || !d.recommendedAction) return null;
+            return d;
+          });
+        }).catch(function () { return null; });
+      }
+
+      function applyIntakeUpgradeToStrategy(strategy, after) {
+        if (!strategy || !after || typeof after !== 'object') return strategy;
+        ['rsiMin', 'rsiMax', 'volumeRatio', 'buyBandPct', 'stopLossPct', 'sellTargetPct', 'takeProfitPct'].forEach(function (k) {
+          if (Object.prototype.hasOwnProperty.call(after, k)) strategy[k] = after[k];
+        });
+        if (after.exitMode !== undefined) strategy.exitMode = after.exitMode;
+        return strategy;
+      }
+
+      function mergeSavedItemFromServer(item, data) {
+        if (!item || !data || typeof data !== 'object') return;
+        var src = (data.item && typeof data.item === 'object') ? data.item : data;
+        if (src.strategy && typeof src.strategy === 'object') item.strategy = src.strategy;
+        if (src.qualityReport) item.qualityReport = src.qualityReport;
+        if (src.intakeGate) item.intakeGate = src.intakeGate;
+        if (src.autoUpgraded) item.autoUpgraded = true;
+        if (data.id) item.id = data.id;
+      }
+
+      function setIntakeGateNote(type, text) {
+        var el = $('intakeGateNote');
+        if (!el) return;
+        if (!text) { el.className = 'notice hidden'; el.textContent = ''; return; }
+        el.className = 'notice ' + (type || 'warn');
+        el.textContent = text;
+      }
+
+      function closeIntakeGateModal() {
+        var bd = $('intakeGateBackdrop');
+        if (bd) bd.classList.add('hidden');
+      }
+
+      function renderIntakeGateModal(result, item) {
+        var bd = $('intakeGateBackdrop');
+        if (!bd || !result) return;
+        var dups = Array.isArray(result.duplicates) ? result.duplicates : [];
+        var issues = Array.isArray(result.issues) ? result.issues : [];
+        var remaining = Array.isArray(result.remainingIssues) ? result.remainingIssues : issues;
+        var suggestion = result.upgradeSuggestion && typeof result.upgradeSuggestion === 'object' ? result.upgradeSuggestion : null;
+        var repairs = (suggestion && Array.isArray(suggestion.repairs)) ? suggestion.repairs : (Array.isArray(result.repairs) ? result.repairs : []);
+        // 죽은 신호·모순 원인은 critical/high 또는 deadSignal 만 1줄씩 보여준다(단순 warn 은 숨김).
+        var deadIssues = issues.filter(function (i) { return i && (i.deadSignal || i.severity === 'critical' || i.severity === 'high'); });
+        var hasDeadBlock = remaining.some(function (i) { return i && i.deadSignal; });
+
+        $('intakeGateTitle').textContent = (dups.length && hasDeadBlock)
+          ? '🚧 등록 전 점검 — 중복 + 죽은 신호 감지'
+          : (dups.length ? '🚧 등록 전 점검 — 중복 매매법 감지' : '🚧 등록 전 점검 — 죽은 신호 매매법 감지');
+        $('intakeGateSummary').textContent = result.blocked === true
+          ? '이 매매법은 보관함에 바로 등록할 수 없습니다. 원인을 확인하고 [자동 복원 후 재검증·등록] 또는 [삭제]를 선택해 주세요.'
+          : '죽은 신호·기본값 붕괴가 감지되어 자동 업그레이드(규칙 복원) 제안을 만들었습니다. [자동 복원 후 재검증·등록]으로 복원해 등록하거나 [삭제]를 선택해 주세요.';
+
+        var badgeWrap = $('intakeGateBadges');
+        badgeWrap.innerHTML = '';
+        intakeBadgeList({
+          grade: result.grade,
+          validationStatus: result.validationStatus,
+          blocked: result.blocked === true,
+          deadDetected: Boolean(result.isDeadSignal),
+          suggestRepair: repairs.length > 0,
+          repaired: false,
+          forced: false
+        }).forEach(function (b) { badgeWrap.appendChild(h('span', 'intake-chip ' + b.cls, b.text)); });
+
+        var dupSection = $('intakeGateDupSection');
+        var dupList = $('intakeGateDuplicates');
+        dupList.innerHTML = '';
+        if (dups.length) {
+          dupSection.classList.remove('hidden');
+          dups.slice(0, 6).forEach(function (d) {
+            var li = h('li', 'intake-row');
+            li.setAttribute('data-dup-id', String(d.id || ''));
+            li.appendChild(h('strong', '', d.name || '이름 없는 매매법'));
+            li.appendChild(document.createTextNode(' (' + String(d.id || 'ID 없음') + ') — ' + String(d.reason || '중복')));
+            dupList.appendChild(li);
+          });
+        } else dupSection.classList.add('hidden');
+
+        var issueSection = $('intakeGateIssueSection');
+        var issueList = $('intakeGateIssues');
+        issueList.innerHTML = '';
+        if (deadIssues.length) {
+          issueSection.classList.remove('hidden');
+          deadIssues.slice(0, 8).forEach(function (i) {
+            var row = h('li', 'intake-row is-' + (i.severity || 'warn'));
+            row.appendChild(h('span', 'intake-code', String(i.code || 'ISSUE')));
+            row.appendChild(document.createTextNode(String(i.message || i.label || '죽은 신호')));
+            issueList.appendChild(row);
+          });
+        } else issueSection.classList.add('hidden');
+
+        var upSection = $('intakeGateUpgradeSection');
+        var upList = $('intakeGateUpgrade');
+        upList.innerHTML = '';
+        if (repairs.length) {
+          upSection.classList.remove('hidden');
+          repairs.slice(0, 10).forEach(function (rep) {
+            var row = h('div', 'intake-row');
+            row.appendChild(h('strong', '', intakeFieldLabel(rep.field)));
+            row.appendChild(document.createTextNode(' ' + intakeFmtValue(rep.field, rep.from) + ' → ' + intakeFmtValue(rep.field, rep.to) + (rep.round ? ' (라운드 ' + rep.round + ')' : '')));
+            upList.appendChild(row);
+          });
+          var cv = result.costValidation || (suggestion && suggestion.costValidation);
+          if (cv && cv.applicable) {
+            upList.appendChild(h('div', 'field-hint', '비용 반영 정적 검증: 손익비 1:' + cv.rr1 + ' · 손익분기 승률 ' + cv.breakevenWinRatePct + '% (왕복 비용 ' + cv.costPct + '% 반영)' + (cv.passed ? ' · 통과' : ' · 미달 항목 있음')));
+          } else if (cv) {
+            upList.appendChild(h('div', 'field-hint', String(cv.note || '고정 손절이 없어 비용 반영 검증 불가(동적 청산) — OOS 검증 필요')));
+          }
+          upList.appendChild(h('div', 'field-hint', '정직 표기: 실측 승률은 아직 없으며, 위 값은 규칙 기반 복원 제안입니다(실측 OOS 검증 필요).'));
+        } else upSection.classList.add('hidden');
+
+        var dupBtn = $('intakeDeleteDupBtn');
+        if (dupBtn) {
+          dupBtn.classList.toggle('hidden', dups.length === 0);
+          if (dups.length) dupBtn.textContent = '🗑️ 기존 중복 건 삭제' + (dups.length > 1 ? ' (1/' + dups.length + ')' : '');
+        }
+        setIntakeGateNote('', '');
+        bd.classList.remove('hidden');
+        var repairBtn = $('intakeRepairBtn');
+        if (repairBtn && repairBtn.disabled) repairBtn.disabled = false;
+        if (repairBtn && repairBtn.focus) { try { repairBtn.focus({ preventScroll: true }); } catch (e) {} }
+      }
+
+      function openIntakeGateModal(result, item, opts) {
+        state.intakePending = { item: item, result: result, source: (opts && opts.source) || 'savePanel', job: (opts && opts.job) || null };
+        state.savingStrategy = false;
+        if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+        if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
+        renderIntakeGateModal(result, item);
+      }
+
+      function commitStrategyToLibrary(item, opts) {
+        opts = opts || {};
+        var forceRegister = opts.forceRegister === true;
+        if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
+        if (!state.savedStrategies.some(function (x) { return x && x.id === item.id; })) state.savedStrategies.unshift(item);
+        state.savingStrategy = true;
+        if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = true;
+        if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = true;
+        clearSaveDuplicates();
+        var localOk = persistLibraryLocal();
+        renderLibrary();
+        setNotice('saveStatus', 'wait', '‘' + item.name + '’ 전략을 서버에 저장 중입니다…');
+
+        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
+        var payload = Object.assign({}, item);
+        if (forceRegister) payload.forceRegister = true;
+        return safeFetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (data) {
+              if (r.status === 409 && data && data.error === 'intake_blocked') {
+                // [v22.4] 서버 입구 게이트가 막은 경우: 로컬 임시 항목을 되돌리고 알림 모달로 안내한다.
+                state.savedStrategies = state.savedStrategies.filter(function (x) { return !(x && x.id === item.id); });
+                persistLibraryLocal();
+                renderLibrary();
+                setNotice('saveStatus', 'warn', '서버 등록 전 점검에서 보류되었습니다 — 아래 안내를 확인해 주세요.');
+                openIntakeGateModal(data, item, { source: 'savePanel' });
+                return { ok: false, blocked: true, item: item, data: data };
+              }
+              var serverOk = r.ok && (!data || data.ok !== false);
+              if (serverOk) {
+                mergeSavedItemFromServer(item, data);
+                // 자동 복원(업그레이드)된 값이면 화면 폼에도 반영해 사용자가 바로 본다.
+                if (data && data.autoUpgraded && data.item && data.item.strategy && state.strategy) {
+                  state.strategy = Object.assign({}, state.strategy, data.item.strategy);
+                  fillForm(state.strategy);
+                  persistStrategy();
+                }
+                persistLibraryLocal();
+                renderLibrary();
+                var badges = data && data.intakeGate ? intakeBadgeText({
+                  grade: data.qualityReport ? data.qualityReport.grade : null,
+                  validationStatus: data.qualityReport ? data.qualityReport.validationStatus : null,
+                  repaired: Boolean(data.intakeGate.repaired),
+                  forced: Boolean(data.intakeGate.forced)
+                }) : '';
+                var badgeSuffix = badges ? ' · ' + badges : '';
+                var srvDup = data && Array.isArray(data.duplicateCandidates) && data.duplicateCandidates.length ? ' · 서버 중복 후보 ' + data.duplicateCandidates.length + '건' : '';
+                if (localOk) {
+                  setNotice('saveStatus', 'ok', '✅ 서버 + 브라우저 저장됨: ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup);
+                } else {
+                  setNotice('saveStatus', 'ok', '✅ 서버 저장됨 (샌드박스 브라우저 저장은 차단됨): ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup);
+                }
+                return { ok: true, item: item, data: data };
+              }
+              if (localOk) {
+                setNotice('saveStatus', 'warn', '⚠️ 브라우저 임시 저장됨 (서버 응답 HTTP ' + r.status + ' · Worker v7 배포 권장)');
+              } else {
+                setNotice('saveStatus', 'err', '⚠️ 샌드박스 저장 차단됨 + 서버 저장 실패(HTTP ' + r.status + '). 현재 세션에만 유지되니 아래 JSON 백업을 내려받으세요.');
+              }
+              return { ok: false, status: r.status, item: item };
+            });
+          })
+          .catch(function () {
+            if (localOk) {
+              setNotice('saveStatus', 'warn', '⚠️ 브라우저 임시 저장됨 (서버 연결 불가 · Worker 확인 필요)');
+            } else {
+              setNotice('saveStatus', 'err', '⚠️ 샌드박스 저장 차단됨 + 서버 연결 불가. 현재 세션에만 보관되니 JSON 백업을 내려받으세요.');
+            }
+            return { ok: false, network: true, item: item };
+          })
+          .then(function (res) {
+            state.savingStrategy = false;
+            if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+            if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
+            return res;
+          });
+      }
+
+      function postAutoSavedItem(item, job, forceRegister) {
+        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
+        var payload = Object.assign({}, item);
+        if (forceRegister) payload.forceRegister = true;
+        safeFetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) {
+            if (r.status === 409 && data && data.error === 'intake_blocked') {
+              state.savedStrategies = state.savedStrategies.filter(function (x) { return !(x && x.id === item.id); });
+              if (job && job.autoSavedItemId === item.id) job.autoSavedItemId = null;
+              if (state.autoSavedItemRef === item) { state.autoSavedItemId = null; state.autoSavedItemRef = null; }
+              persistLibraryLocal();
+              renderLibrary();
+              openIntakeGateModal(data, item, { source: 'autoSave', job: job || null });
+              return;
+            }
+            if (r.ok && (!data || data.ok !== false)) {
+              mergeSavedItemFromServer(item, data);
+              if (job) job.autoSavedItemId = item.id;
+              if (state.autoSavedItemRef === item) state.autoSavedItemId = item.id;
+              if (data && data.autoUpgraded && data.item && data.item.strategy && state.strategy && state.strategy.name === item.strategy.name) {
+                state.strategy = Object.assign({}, state.strategy, data.item.strategy);
+                fillForm(state.strategy);
+                persistStrategy();
+              }
+              persistLibraryLocal();
+              renderLibrary();
+            }
+          });
+        }).catch(function (e) {
+          console.warn('서버 저장 백그라운드 동기화 실패 (로컬 저장은 완료됨):', e);
+        });
+      }
+
+      function autoSaveItemNow(item, job, forceRegister) {
+        if (!item) return;
+        if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
+        if (!state.savedStrategies.some(function (x) { return x && x.id === item.id; })) state.savedStrategies.unshift(item);
+        if (job) job.autoSavedItemId = item.id;
+        state.autoSavedItemId = item.id;
+        state.autoSavedItemRef = item;
+        persistLibraryLocal();
+        renderLibrary();
+        if (typeof showAppToast === 'function') {
+          showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + item.name);
+        }
+        postAutoSavedItem(item, job, forceRegister);
+      }
+
       function autoSaveJobStrategyToLibrary(job) {
         if (!job || !job.strategy) return null;
         var st = job.strategy;
@@ -5764,39 +6172,137 @@
           updatedAt: new Date().toISOString()
         };
 
+        // 낙관적 로컬 자동 저장(기존과 동일하게 즉시 보관함에 반영) → 서버 입구 게이트(preflight) 결과에 따라 확정/롤백한다.
         if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
         state.savedStrategies.unshift(item);
         // [v22.1] 방금 자동 저장한 항목을 추적해 저장 패널의 중복 경고에서 자기 사본을 제외한다.
         job.autoSavedItemId = item.id;
         state.autoSavedItemId = item.id;
         state.autoSavedItemRef = item;
-        var localOk = persistLibraryLocal();
+        persistLibraryLocal();
         renderLibrary();
 
-        if (typeof showAppToast === 'function') {
-          showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + name);
-        }
-
-        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
-        safeFetch(target, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(item)
-        }).then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (data) {
-            if (r.ok && (!data || data.ok !== false) && data && data.id) {
-              item.id = data.id;
-              // [v22.2] 서버 ID는 job에 항상 반영하고, 전역 선택 상태는 현재 그 항목을 추적 중일 때만 갱신한다.
-              job.autoSavedItemId = data.id;
-              if (state.autoSavedItemRef === item) state.autoSavedItemId = data.id;
-              persistLibraryLocal();
-            }
-          });
-        }).catch(function (e) {
-          console.warn('서버 저장 백그라운드 동기화 실패 (로컬 저장은 완료됨):', e);
+        // [v22.4] 등록 입구 게이트 — 중복·복원 불가 죽은 신호면 로컬 자동 저장을 되돌리고 알림 모달을 띄운다.
+        runIntakePreflight(item).then(function (pre) {
+          if (pre && pre.blocked) {
+            state.savedStrategies = state.savedStrategies.filter(function (x) { return !(x && x.id === item.id); });
+            if (job.autoSavedItemId === item.id) job.autoSavedItemId = null;
+            if (state.autoSavedItemRef === item) { state.autoSavedItemId = null; state.autoSavedItemRef = null; }
+            persistLibraryLocal();
+            renderLibrary();
+            openIntakeGateModal(pre, item, { source: 'autoSave', job: job });
+            return;
+          }
+          // 자동 복원 제안(REPAIR_AND_REGISTER)은 원본 그대로 저장 요청을 보내고,
+          // 서버 게이트(/api/strategies)가 복원·검증·원본 보존(qualityReport.originalParams)까지 기록한다.
+          if (typeof showAppToast === 'function') {
+            showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + name);
+          }
+          postAutoSavedItem(item, job, false);
         });
 
         return { success: true, item: item };
+      }
+
+      function registerPendingIntakeItem(pending) {
+        if (!pending || !pending.item) return;
+        state.intakePending = null;
+        closeIntakeGateModal();
+        if (pending.source === 'autoSave') {
+          autoSaveItemNow(pending.item, pending.job || null, false);
+          return;
+        }
+        commitStrategyToLibrary(pending.item, {});
+      }
+
+      function buildIntakeCheckItem(pending) {
+        // 원본(pending.item)은 그대로 두고, 자동 복원 제안값을 적용한 "재검증용 사본"만 만든다.
+        if (pending.checkItem) return pending.checkItem;
+        var result = pending.result || {};
+        var after = result.upgradeSuggestion && result.upgradeSuggestion.after;
+        if (!after || typeof after !== 'object') { pending.checkItem = pending.item; return pending.checkItem; }
+        var clone = Object.assign({}, pending.item);
+        clone.strategy = applyIntakeUpgradeToStrategy(Object.assign({}, pending.item.strategy), after);
+        pending.checkItem = clone;
+        return clone;
+      }
+
+      function intakeRepairAndRegister() {
+        var pending = state.intakePending;
+        if (!pending || !pending.item) return;
+        var checkItem = buildIntakeCheckItem(pending);
+        var btn = $('intakeRepairBtn');
+        if (btn) btn.disabled = true;
+        setIntakeGateNote('wait', '자동 복원한 규칙으로 다시 점검하는 중…');
+        runIntakePreflight(checkItem).then(function (pre) {
+          if (btn) btn.disabled = false;
+          if (!pre) { registerPendingIntakeItem(pending); return; }
+          pending.result = pre;
+          if (pre.blocked) {
+            renderIntakeGateModal(pre, pending.item);
+            setIntakeGateNote('warn', (pre.duplicates && pre.duplicates.length)
+              ? '재검증: 기존 중복 ' + pre.duplicates.length + '건이 남아 있어 등록을 보류했습니다. [기존 중복 건 삭제] 또는 [그래도 등록]을 선택해 주세요.'
+              : '재검증: 자동 복원으로 해결되지 않는 죽은 신호가 남아 있습니다(예: 진입 규칙 없음). 원문 규칙을 보완하거나 [그래도 등록]을 선택해 주세요.');
+            return;
+          }
+          // 재검증 통과 → 원본을 보내 서버 게이트가 복원 적용·원본 보존·검증 배지를 기록한다.
+          registerPendingIntakeItem(pending);
+        });
+      }
+
+      function intakeDeleteDuplicate() {
+        var pending = state.intakePending;
+        if (!pending || !pending.item) return;
+        var dups = (pending.result && Array.isArray(pending.result.duplicates)) ? pending.result.duplicates : [];
+        var target = dups[0];
+        if (!target || !target.id) {
+          setIntakeGateNote('warn', '삭제할 기존 중복 항목의 ID를 찾지 못했습니다.');
+          return;
+        }
+        var btn = $('intakeDeleteDupBtn');
+        if (btn) btn.disabled = true;
+        setIntakeGateNote('wait', '기존 중복 항목 ‘' + (target.name || target.id) + '’을(를) 삭제하는 중…');
+        Promise.resolve(deleteLibraryItem(target.id)).then(function () {
+          if (btn) btn.disabled = false;
+          return runIntakePreflight(pending.checkItem || pending.item).then(function (pre) {
+            if (!pre) { registerPendingIntakeItem(pending); return; }
+            pending.result = pre;
+            if (pre.blocked) {
+              renderIntakeGateModal(pre, pending.item);
+              setIntakeGateNote('warn', (pre.duplicates && pre.duplicates.length)
+                ? '기존 중복 1건을 삭제했습니다. 아직 중복 ' + pre.duplicates.length + '건이 남아 있습니다.'
+                : '기존 중복 1건을 삭제했습니다. 다른 죽은 신호가 남아 있습니다.');
+              return;
+            }
+            registerPendingIntakeItem(pending);
+          });
+        });
+      }
+
+      function intakeForceRegister() {
+        var pending = state.intakePending;
+        if (!pending || !pending.item) return;
+        state.intakePending = null;
+        closeIntakeGateModal();
+        pending.item.forceRegister = true;
+        if (pending.source === 'autoSave') { autoSaveItemNow(pending.item, pending.job || null, true); return; }
+        commitStrategyToLibrary(pending.item, { forceRegister: true });
+      }
+
+      function intakeCancelPending() {
+        var pending = state.intakePending;
+        state.intakePending = null;
+        closeIntakeGateModal();
+        state.savingStrategy = false;
+        if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+        if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
+        if (pending && pending.source === 'autoSave') {
+          setNotice('analyzeStatus', 'warn', '‘' + ((pending.item && pending.item.name) || '매매법') + '’ 등록을 취소했습니다(보관함에 저장하지 않음).');
+          return;
+        }
+        if ($('savePanel')) $('savePanel').classList.add('hidden');
+        clearSaveDuplicates();
+        setNotice('saveStatus', 'warn', '이 매매법 등록을 취소했습니다. 보관함에 저장하지 않았습니다.');
       }
 
       function saveCurrentStrategyToLibrary(forceSeparate) {
@@ -5826,55 +6332,34 @@
           updatedAt: new Date().toISOString()
         };
 
-        if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
-        state.savedStrategies.unshift(item);
+        // ‘그래도 별도 저장’(로컬 중복 경고를 확인한 명시 선택)은 서버 입구 게이트도 강제 통과로 기록한다.
+        if (forceSeparate === true) {
+          commitStrategyToLibrary(item, { forceRegister: true });
+          return;
+        }
+
+        // 1단계: 저장 전 서버 입구 게이트 사전 점검 (POST /api/strategies/preflight · 0토큰 · KV 쓰기 0건)
         state.savingStrategy = true;
         if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = true;
         if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = true;
-        clearSaveDuplicates();
-        var localOk = persistLibraryLocal();
-        renderLibrary();
-        setNotice('saveStatus', 'wait', '‘' + name + '’ 전략을 서버에 저장 중입니다…');
-
-        var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
-        safeFetch(target, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(item)
-        })
-          .then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (data) {
-              var serverOk = r.ok && (!data || data.ok !== false);
-              if (serverOk) {
-                if (data && data.id) item.id = data.id;
-                // [v22.1] 서버 중복 후보(duplicateCandidates)가 있으면 저장 안내에 함께 표시한다.
-                var srvDup = data && Array.isArray(data.duplicateCandidates) && data.duplicateCandidates.length ? ' · 서버 중복 후보 ' + data.duplicateCandidates.length + '건' : '';
-                if (localOk) {
-                  setNotice('saveStatus', 'ok', '✅ 서버 + 브라우저 저장됨: ‘' + name + '’ [' + item.category + ']' + srvDup);
-                } else {
-                  setNotice('saveStatus', 'ok', '✅ 서버 저장됨 (샌드박스 브라우저 저장은 차단됨): ‘' + name + '’ [' + item.category + ']' + srvDup);
-                }
-              } else {
-                if (localOk) {
-                  setNotice('saveStatus', 'warn', '⚠️ 브라우저 임시 저장됨 (서버 응답 HTTP ' + r.status + ' · Worker v7 배포 권장)');
-                } else {
-                  setNotice('saveStatus', 'err', '⚠️ 샌드박스 저장 차단됨 + 서버 저장 실패(HTTP ' + r.status + '). 현재 세션에만 유지되니 아래 JSON 백업을 내려받으세요.');
-                }
-              }
-            });
-          })
-          .catch(function () {
-            if (localOk) {
-              setNotice('saveStatus', 'warn', '⚠️ 브라우저 임시 저장됨 (서버 연결 불가 · Worker 확인 필요)');
-            } else {
-              setNotice('saveStatus', 'err', '⚠️ 샌드박스 저장 차단됨 + 서버 연결 불가. 현재 세션에만 보관되니 JSON 백업을 내려받으세요.');
-            }
-          })
-          .finally(function () {
-            state.savingStrategy = false;
-            if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
-            if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
-          });
+        setNotice('saveStatus', 'wait', '등록 전 점검(중복·죽은 신호·자동 업그레이드)을 확인하고 있습니다…');
+        runIntakePreflight(item).then(function (pre) {
+          state.savingStrategy = false;
+          if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+          if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
+          if (!pre) {
+            // 사전 점검 응답이 없는 구형 Worker·모의 응답 호환: 기존 저장 흐름으로 진행(서버 게이트가 2차로 막는다).
+            commitStrategyToLibrary(item, {});
+            return;
+          }
+          // 중복 또는 죽은 신호(자동 복원 가능 포함)가 감지되면 커스텀 알림 모달을 띄운다.
+          if (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER') {
+            openIntakeGateModal(pre, item, { source: 'savePanel' });
+            return;
+          }
+          // 정상 통과: 원본 그대로 저장(서버 게이트가 qualityReport·검증 배지를 첨부한다).
+          commitStrategyToLibrary(item, { preflight: pre });
+        });
       }
 
       /* v20.0 백테스트 승률 업그레이드 연구소 <-> 메인 전략·보관함 안전 연동 브릿지 */
@@ -5915,19 +6400,15 @@
             strategy: st,
             updatedAt: new Date().toISOString()
           };
-          if (state.categories.indexOf(cat) < 0) state.categories.push(cat);
-          state.savedStrategies.unshift(item);
-          persistLibraryLocal();
-          renderLibrary();
-          var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
-          return safeFetch(target, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(item)
-          }).then(function (r) {
-            return { ok: r.ok, item: item };
-          }).catch(function () {
-            return { ok: false, localOnly: true, item: item };
+          // [v22.4] 업그레이드 저장도 입구 게이트(preflight)를 먼저 거친다.
+          return runIntakePreflight(item).then(function (pre) {
+            if (pre && (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER')) {
+              openIntakeGateModal(pre, item, { source: 'savePanel' });
+              return { ok: false, blocked: true, item: item };
+            }
+            return commitStrategyToLibrary(item, {}).then(function (res) {
+              return { ok: Boolean(res && res.ok), blocked: Boolean(res && res.blocked), item: item };
+            });
           });
         }
       };
@@ -5982,7 +6463,10 @@
         persistLibraryLocal();
         renderLibrary();
         var target = (USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies/') : 'api/strategies/') + encodeURIComponent(String(id || ''));
-        safeFetch(target, { method: 'DELETE' }).catch(function () {});
+        // [v22.4] 입구 게이트의 [기존 중복 건 삭제]가 삭제 완료를 기다릴 수 있도록 Promise 를 돌려준다.
+        return safeFetch(target, { method: 'DELETE' }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (data) { return { ok: r.ok, status: r.status, data: data }; });
+        }).catch(function () { return { ok: false, network: true }; });
       }
 
       function exportLibraryJson() {
@@ -6141,6 +6625,8 @@
           if (item.paramHealth && item.paramHealth.collapsed) chips.appendChild(h('span', 'sc-chip', '⚠️ 파라미터 하한 붕괴'));
           else if (item.paramHealth && Array.isArray(item.paramHealth.replaced) && item.paramHealth.replaced.length) chips.appendChild(h('span', 'sc-chip', '보정 ' + item.paramHealth.replaced.length + '개'));
           if (item.riskCheck && item.riskCheck.level === 'high') chips.appendChild(h('span', 'sc-chip', '⚠️ 손익비 위험'));
+          // [v22.4] 입구 게이트 검증 배지(검증 완료 / 규칙 복원됨 / OOS 검증 필요 / 강제 등록)
+          intakeItemBadges(item).forEach(function (badge) { chips.appendChild(h('span', 'intake-chip ' + badge.cls, badge.text)); });
           card.appendChild(chips);
 
           if (item.memo) card.appendChild(h('p', 'lib-item-memo', item.memo));
@@ -8844,6 +9330,10 @@
         }
         document.addEventListener('keydown', function (ev) {
           if (ev && ev.key === 'Escape') {
+            if ($('intakeGateBackdrop') && !$('intakeGateBackdrop').classList.contains('hidden')) {
+              intakeCancelPending();
+              return;
+            }
             if ($('tradeHubBackdrop') && !$('tradeHubBackdrop').classList.contains('hidden')) {
               closeTradeHub();
               return;
@@ -8858,6 +9348,13 @@
         if ($('cancelSaveBtn')) $('cancelSaveBtn').addEventListener('click', function () { if ($('savePanel')) $('savePanel').classList.add('hidden'); clearSaveDuplicates(); });
         if ($('confirmSaveBtn')) $('confirmSaveBtn').addEventListener('click', function () { saveCurrentStrategyToLibrary(false); });
         if ($('saveAnywayBtn')) $('saveAnywayBtn').addEventListener('click', function () { saveCurrentStrategyToLibrary(true); });
+        // [v22.4] 매매법 등록 입구 게이트 모달 버튼(커스텀 모달 — confirm()/prompt() 미사용)
+        if ($('intakeRepairBtn')) $('intakeRepairBtn').addEventListener('click', intakeRepairAndRegister);
+        if ($('intakeDeleteDupBtn')) $('intakeDeleteDupBtn').addEventListener('click', intakeDeleteDuplicate);
+        if ($('intakeDeleteBtn')) $('intakeDeleteBtn').addEventListener('click', intakeCancelPending);
+        if ($('intakeForceBtn')) $('intakeForceBtn').addEventListener('click', intakeForceRegister);
+        if ($('btnCloseIntakeGateModal')) $('btnCloseIntakeGateModal').addEventListener('click', intakeCancelPending);
+        if ($('intakeGateBackdrop')) $('intakeGateBackdrop').addEventListener('click', function (ev) { if (ev && ev.target === $('intakeGateBackdrop')) intakeCancelPending(); });
         if ($('addCatBtn')) $('addCatBtn').addEventListener('click', function () {
           if ($('newCatInput') && addCategory($('newCatInput').value)) $('newCatInput').value = '';
         });

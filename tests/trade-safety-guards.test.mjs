@@ -384,7 +384,7 @@ test('보관함 저장: 읽기와 쓰기 사이에 다른 요청이 먼저 수�
   const store = kv({ saved_strategies: seed }, {
     getHook: (key, n) => (key === 'saved_strategies' && n >= 2 ? JSON.stringify(concurrent) : undefined),
   });
-  const res = await worker.fetch(req('/api/strategies', 'POST', { id: 'mine', name: '내 항목', strategy: { name: '내 항목' } }), { LEARNING_KV: store });
+  const res = await worker.fetch(req('/api/strategies', 'POST', { id: 'mine', name: '내 항목', strategy: { name: '내 항목' }, skipIntakeGate: true }), { LEARNING_KV: store });
   const data = await res.json();
   assert.equal(res.status, 409);
   assert.equal(data.error, 'library_conflict');
@@ -396,8 +396,8 @@ test('보관함 저장: DO 락이 있으면 동시 저장 2건이 유실 없이 
   const store = kv({});
   const env = { LEARNING_KV: store, ANALYZER_MEMORY: co.binding };
   const [r1, r2] = await Promise.all([
-    worker.fetch(req('/api/strategies', 'POST', { id: 'item_a', name: 'A전략', strategy: { name: 'A전략' } }), env),
-    worker.fetch(req('/api/strategies', 'POST', { id: 'item_b', name: 'B전략', strategy: { name: 'B전략' } }), env),
+    worker.fetch(req('/api/strategies', 'POST', { id: 'item_a', name: 'A전략', strategy: { name: 'A전략' }, skipIntakeGate: true }), env),
+    worker.fetch(req('/api/strategies', 'POST', { id: 'item_b', name: 'B전략', strategy: { name: 'B전략' }, skipIntakeGate: true }), env),
   ]);
   const d1 = await r1.json();
   const d2 = await r2.json();
@@ -724,7 +724,7 @@ test('상태 가드(DO revision): 다른 지역의 지연된 KV 읽기(오래된
   const co = createCoordinator();
   const store = kv({});
   const env = { LEARNING_KV: store, ANALYZER_MEMORY: co.binding };
-  const first = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' } }), env);
+  const first = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' }, skipIntakeGate: true }), env);
   assert.equal(first.status, 200);
   const committedRaw = store.data.get('saved_strategies');
   assert.equal(co.store.get('srev:saved_strategies').revision, hashText(committedRaw), '커밋 revision 이 DO 에 기록된다');
@@ -737,7 +737,7 @@ test('상태 가드(DO revision): 다른 지역의 지연된 KV 읽기(오래된
     async put(k, v) { store.puts.push({ key: k, value: v }); store.data.set(k, v); },
   };
   const before = store.puts.filter((p) => p.key === 'saved_strategies').length;
-  const second = await worker.fetch(req('/api/strategies', 'POST', { id: 'b', name: 'B', strategy: { name: 'B' } }), { LEARNING_KV: staleStore, ANALYZER_MEMORY: co.binding });
+  const second = await worker.fetch(req('/api/strategies', 'POST', { id: 'b', name: 'B', strategy: { name: 'B' }, skipIntakeGate: true }), { LEARNING_KV: staleStore, ANALYZER_MEMORY: co.binding });
   const d2 = await second.json();
   assert.equal(second.status, 409, JSON.stringify(d2));
   assert.equal(d2.error, 'library_conflict');
@@ -747,7 +747,7 @@ test('상태 가드(DO revision): 다른 지역의 지연된 KV 읽기(오래된
 test('상태 가드: DO 바인딩이 있는데 코디네이터 호출이 실패하면 fail-closed(503)로 차단한다', async () => {
   const brokenBinding = { idFromName: () => 'id', get: () => ({ fetch: async () => { throw new Error('do unavailable'); } }) };
   const store = kv({});
-  const res = await worker.fetch(req('/api/strategies', 'POST', { id: 'x', name: 'X', strategy: { name: 'X' } }), { LEARNING_KV: store, ANALYZER_MEMORY: brokenBinding });
+  const res = await worker.fetch(req('/api/strategies', 'POST', { id: 'x', name: 'X', strategy: { name: 'X' }, skipIntakeGate: true }), { LEARNING_KV: store, ANALYZER_MEMORY: brokenBinding });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'library_guard_unavailable');
   assert.equal(store.puts.filter((p) => p.key === 'saved_strategies').length, 0);
@@ -838,11 +838,11 @@ test('revision 기록 실패 회복: state-record 가 계속 실패해도 pendin
   const store = kv({});
   const env = { LEARNING_KV: store, ANALYZER_MEMORY: cf.binding };
   cf.failNext('/coordinator/state-record', 5);
-  const first = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' } }), env);
+  const first = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' }, skipIntakeGate: true }), env);
   assert.equal(first.status, 200);
   assert.equal(Boolean(cf.co.store.get('spend:saved_strategies')), true, '쓰기 직전 커밋 의도(pending)가 남는다');
   cf.failNext('/coordinator/state-record', 0);
-  const second = await worker.fetch(req('/api/strategies', 'POST', { id: 'b', name: 'B', strategy: { name: 'B' } }), env);
+  const second = await worker.fetch(req('/api/strategies', 'POST', { id: 'b', name: 'B', strategy: { name: 'B' }, skipIntakeGate: true }), env);
   const d2 = await second.json();
   assert.equal(second.status, 200, JSON.stringify(d2));
   assert.deepEqual(JSON.parse(store.data.get('saved_strategies')).map((x) => x.id).sort(), ['a', 'b']);
@@ -926,12 +926,12 @@ test('최초 쓰기 실패 회복: srev 없는 키에서 put 실패 시 pending 
     },
   };
   const env = { LEARNING_KV: store, ANALYZER_MEMORY: co.binding };
-  const r1 = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' } }), env);
+  const r1 = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' }, skipIntakeGate: true }), env);
   assert.equal(r1.status, 503);
   assert.equal((await r1.json()).error, 'storage_write_failed');
   assert.equal(co.store.has('spend:saved_strategies'), false, 'put 실패 시 pending(커밋 의도)이 정리된다');
   failPut = false;
-  const r2 = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' } }), env);
+  const r2 = await worker.fetch(req('/api/strategies', 'POST', { id: 'a', name: 'A', strategy: { name: 'A' }, skipIntakeGate: true }), env);
   assert.equal(r2.status, 200, await r2.clone().text());
 });
 

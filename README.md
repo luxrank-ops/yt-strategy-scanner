@@ -33,5 +33,25 @@ cd workers/yt-strategy-extractor
 npx wrangler deploy
 ```
 
+## (v22.4) 매매법 등록 입구 게이트 (자동 업그레이드·중복/죽은신호 알림·삭제)
+새 매매법이 보관함에 **등록(저장)되기 전**에 0토큰 결정론 게이트를 거칩니다. 공용 모듈은 `workers/yt-strategy-extractor/src/intake-gate.js`입니다.
+
+- **`POST /api/strategies/preflight`** (읽기 전용 · KV 쓰기 0건): 저장 전 점검.
+  - 요청: `{ strategy, name?, category?, memo?, video?, id?, analysis_status? }` (또는 `{ candidate: {...} }`, 또는 전략 객체 자체)
+  - 응답: `{ ok, dryRun, kvWrites: 0, recommendedAction, blocked, reason, duplicates, issues, remainingIssues, upgradeSuggestion: { before, after, repairs, rounds, grade, validationStatus, costValidation }, qualityReport, grade, score, validationStatus, costValidation, strategy }`
+  - `recommendedAction`: `REGISTER` | `REPAIR_AND_REGISTER` | `WARN_DUPLICATE` | `WARN_DEAD_SIGNAL`
+  - 감지 항목: 같은 영상 URL/videoId · 파라미터 지문(지표·손절·익절·밴드) 동일 · 같은 제목/coreLogic · 규칙 유사(strategy-guard 재사용) / `RSI_BAND_IMPOSSIBLE`, `COLLAPSED_LOWER_BOUND`, `EMPTY_RULE`, `EXPLICIT_NO_STOP_CONFLICT`, `TARGET_EQ_STOP`, `STOP_LOSS_EQ_1` 등
+  - 자동 복원 루프(최대 3라운드): 기반 파라미터 → 1차 손익비(≥1.7R) → 최종 익절(≥1차×1.8). 원본은 `qualityReport.originalParams`에 보존
+  - 비용 반영 정적 검증: KR 왕복 **0.41%**, US 왕복 **0.23%**(수수료 0.015%/측 + 거래세 0.18%(KR 매도) + 슬리피지 0.10%/측). 실측 시세가 없으므로 승률은 만들지 않고 `validationStatus: STATIC_VALID_NEEDS_OOS | STATIC_REPAIRED_NEEDS_OOS | BLOCKED_UNREPAIRABLE`로 정직하게 표기
+  - 등급: `A/B/C/QUARANTINE`
+- **`POST /api/strategies`** (기본 ON): 게이트 실행 후 중복 또는 복원 불가 죽은 신호이면 저장을 보류하고 **`409 { error: 'intake_blocked', reason, duplicates, issues, upgradeSuggestion, qualityReport }`** 반환.
+  - `forceRegister: true` → 경고 확인 후 강제 등록(`intakeGate.forced: true` 기록)
+  - `skipIntakeGate: true` → 기존 클라이언트 호환 우회(메타 없음)
+  - `applyUpgrade: false` → 복원 제안은 보고서에만 남기고 원본 파라미터로 저장
+  - 통과 시 저장 항목에 `qualityReport`·`intakeGate` 메타(원본 파라미터 보존)가 첨부됩니다.
+- **`DELETE /api/strategies/:id`**: 게이트의 `[기존 중복 건 삭제]`가 재사용. 응답은 `{ ok, deleted, removed, id, count, categories, persisted }`로 정규화.
+- **UI**: 저장/등록 클릭(및 분석 후 자동 등록) 시 먼저 `preflight`를 호출하고, 중복·죽은 신호가 감지되면 커스텀 모달(`#intakeGateBackdrop`, `confirm()/prompt()` 미사용)에 중복 목록·죽은 신호 원인(1줄씩)·`before → after` 복원 제안을 보여주고 `[자동 복원 후 재검증·등록]` / `[이 전략 삭제/취소]` / `[기존 중복 건 삭제]` / `[그래도 등록(강제)]` 버튼을 제공합니다. 목록 카드에는 `검증 완료` / `규칙 복원됨` / `OOS 검증 필요` 배지가 표시됩니다.
+- **테스트**: `tests/intake-gate.test.mjs`(단위·API 30개), `tests/strategy-intake-gate-ui.spec.mjs`(Playwright 390px 4개). 실행: `npm test --prefix workers/yt-strategy-extractor` · `node --test tests/strategy-intake-gate-ui.spec.mjs`
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
