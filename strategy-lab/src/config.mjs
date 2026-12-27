@@ -31,6 +31,9 @@ export const GATE = Object.freeze({
   minPositiveFoldRate: 0.5,     // 워크포워드 폴드의 절반 이상 기대수익 > 0
   costStressMultiplier: 2,      // 슬리피지 2배에서도 PF > 1
   minHoldoutPolicyTrades: 8,    // 독립 홀드아웃(국면 스위치 적용 후) 최소 거래 수 — 미달 시 채택 보류(HOLD)
+  // 2026-12-27 레드팀(Opus 5.6·GPT 6.3) 지적 반영: 홀드아웃 수익성 하드 게이트(표본≥8인 경우에만 적용)
+  minHoldoutExpectancyR: 0.0,   // 독립 홀드아웃(국면 스위치 후) 기대수익 > 0
+  minHoldoutProfitFactor: 1.15, // 독립 홀드아웃(국면 스위치 후) PF ≥ 1.15
   maxFdrQValue: 0.05,           // Benjamini-Hochberg FDR 보정 q ≤ 0.05 (다중검정 보정) — 미달 시 보류
 });
 

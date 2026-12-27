@@ -1,0 +1,4562 @@
+{
+ "schemaVersion": "1.0.0",
+ "generatedAt": "2026-12-27T11:54:22.726Z",
+ "asOf": "2026-12-27",
+ "title": "유튜브 매매법 고승률 검증·진화 루프 최종 번들 (Arena 상위모델 6루프)",
+ "source": {
+  "repository": "luxrank-ops/yt-strategy-scanner",
+  "branch": "feat/strategy-evolution-loop-2026-12-27",
+  "checkpoint": "strategy-lab/out/checkpoints/loop_6.json",
+  "report": "strategy-lab/out/evolution-loop-report-2026-12-27.md",
+  "baseline": "strategy-lab/out/checkpoints/loop_0.json"
+ },
+ "verdictSummary": {
+  "goalAchieved": false,
+  "stopReason": "MAX_LOOPS_6",
+  "loopsRun": 6,
+  "arenaCreditsExhausted": false,
+  "finalGate": {
+   "adopt": 0,
+   "hold": 22,
+   "quarantine": 65
+  },
+  "uniqueHoldStreams": 21,
+  "summary": "6루프·정식 후보 87개 실측 결과 강화된 레드팀 게이트를 모두 통과한 ADOPT는 0개다. 상위 HOLD 후보 10개를 BEST_CHECKPOINT(관찰 전용)로 번들에 담았다. 고승률(60%+) 주장은 데이터로 지지되지 않았고(승률 49~53%), 최종 교차검증(4차)도 needs_fix였다."
+ },
+ "safety": {
+  "liveOrders": 0,
+  "kvWrites": 0,
+  "autoMerge": false,
+  "liveDeploy": false,
+  "draftPrOnly": true
+ },
+ "statusLegend": {
+  "ADOPT": "하드+소프트 게이트 전부 통과 — 실전 노출 가능(이번 루프에서는 0개)",
+  "HOLD": "하드 차단 0, 소프트 차단 존재 — 관찰 전용, 실노출 가중치 0",
+  "BEST_CHECKPOINT": "진화 루프 최종 체크포인트에서 선정된 상위 보류 후보(실노출 아님)"
+ },
+ "gateConstants": {
+  "GATE": {
+   "minOosTrades": 8,
+   "minTotalTrades": 24,
+   "minProfitFactor": 1.15,
+   "minExpectancyR": 0,
+   "maxMcPValue": 0.05,
+   "maxDegradation": 0.75,
+   "maxSingleTradeProfitShare": 0.4,
+   "maxSingleSymbolShare": 0.6,
+   "minPositiveFoldRate": 0.5,
+   "costStressMultiplier": 2,
+   "minHoldoutPolicyTrades": 8,
+   "minHoldoutExpectancyR": 0,
+   "minHoldoutProfitFactor": 1.15,
+   "maxFdrQValue": 0.05
+  },
+  "COST_MODEL": {
+   "commissionPctPerSide": 0.015,
+   "taxSellPctKR": 0.18,
+   "taxSellPctUS": 0,
+   "slippagePctPerSide": 0.1,
+   "label": "수수료 0.015%/측 + 거래세 0.18%(매도·KR) + 슬리피지 0.10%/측"
+  },
+  "GRADE_CUTS": {
+   "A": 78,
+   "B": 62,
+   "C": 45
+  },
+  "marketGate": {
+   "BULL": 100,
+   "SIDEWAYS": 75,
+   "BEAR": 0,
+   "HIGH_VOLATILITY": 0
+  }
+ },
+ "appliedRegimePolicy": {
+  "rule": "노출 = min(시장 게이트, 전략 적합성)",
+  "marketGate": {
+   "BULL": 100,
+   "SIDEWAYS": 75,
+   "BEAR": 0,
+   "HIGH_VOLATILITY": 0
+  },
+  "fitness": "IS/train 거래로만 판정: SUITABLE(표본≥5·기대R>0·PF≥1) 100% · NEUTRAL 50% · UNSUITABLE 0%"
+ },
+ "bestCheckpoint": {
+  "loop": 6,
+  "notes": "누적(loop 1~6) 최고점 HOLD 대표(중복 거래열 제외) 순위"
+ },
+ "strategies": [
+  {
+   "rank": 1,
+   "id": "L2-O1",
+   "name": "120일 신고가 장기 추세 돌파",
+   "loop": 2,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT_TOP5",
+   "grade": "A",
+   "score": 84.5,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "DONCHIAN_BREAKOUT",
+   "signalType": "DONCHIAN_BREAKOUT",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "20일보다 55일 돌파의 WF 기대R이 높았으므로(0.156R 대 0.244R), 더 긴 저항 돌파가 매물 부담이 적은 추세를 고르는지 검증한다. 최종 3R 목표와 12% 트레일링으로 비용 비중을 낮추고 추세의 꼬리 수익을 남긴다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "DONCHIAN_BREAKOUT",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 85,
+     "volumeRatio": 1,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 120,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 7,
+     "sellTargetPct": 11,
+     "takeProfitPct": 21,
+     "filters": {
+      "maxHoldDays": 60,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 7,
+     "sellTargetPct": 11,
+     "takeProfitPct": 21,
+     "filters": {
+      "maxHoldDays": 60,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.57,
+    "rr2": 3,
+    "breakevenWinRatePct": 41.2
+   },
+   "metrics": {
+    "is": {
+     "trades": 212,
+     "metrics": {
+      "trades": 212,
+      "winRatePct": 52.8,
+      "avgWinPct": 11.05,
+      "avgLossPct": -7.01,
+      "payoffRatio": 1.57,
+      "profitFactor": 1.76,
+      "expectancyPct": 2.527,
+      "expectancyR": 0.361,
+      "totalReturnPct": 179.66,
+      "mddPct": -17.49,
+      "sharpe": 2.19,
+      "sortino": 3.01,
+      "calmar": 2.43,
+      "cagrPct": 42.48,
+      "avgHoldDays": 19.9,
+      "profitConcentrationPct": 1.8,
+      "maxSymbolSharePct": 7.5,
+      "exitReasons": {
+       "STOP_AFTER_TP1": 20,
+       "STOP": 71,
+       "TRAIL": 21,
+       "TP2": 45,
+       "MAX_HOLD": 22,
+       "STOP_GAP": 16,
+       "TP2_GAP": 8,
+       "END_OF_WINDOW": 9
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 118,
+     "winRatePct": 49.2,
+     "avgWinPct": 10.05,
+     "avgLossPct": -6.02,
+     "payoffRatio": 1.67,
+     "profitFactor": 1.61,
+     "expectancyPct": 1.879,
+     "expectancyR": 0.268,
+     "totalReturnPct": 52.73,
+     "mddPct": -10.38,
+     "sharpe": 1.52,
+     "sortino": 2.15,
+     "calmar": 2.05,
+     "cagrPct": 21.3,
+     "avgHoldDays": 15.8,
+     "profitConcentrationPct": 3.7,
+     "maxSymbolSharePct": 7.6,
+     "exitReasons": {
+      "STOP": 38,
+      "TP2": 24,
+      "TRAIL": 10,
+      "MAX_HOLD": 7,
+      "STOP_AFTER_TP1": 6,
+      "STOP_GAP": 8,
+      "TP2_GAP": 4,
+      "END_OF_WINDOW": 21
+     }
+    },
+    "wfStress": {
+     "trades": 118,
+     "winRatePct": 49.2,
+     "avgWinPct": 9.85,
+     "avgLossPct": -6.22,
+     "payoffRatio": 1.58,
+     "profitFactor": 1.53,
+     "expectancyPct": 1.679,
+     "expectancyR": 0.24,
+     "totalReturnPct": 45.71,
+     "mddPct": -10.64,
+     "sharpe": 1.35,
+     "sortino": 1.87,
+     "calmar": 1.76,
+     "cagrPct": 18.73,
+     "avgHoldDays": 15.8,
+     "profitConcentrationPct": 3.8,
+     "maxSymbolSharePct": 7.6,
+     "exitReasons": {
+      "STOP": 38,
+      "TP2": 24,
+      "TRAIL": 10,
+      "MAX_HOLD": 7,
+      "STOP_AFTER_TP1": 6,
+      "STOP_GAP": 8,
+      "TP2_GAP": 4,
+      "END_OF_WINDOW": 21
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 126,
+     "winRatePct": 42.1,
+     "avgWinPct": 12.91,
+     "avgLossPct": -7.29,
+     "payoffRatio": 1.77,
+     "profitFactor": 1.29,
+     "expectancyPct": 1.21,
+     "expectancyR": 0.173,
+     "totalReturnPct": 31.91,
+     "mddPct": -23.49,
+     "sharpe": 1.15,
+     "sortino": 1.66,
+     "calmar": 1.05,
+     "cagrPct": 24.71,
+     "avgHoldDays": 8.7,
+     "profitConcentrationPct": 3,
+     "maxSymbolSharePct": 7.1,
+     "exitReasons": {
+      "TP2": 27,
+      "MAX_HOLD": 1,
+      "STOP": 60,
+      "TRAIL": 10,
+      "STOP_GAP": 9,
+      "STOP_AFTER_TP1": 10,
+      "TP2_GAP": 9
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 64,
+     "winRatePct": 42.2,
+     "avgWinPct": 13.65,
+     "avgLossPct": -7.19,
+     "payoffRatio": 1.9,
+     "profitFactor": 1.38,
+     "expectancyPct": 1.599,
+     "expectancyR": 0.228,
+     "totalReturnPct": 20.9,
+     "mddPct": -15.84,
+     "sharpe": 1.06,
+     "sortino": 1.59,
+     "calmar": 1.03,
+     "cagrPct": 16.34,
+     "avgHoldDays": 10.1,
+     "profitConcentrationPct": 5,
+     "maxSymbolSharePct": 6.3,
+     "exitReasons": {
+      "TP2": 13,
+      "MAX_HOLD": 1,
+      "STOP": 29,
+      "TRAIL": 5,
+      "STOP_GAP": 6,
+      "STOP_AFTER_TP1": 3,
+      "TP2_GAP": 7
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.015,
+     "pValueIid": 0.018,
+     "p5ExpectancyPct": 0.304,
+     "probPFlt1": 0.015,
+     "mddP95Pct": -18.17,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6441,
+    "fdrQFormalOnly": 0.0906,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "25c98c7a04bf",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6441 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 2,
+   "id": "L1-O4",
+   "name": "55일 신고가 추세 돌파",
+   "loop": 1,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT_TOP5",
+   "grade": "A",
+   "score": 80.3,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "DONCHIAN_BREAKOUT",
+   "signalType": "DONCHIAN_BREAKOUT",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "약 한 분기의 매물대를 거래량 증가와 함께 넘는 종목은 추세가 이어질 가능성이 있다는 고전적 추세추종 가설이다. RSI 상한을 80으로 넓혀 강한 돌파가 과매수라는 이유로 제거되는 것을 막는다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "DONCHIAN_BREAKOUT",
+     "trendFilter": "SMA200",
+     "rsiMin": 50,
+     "rsiMax": 80,
+     "volumeRatio": 1.2,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 55,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 18,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 18,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 3,
+    "breakevenWinRatePct": 42.7
+   },
+   "metrics": {
+    "is": {
+     "trades": 297,
+     "metrics": {
+      "trades": 297,
+      "winRatePct": 48.8,
+      "avgWinPct": 9.18,
+      "avgLossPct": -6.04,
+      "payoffRatio": 1.52,
+      "profitFactor": 1.45,
+      "expectancyPct": 1.388,
+      "expectancyR": 0.232,
+      "totalReturnPct": 118.92,
+      "mddPct": -23.53,
+      "sharpe": 1.7,
+      "sortino": 2.28,
+      "calmar": 1.32,
+      "cagrPct": 30.96,
+      "avgHoldDays": 14.3,
+      "profitConcentrationPct": 1.6,
+      "maxSymbolSharePct": 6.1,
+      "exitReasons": {
+       "MAX_HOLD": 29,
+       "STOP_AFTER_TP1": 30,
+       "TP2": 49,
+       "STOP": 115,
+       "TRAIL": 35,
+       "TP2_GAP": 13,
+       "STOP_GAP": 17,
+       "END_OF_WINDOW": 9
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 143,
+     "winRatePct": 49.7,
+     "avgWinPct": 8.64,
+     "avgLossPct": -5.61,
+     "payoffRatio": 1.54,
+     "profitFactor": 1.52,
+     "expectancyPct": 1.462,
+     "expectancyR": 0.244,
+     "totalReturnPct": 49.18,
+     "mddPct": -12.41,
+     "sharpe": 1.5,
+     "sortino": 2.03,
+     "calmar": 1.61,
+     "cagrPct": 20.01,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.7,
+     "maxSymbolSharePct": 6.3,
+     "exitReasons": {
+      "TP2": 25,
+      "STOP": 56,
+      "STOP_AFTER_TP1": 15,
+      "STOP_GAP": 6,
+      "MAX_HOLD": 7,
+      "TP2_GAP": 6,
+      "TRAIL": 7,
+      "END_OF_WINDOW": 21
+     }
+    },
+    "wfStress": {
+     "trades": 143,
+     "winRatePct": 49.7,
+     "avgWinPct": 8.44,
+     "avgLossPct": -5.81,
+     "payoffRatio": 1.45,
+     "profitFactor": 1.43,
+     "expectancyPct": 1.262,
+     "expectancyR": 0.21,
+     "totalReturnPct": 40.91,
+     "mddPct": -13.12,
+     "sharpe": 1.3,
+     "sortino": 1.7,
+     "calmar": 1.29,
+     "cagrPct": 16.93,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.8,
+     "maxSymbolSharePct": 6.3,
+     "exitReasons": {
+      "TP2": 25,
+      "STOP": 56,
+      "STOP_AFTER_TP1": 15,
+      "STOP_GAP": 6,
+      "MAX_HOLD": 7,
+      "TP2_GAP": 6,
+      "TRAIL": 7,
+      "END_OF_WINDOW": 21
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 137,
+     "winRatePct": 38.7,
+     "avgWinPct": 9.66,
+     "avgLossPct": -6.4,
+     "payoffRatio": 1.51,
+     "profitFactor": 0.95,
+     "expectancyPct": -0.187,
+     "expectancyR": -0.031,
+     "totalReturnPct": -6.8,
+     "mddPct": -25.76,
+     "sharpe": -0.23,
+     "sortino": -0.31,
+     "calmar": -0.21,
+     "cagrPct": -5.46,
+     "avgHoldDays": 6.7,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 8,
+     "exitReasons": {
+      "TP2_GAP": 11,
+      "MAX_HOLD": 3,
+      "STOP": 74,
+      "TRAIL": 5,
+      "STOP_AFTER_TP1": 14,
+      "TP2": 18,
+      "STOP_GAP": 11,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 70,
+     "winRatePct": 41.4,
+     "avgWinPct": 10.42,
+     "avgLossPct": -6.19,
+     "payoffRatio": 1.68,
+     "profitFactor": 1.19,
+     "expectancyPct": 0.692,
+     "expectancyR": 0.116,
+     "totalReturnPct": 8.99,
+     "mddPct": -12.34,
+     "sharpe": 0.58,
+     "sortino": 0.83,
+     "calmar": 0.58,
+     "cagrPct": 7.11,
+     "avgHoldDays": 7.9,
+     "profitConcentrationPct": 5.5,
+     "maxSymbolSharePct": 7.1,
+     "exitReasons": {
+      "TP2_GAP": 8,
+      "MAX_HOLD": 2,
+      "STOP": 36,
+      "TRAIL": 3,
+      "STOP_AFTER_TP1": 5,
+      "TP2": 10,
+      "STOP_GAP": 6
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.024,
+     "pValueIid": 0.016,
+     "p5ExpectancyPct": 0.209,
+     "probPFlt1": 0.024,
+     "mddP95Pct": -19.1,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6391,
+    "fdrQFormalOnly": 0.0948,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "8507939c5c46",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6391 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 3,
+   "id": "L4-S5",
+   "name": "IS-WF 고원 G4-1150 (MACD_CROSS/SMA200/ABOVE_ZERO)",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT_TOP5",
+   "grade": "B",
+   "score": 76.4,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MACD_CROSS",
+   "signalType": "MACD_CROSS",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "grid-scan-4-is-wf-only",
+    "sourceModel": null,
+    "thesis": "IS 내부 워크포워드 격자 탐색(홀드아웃 미사용)에서 나온 고원 설정 G4-1150: WF 454건 승률 53.1% PF 1.44 기대 0.199R (최종 평가: 클러스터 부트스트랩 MC p·홀드아웃 포함 정식 게이트 재판정 완료)."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MACD_CROSS",
+     "trendFilter": "SMA200",
+     "rsiMin": 45,
+     "rsiMax": 75,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "ABOVE_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 13.5,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 13.5,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.7,
+    "breakevenWinRatePct": 43.3
+   },
+   "metrics": {
+    "is": {
+     "trades": 1073,
+     "metrics": {
+      "trades": 1073,
+      "winRatePct": 49.7,
+      "avgWinPct": 6.98,
+      "avgLossPct": -5.27,
+      "payoffRatio": 1.32,
+      "profitFactor": 1.31,
+      "expectancyPct": 0.814,
+      "expectancyR": 0.163,
+      "totalReturnPct": 420.42,
+      "mddPct": -36.32,
+      "sharpe": 2.33,
+      "sortino": 2.89,
+      "calmar": 2.1,
+      "cagrPct": 76.44,
+      "avgHoldDays": 8.8,
+      "profitConcentrationPct": 0.7,
+      "maxSymbolSharePct": 6.5,
+      "exitReasons": {
+       "STOP_AFTER_TP1": 120,
+       "TP2": 191,
+       "MAX_HOLD": 180,
+       "STOP": 441,
+       "TP2_GAP": 38,
+       "STOP_GAP": 78,
+       "END_OF_WINDOW": 25
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 454,
+     "winRatePct": 53.1,
+     "avgWinPct": 6.11,
+     "avgLossPct": -4.8,
+     "payoffRatio": 1.27,
+     "profitFactor": 1.44,
+     "expectancyPct": 0.995,
+     "expectancyR": 0.199,
+     "totalReturnPct": 138.28,
+     "mddPct": -22.75,
+     "sharpe": 2.33,
+     "sortino": 2.84,
+     "calmar": 2.14,
+     "cagrPct": 48.58,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 1.3,
+     "maxSymbolSharePct": 5.5,
+     "exitReasons": {
+      "TP2": 72,
+      "STOP": 167,
+      "MAX_HOLD": 71,
+      "STOP_AFTER_TP1": 57,
+      "STOP_GAP": 31,
+      "TP2_GAP": 10,
+      "END_OF_WINDOW": 46
+     }
+    },
+    "wfStress": {
+     "trades": 454,
+     "winRatePct": 52.4,
+     "avgWinPct": 5.99,
+     "avgLossPct": -4.93,
+     "payoffRatio": 1.22,
+     "profitFactor": 1.34,
+     "expectancyPct": 0.795,
+     "expectancyR": 0.159,
+     "totalReturnPct": 98.77,
+     "mddPct": -24.95,
+     "sharpe": 1.86,
+     "sortino": 2.2,
+     "calmar": 1.47,
+     "cagrPct": 36.79,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 1.3,
+     "maxSymbolSharePct": 5.5,
+     "exitReasons": {
+      "TP2": 72,
+      "STOP": 167,
+      "MAX_HOLD": 71,
+      "STOP_AFTER_TP1": 57,
+      "STOP_GAP": 31,
+      "TP2_GAP": 10,
+      "END_OF_WINDOW": 46
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 614,
+     "winRatePct": 39.6,
+     "avgWinPct": 7.75,
+     "avgLossPct": -5.49,
+     "payoffRatio": 1.41,
+     "profitFactor": 0.92,
+     "expectancyPct": -0.25,
+     "expectancyR": -0.05,
+     "totalReturnPct": -30.81,
+     "mddPct": -66.45,
+     "sharpe": -0.78,
+     "sortino": -0.98,
+     "calmar": -0.38,
+     "cagrPct": -25.45,
+     "avgHoldDays": 5.3,
+     "profitConcentrationPct": 2.2,
+     "maxSymbolSharePct": 4.9,
+     "exitReasons": {
+      "STOP": 304,
+      "TP2_GAP": 32,
+      "STOP_AFTER_TP1": 52,
+      "MAX_HOLD": 45,
+      "TP2": 107,
+      "STOP_GAP": 66,
+      "END_OF_WINDOW": 8
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 224,
+     "winRatePct": 44.6,
+     "avgWinPct": 7.66,
+     "avgLossPct": -5.37,
+     "payoffRatio": 1.43,
+     "profitFactor": 1.15,
+     "expectancyPct": 0.447,
+     "expectancyR": 0.089,
+     "totalReturnPct": 19.23,
+     "mddPct": -24.05,
+     "sharpe": 0.8,
+     "sortino": 1.07,
+     "calmar": 0.63,
+     "cagrPct": 15.06,
+     "avgHoldDays": 6.6,
+     "profitConcentrationPct": 5.4,
+     "maxSymbolSharePct": 8.5,
+     "exitReasons": {
+      "STOP": 100,
+      "TP2_GAP": 16,
+      "STOP_AFTER_TP1": 22,
+      "MAX_HOLD": 24,
+      "TP2": 38,
+      "STOP_GAP": 24
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.014,
+     "pValueIid": 0.0009,
+     "p5ExpectancyPct": 0.23,
+     "probPFlt1": 0.014,
+     "mddP95Pct": -22.66,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.2248,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "92d9710edded",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 4,
+   "id": "L4-S6",
+   "name": "IS-WF 고원 G4-1114 (MACD_CROSS/SMA200/ABOVE_ZERO)",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT_TOP5",
+   "grade": "B",
+   "score": 76.3,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MACD_CROSS",
+   "signalType": "MACD_CROSS",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "grid-scan-4-is-wf-only",
+    "sourceModel": null,
+    "thesis": "IS 내부 워크포워드 격자 탐색(홀드아웃 미사용)에서 나온 고원 설정 G4-1114: WF 459건 승률 52.9% PF 1.44 기대 0.198R (최종 평가: 클러스터 부트스트랩 MC p·홀드아웃 포함 정식 게이트 재판정 완료)."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MACD_CROSS",
+     "trendFilter": "SMA200",
+     "rsiMin": 40,
+     "rsiMax": 75,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "ABOVE_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 13.5,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 13.5,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.7,
+    "breakevenWinRatePct": 43.3
+   },
+   "metrics": {
+    "is": {
+     "trades": 1080,
+     "metrics": {
+      "trades": 1080,
+      "winRatePct": 49.5,
+      "avgWinPct": 7.01,
+      "avgLossPct": -5.27,
+      "payoffRatio": 1.33,
+      "profitFactor": 1.31,
+      "expectancyPct": 0.812,
+      "expectancyR": 0.162,
+      "totalReturnPct": 424.31,
+      "mddPct": -36.22,
+      "sharpe": 2.33,
+      "sortino": 2.9,
+      "calmar": 2.12,
+      "cagrPct": 76.9,
+      "avgHoldDays": 8.7,
+      "profitConcentrationPct": 0.7,
+      "maxSymbolSharePct": 6.5,
+      "exitReasons": {
+       "STOP_AFTER_TP1": 121,
+       "TP2": 192,
+       "MAX_HOLD": 180,
+       "STOP": 446,
+       "TP2_GAP": 39,
+       "STOP_GAP": 77,
+       "END_OF_WINDOW": 25
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 459,
+     "winRatePct": 52.9,
+     "avgWinPct": 6.12,
+     "avgLossPct": -4.78,
+     "payoffRatio": 1.28,
+     "profitFactor": 1.44,
+     "expectancyPct": 0.988,
+     "expectancyR": 0.198,
+     "totalReturnPct": 139.13,
+     "mddPct": -22.03,
+     "sharpe": 2.33,
+     "sortino": 2.84,
+     "calmar": 2.22,
+     "cagrPct": 48.82,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 1.3,
+     "maxSymbolSharePct": 5.4,
+     "exitReasons": {
+      "TP2": 72,
+      "STOP": 169,
+      "MAX_HOLD": 72,
+      "STOP_AFTER_TP1": 59,
+      "STOP_GAP": 31,
+      "TP2_GAP": 10,
+      "END_OF_WINDOW": 46
+     }
+    },
+    "wfStress": {
+     "trades": 459,
+     "winRatePct": 52.5,
+     "avgWinPct": 5.97,
+     "avgLossPct": -4.94,
+     "payoffRatio": 1.21,
+     "profitFactor": 1.34,
+     "expectancyPct": 0.788,
+     "expectancyR": 0.158,
+     "totalReturnPct": 99.08,
+     "mddPct": -24.25,
+     "sharpe": 1.86,
+     "sortino": 2.2,
+     "calmar": 1.52,
+     "cagrPct": 36.88,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 1.3,
+     "maxSymbolSharePct": 5.4,
+     "exitReasons": {
+      "TP2": 72,
+      "STOP": 169,
+      "MAX_HOLD": 72,
+      "STOP_AFTER_TP1": 59,
+      "STOP_GAP": 31,
+      "TP2_GAP": 10,
+      "END_OF_WINDOW": 46
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 624,
+     "winRatePct": 39.7,
+     "avgWinPct": 7.68,
+     "avgLossPct": -5.48,
+     "payoffRatio": 1.4,
+     "profitFactor": 0.92,
+     "expectancyPct": -0.251,
+     "expectancyR": -0.05,
+     "totalReturnPct": -31.3,
+     "mddPct": -66.59,
+     "sharpe": -0.79,
+     "sortino": -1,
+     "calmar": -0.39,
+     "cagrPct": -25.87,
+     "avgHoldDays": 5.3,
+     "profitConcentrationPct": 2.2,
+     "maxSymbolSharePct": 5,
+     "exitReasons": {
+      "STOP": 310,
+      "TP2_GAP": 30,
+      "STOP_AFTER_TP1": 54,
+      "MAX_HOLD": 44,
+      "TP2": 111,
+      "STOP_GAP": 67,
+      "END_OF_WINDOW": 8
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 225,
+     "winRatePct": 45.8,
+     "avgWinPct": 7.56,
+     "avgLossPct": -5.39,
+     "payoffRatio": 1.4,
+     "profitFactor": 1.18,
+     "expectancyPct": 0.538,
+     "expectancyR": 0.108,
+     "totalReturnPct": 24.32,
+     "mddPct": -20.33,
+     "sharpe": 0.97,
+     "sortino": 1.29,
+     "calmar": 0.93,
+     "cagrPct": 18.96,
+     "avgHoldDays": 6.7,
+     "profitConcentrationPct": 5.3,
+     "maxSymbolSharePct": 9.3,
+     "exitReasons": {
+      "STOP": 100,
+      "TP2_GAP": 15,
+      "STOP_AFTER_TP1": 24,
+      "MAX_HOLD": 23,
+      "TP2": 40,
+      "STOP_GAP": 23
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0114,
+     "pValueIid": 0.0011,
+     "p5ExpectancyPct": 0.26,
+     "probPFlt1": 0.0114,
+     "mddP95Pct": -22.43,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.2248,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "e649a02b15db",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 5,
+   "id": "L3-O5",
+   "name": "6개월 모멘텀 ATR 위험 정규화",
+   "loop": 3,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT_TOP5",
+   "grade": "B",
+   "score": 74.6,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MOMENTUM_52W",
+   "signalType": "MOMENTUM_52W",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "고정 % 손절은 저변동 대형주에는 넓고 고변동 종목에는 좁으므로, 2ATR 손절과 3·6ATR 목표로 종목별 위험을 맞춰 거래 간 R 분산을 낮춘다. 6개월 수익률 문턱을 20%에서 10%로 낮춰 표본을 늘리고 급등주 편중을 줄인다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MOMENTUM_52W",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 80,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 120,
+     "momentumMinPct": 10,
+     "nearHighPct": 5,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 24,
+     "filters": {
+      "maxHoldDays": 60,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "exit": {
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 24,
+     "filters": {
+      "maxHoldDays": 60,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 3,
+    "breakevenWinRatePct": 42
+   },
+   "metrics": {
+    "is": {
+     "trades": 331,
+     "metrics": {
+      "trades": 331,
+      "winRatePct": 48,
+      "avgWinPct": 11.09,
+      "avgLossPct": -6.43,
+      "payoffRatio": 1.72,
+      "profitFactor": 1.59,
+      "expectancyPct": 1.985,
+      "expectancyR": 0.294,
+      "totalReturnPct": 246.52,
+      "mddPct": -17.41,
+      "sharpe": 2.06,
+      "sortino": 3.06,
+      "calmar": 3.07,
+      "cagrPct": 53.39,
+      "avgHoldDays": 15.1,
+      "profitConcentrationPct": 2.1,
+      "maxSymbolSharePct": 6,
+      "exitReasons": {
+       "STOP": 122,
+       "TRAIL": 45,
+       "STOP_GAP": 29,
+       "TP2": 69,
+       "TP2_GAP": 16,
+       "MAX_HOLD": 7,
+       "STOP_AFTER_TP1": 31,
+       "END_OF_WINDOW": 12
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 189,
+     "winRatePct": 47.1,
+     "avgWinPct": 9.45,
+     "avgLossPct": -5.79,
+     "payoffRatio": 1.63,
+     "profitFactor": 1.45,
+     "expectancyPct": 1.388,
+     "expectancyR": 0.223,
+     "totalReturnPct": 63.87,
+     "mddPct": -16.24,
+     "sharpe": 1.43,
+     "sortino": 2.04,
+     "calmar": 1.56,
+     "cagrPct": 25.26,
+     "avgHoldDays": 12.3,
+     "profitConcentrationPct": 3.7,
+     "maxSymbolSharePct": 8.5,
+     "exitReasons": {
+      "STOP": 68,
+      "STOP_GAP": 13,
+      "STOP_AFTER_TP1": 19,
+      "MAX_HOLD": 2,
+      "TP2": 34,
+      "TRAIL": 20,
+      "TP2_GAP": 7,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfStress": {
+     "trades": 189,
+     "winRatePct": 47.1,
+     "avgWinPct": 9.25,
+     "avgLossPct": -5.99,
+     "payoffRatio": 1.54,
+     "profitFactor": 1.37,
+     "expectancyPct": 1.188,
+     "expectancyR": 0.188,
+     "totalReturnPct": 51.96,
+     "mddPct": -16.78,
+     "sharpe": 1.23,
+     "sortino": 1.7,
+     "calmar": 1.25,
+     "cagrPct": 21.02,
+     "avgHoldDays": 12.3,
+     "profitConcentrationPct": 3.8,
+     "maxSymbolSharePct": 8.5,
+     "exitReasons": {
+      "STOP": 68,
+      "STOP_GAP": 13,
+      "STOP_AFTER_TP1": 19,
+      "MAX_HOLD": 2,
+      "TP2": 34,
+      "TRAIL": 20,
+      "TP2_GAP": 7,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 171,
+     "winRatePct": 42.7,
+     "avgWinPct": 12.28,
+     "avgLossPct": -7.84,
+     "payoffRatio": 1.57,
+     "profitFactor": 1.17,
+     "expectancyPct": 0.748,
+     "expectancyR": 0.149,
+     "totalReturnPct": 23.86,
+     "mddPct": -31.58,
+     "sharpe": 0.78,
+     "sortino": 1.03,
+     "calmar": 0.59,
+     "cagrPct": 18.61,
+     "avgHoldDays": 10.4,
+     "profitConcentrationPct": 3,
+     "maxSymbolSharePct": 7,
+     "exitReasons": {
+      "TP2": 25,
+      "STOP_AFTER_TP1": 12,
+      "STOP": 64,
+      "TP2_GAP": 14,
+      "TRAIL": 35,
+      "STOP_GAP": 18,
+      "MAX_HOLD": 2,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 84,
+     "winRatePct": 41.7,
+     "avgWinPct": 12.94,
+     "avgLossPct": -6.79,
+     "payoffRatio": 1.91,
+     "profitFactor": 1.36,
+     "expectancyPct": 1.432,
+     "expectancyR": 0.203,
+     "totalReturnPct": 24.73,
+     "mddPct": -12.53,
+     "sharpe": 1.08,
+     "sortino": 1.63,
+     "calmar": 1.54,
+     "cagrPct": 19.27,
+     "avgHoldDays": 10.6,
+     "profitConcentrationPct": 6,
+     "maxSymbolSharePct": 8.3,
+     "exitReasons": {
+      "TP2": 18,
+      "STOP_AFTER_TP1": 6,
+      "STOP": 35,
+      "TP2_GAP": 6,
+      "TRAIL": 10,
+      "STOP_GAP": 8,
+      "MAX_HOLD": 1
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.031,
+     "pValueIid": 0.019,
+     "p5ExpectancyPct": 0.203,
+     "probPFlt1": 0.031,
+     "mddP95Pct": -24.52,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6501,
+    "fdrQFormalOnly": 0.1201,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "fd67602cd6ab",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6501 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 6,
+   "id": "L4-O6",
+   "name": "추세 전환과 과매도 회귀 이중 엣지",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 74.5,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "ENSEMBLE",
+   "signalType": "ENSEMBLE",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "L3-G7의 OR 결합은 기대가 약한 RSI 재진입 등을 섞어 실패했으므로, IS 워크포워드에서 3/3 폴드 양(+)이 확인된 두 계열만 결합한다. 모멘텀 전환과 하단 회귀는 신호 시점이 달라 400건 이상의 표본과 국면 의존 완화를 기대할 수 있다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "ENSEMBLE",
+     "trendFilter": "NONE",
+     "rsiMin": 0,
+     "rsiMax": 100,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 8,
+     "takeProfitPct": 14,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     },
+     "ensemble": {
+      "combine": "OR",
+      "members": [
+       {
+        "family": "MACD_CROSS",
+        "params": {
+         "signalType": "MACD_CROSS",
+         "trendFilter": "EMA50",
+         "rsiMin": 40,
+         "rsiMax": 75,
+         "volumeRatio": 0,
+         "refMa": "SMA20",
+         "buyBandPct": 0.2,
+         "breakoutDays": 5,
+         "breakoutPct": 0,
+         "momentumDays": 10,
+         "momentumMinPct": 0,
+         "nearHighPct": 0,
+         "squeezePctile": 2,
+         "bbTouchPct": 0,
+         "bbReclaim": true,
+         "macdMode": "CROSS_ZERO",
+         "stochMax": 0,
+         "adxMin": 0,
+         "bullCandle": false,
+         "requireEma20Above": false
+        }
+       },
+       {
+        "family": "BB_REVERSION",
+        "params": {
+         "signalType": "BB_REVERSION",
+         "trendFilter": "SMA50_200",
+         "rsiMin": 25,
+         "rsiMax": 60,
+         "volumeRatio": 0,
+         "refMa": "SMA20",
+         "buyBandPct": 0.2,
+         "breakoutDays": 5,
+         "breakoutPct": 0,
+         "momentumDays": 10,
+         "momentumMinPct": 0,
+         "nearHighPct": 0,
+         "squeezePctile": 2,
+         "bbTouchPct": 2,
+         "bbReclaim": true,
+         "macdMode": "CROSS_ZERO",
+         "stochMax": 0,
+         "adxMin": 0,
+         "bullCandle": false,
+         "requireEma20Above": false
+        }
+       }
+      ]
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 8,
+     "takeProfitPct": 14,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.6,
+    "rr2": 2.8,
+    "breakevenWinRatePct": 41.6
+   },
+   "metrics": {
+    "is": {
+     "trades": 907,
+     "metrics": {
+      "trades": 907,
+      "winRatePct": 48.4,
+      "avgWinPct": 7.66,
+      "avgLossPct": -5.08,
+      "payoffRatio": 1.51,
+      "profitFactor": 1.42,
+      "expectancyPct": 1.089,
+      "expectancyR": 0.218,
+      "totalReturnPct": 559.95,
+      "mddPct": -37.65,
+      "sharpe": 2.79,
+      "sortino": 3.64,
+      "calmar": 2.43,
+      "cagrPct": 91.48,
+      "avgHoldDays": 9.6,
+      "profitConcentrationPct": 0.6,
+      "maxSymbolSharePct": 4.5,
+      "exitReasons": {
+       "MAX_HOLD": 205,
+       "TP2": 160,
+       "STOP": 364,
+       "STOP_AFTER_TP1": 73,
+       "STOP_GAP": 58,
+       "TP2_GAP": 30,
+       "END_OF_WINDOW": 17
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 397,
+     "winRatePct": 49.1,
+     "avgWinPct": 7.1,
+     "avgLossPct": -4.71,
+     "payoffRatio": 1.51,
+     "profitFactor": 1.45,
+     "expectancyPct": 1.089,
+     "expectancyR": 0.218,
+     "totalReturnPct": 129.42,
+     "mddPct": -24.94,
+     "sharpe": 2.24,
+     "sortino": 2.97,
+     "calmar": 1.85,
+     "cagrPct": 46.03,
+     "avgHoldDays": 9.7,
+     "profitConcentrationPct": 1.6,
+     "maxSymbolSharePct": 6,
+     "exitReasons": {
+      "STOP": 151,
+      "MAX_HOLD": 80,
+      "TP2": 64,
+      "TP2_GAP": 14,
+      "STOP_AFTER_TP1": 30,
+      "STOP_GAP": 26,
+      "END_OF_WINDOW": 32
+     }
+    },
+    "wfStress": {
+     "trades": 397,
+     "winRatePct": 48.1,
+     "avgWinPct": 7.05,
+     "avgLossPct": -4.82,
+     "payoffRatio": 1.46,
+     "profitFactor": 1.36,
+     "expectancyPct": 0.889,
+     "expectancyR": 0.178,
+     "totalReturnPct": 95.79,
+     "mddPct": -26.53,
+     "sharpe": 1.83,
+     "sortino": 2.36,
+     "calmar": 1.35,
+     "cagrPct": 35.85,
+     "avgHoldDays": 9.7,
+     "profitConcentrationPct": 1.6,
+     "maxSymbolSharePct": 6,
+     "exitReasons": {
+      "STOP": 151,
+      "MAX_HOLD": 80,
+      "TP2": 64,
+      "TP2_GAP": 14,
+      "STOP_AFTER_TP1": 30,
+      "STOP_GAP": 26,
+      "END_OF_WINDOW": 32
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 430,
+     "winRatePct": 45.3,
+     "avgWinPct": 8.1,
+     "avgLossPct": -5.41,
+     "payoffRatio": 1.5,
+     "profitFactor": 1.24,
+     "expectancyPct": 0.716,
+     "expectancyR": 0.143,
+     "totalReturnPct": 76.97,
+     "mddPct": -29.88,
+     "sharpe": 1.84,
+     "sortino": 2.4,
+     "calmar": 1.93,
+     "cagrPct": 57.65,
+     "avgHoldDays": 6.7,
+     "profitConcentrationPct": 1,
+     "maxSymbolSharePct": 4.2,
+     "exitReasons": {
+      "TP2_GAP": 26,
+      "STOP_AFTER_TP1": 46,
+      "TP2": 84,
+      "STOP": 193,
+      "MAX_HOLD": 38,
+      "STOP_GAP": 39,
+      "END_OF_WINDOW": 4
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 166,
+     "winRatePct": 44.6,
+     "avgWinPct": 7.45,
+     "avgLossPct": -4.87,
+     "payoffRatio": 1.53,
+     "profitFactor": 1.23,
+     "expectancyPct": 0.62,
+     "expectancyR": 0.124,
+     "totalReturnPct": 21.02,
+     "mddPct": -18.1,
+     "sharpe": 1.06,
+     "sortino": 1.42,
+     "calmar": 0.91,
+     "cagrPct": 16.44,
+     "avgHoldDays": 8.7,
+     "profitConcentrationPct": 2.9,
+     "maxSymbolSharePct": 9,
+     "exitReasons": {
+      "TP2_GAP": 10,
+      "STOP_AFTER_TP1": 18,
+      "TP2": 27,
+      "STOP": 74,
+      "MAX_HOLD": 22,
+      "STOP_GAP": 15
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0479,
+     "pValueIid": 0.0009,
+     "p5ExpectancyPct": 0.013,
+     "probPFlt1": 0.0479,
+     "mddP95Pct": -27.34,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.3473,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "6a0cfe76c148",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 7,
+   "id": "L4-S3",
+   "name": "IS-WF 고원 G4-900 (MACD_CROSS/EMA50/CROSS_ZERO)",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 74.1,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MACD_CROSS",
+   "signalType": "MACD_CROSS",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "grid-scan-4-is-wf-only",
+    "sourceModel": null,
+    "thesis": "IS 내부 워크포워드 격자 탐색(홀드아웃 미사용)에서 나온 고원 설정 G4-900: WF 226건 승률 51.3% PF 1.55 기대 0.247R (최종 평가: 클러스터 부트스트랩 MC p·홀드아웃 포함 정식 게이트 재판정 완료)."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MACD_CROSS",
+     "trendFilter": "EMA50",
+     "rsiMin": 40,
+     "rsiMax": 75,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 8.5,
+     "takeProfitPct": 15.3,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 8.5,
+     "takeProfitPct": 15.3,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.7,
+    "rr2": 3.06,
+    "breakevenWinRatePct": 40.1
+   },
+   "metrics": {
+    "is": {
+     "trades": 555,
+     "metrics": {
+      "trades": 555,
+      "winRatePct": 46.8,
+      "avgWinPct": 7.57,
+      "avgLossPct": -5.11,
+      "payoffRatio": 1.48,
+      "profitFactor": 1.31,
+      "expectancyPct": 0.834,
+      "expectancyR": 0.167,
+      "totalReturnPct": 138.87,
+      "mddPct": -23.56,
+      "sharpe": 1.65,
+      "sortino": 2.18,
+      "calmar": 1.48,
+      "cagrPct": 34.95,
+      "avgHoldDays": 10.2,
+      "profitConcentrationPct": 1.3,
+      "maxSymbolSharePct": 4.5,
+      "exitReasons": {
+       "MAX_HOLD": 139,
+       "TP2": 75,
+       "STOP": 231,
+       "STOP_AFTER_TP1": 47,
+       "STOP_GAP": 32,
+       "TP2_GAP": 15,
+       "END_OF_WINDOW": 16
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 226,
+     "winRatePct": 51.3,
+     "avgWinPct": 6.79,
+     "avgLossPct": -4.62,
+     "payoffRatio": 1.47,
+     "profitFactor": 1.55,
+     "expectancyPct": 1.236,
+     "expectancyR": 0.247,
+     "totalReturnPct": 71.43,
+     "mddPct": -23.77,
+     "sharpe": 1.93,
+     "sortino": 2.58,
+     "calmar": 1.17,
+     "cagrPct": 27.86,
+     "avgHoldDays": 10.2,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 6.2,
+     "exitReasons": {
+      "STOP": 83,
+      "STOP_AFTER_TP1": 20,
+      "MAX_HOLD": 49,
+      "STOP_GAP": 13,
+      "TP2": 24,
+      "TP2_GAP": 8,
+      "END_OF_WINDOW": 29
+     }
+    },
+    "wfStress": {
+     "trades": 226,
+     "winRatePct": 51.3,
+     "avgWinPct": 6.59,
+     "avgLossPct": -4.82,
+     "payoffRatio": 1.37,
+     "profitFactor": 1.44,
+     "expectancyPct": 1.036,
+     "expectancyR": 0.207,
+     "totalReturnPct": 56.64,
+     "mddPct": -25.1,
+     "sharpe": 1.62,
+     "sortino": 2.08,
+     "calmar": 0.9,
+     "cagrPct": 22.71,
+     "avgHoldDays": 10.2,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 6.2,
+     "exitReasons": {
+      "STOP": 83,
+      "STOP_AFTER_TP1": 20,
+      "MAX_HOLD": 49,
+      "STOP_GAP": 13,
+      "TP2": 24,
+      "TP2_GAP": 8,
+      "END_OF_WINDOW": 29
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 2,
+     "foldRate": 0.67
+    },
+    "holdoutRaw": {
+     "trades": 224,
+     "winRatePct": 44.2,
+     "avgWinPct": 8.18,
+     "avgLossPct": -5.43,
+     "payoffRatio": 1.51,
+     "profitFactor": 1.19,
+     "expectancyPct": 0.586,
+     "expectancyR": 0.117,
+     "totalReturnPct": 26.88,
+     "mddPct": -34.06,
+     "sharpe": 1.06,
+     "sortino": 1.39,
+     "calmar": 0.61,
+     "cagrPct": 20.91,
+     "avgHoldDays": 6.8,
+     "profitConcentrationPct": 1.9,
+     "maxSymbolSharePct": 4.5,
+     "exitReasons": {
+      "TP2": 42,
+      "STOP": 107,
+      "STOP_AFTER_TP1": 20,
+      "MAX_HOLD": 23,
+      "TP2_GAP": 10,
+      "STOP_GAP": 19,
+      "END_OF_WINDOW": 3
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 82,
+     "winRatePct": 48.8,
+     "avgWinPct": 7.14,
+     "avgLossPct": -5.49,
+     "payoffRatio": 1.3,
+     "profitFactor": 1.24,
+     "expectancyPct": 0.671,
+     "expectancyR": 0.134,
+     "totalReturnPct": 10.71,
+     "mddPct": -15.15,
+     "sharpe": 0.76,
+     "sortino": 0.93,
+     "calmar": 0.56,
+     "cagrPct": 8.45,
+     "avgHoldDays": 8.5,
+     "profitConcentrationPct": 4.7,
+     "maxSymbolSharePct": 11,
+     "exitReasons": {
+      "TP2": 14,
+      "STOP": 34,
+      "STOP_AFTER_TP1": 8,
+      "MAX_HOLD": 14,
+      "STOP_GAP": 10,
+      "TP2_GAP": 2
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0377,
+     "pValueIid": 0.0038,
+     "p5ExpectancyPct": 0.089,
+     "probPFlt1": 0.0377,
+     "mddP95Pct": -18.97,
+     "pass": true
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.2982,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "72f090fd4d6f",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 8,
+   "id": "L4-O4",
+   "name": "20일 고점 돌파 변동성 적응 청산",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 72.1,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "DONCHIAN_BREAKOUT",
+   "signalType": "DONCHIAN_BREAKOUT",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "55일 돌파 L3-O1은 기대가 0.185R로 양호했지만 150건에 그쳐 p=0.055였으므로, 20일 돌파로 신호 빈도를 높인다. L3-G2는 고정 5% 손절과 20일 보유에서 약해졌으므로, 돌파 후 되돌림을 견디는 2ATR 손절과 40일 보유를 사용한다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "DONCHIAN_BREAKOUT",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 80,
+     "volumeRatio": 1,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 20,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 6,
+     "sellTargetPct": 10,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 10,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.67,
+    "rr2": 3.33,
+    "breakevenWinRatePct": 40.1
+   },
+   "metrics": {
+    "is": {
+     "trades": 332,
+     "metrics": {
+      "trades": 332,
+      "winRatePct": 49.7,
+      "avgWinPct": 10.18,
+      "avgLossPct": -6.36,
+      "payoffRatio": 1.6,
+      "profitFactor": 1.58,
+      "expectancyPct": 1.858,
+      "expectancyR": 0.306,
+      "totalReturnPct": 222.29,
+      "mddPct": -28.22,
+      "sharpe": 2.05,
+      "sortino": 2.86,
+      "calmar": 1.76,
+      "cagrPct": 49.61,
+      "avgHoldDays": 15.2,
+      "profitConcentrationPct": 2.2,
+      "maxSymbolSharePct": 5.7,
+      "exitReasons": {
+       "STOP": 117,
+       "TP2": 67,
+       "STOP_AFTER_TP1": 36,
+       "TRAIL": 45,
+       "MAX_HOLD": 24,
+       "TP2_GAP": 12,
+       "STOP_GAP": 17,
+       "END_OF_WINDOW": 14
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 174,
+     "winRatePct": 47.7,
+     "avgWinPct": 8.79,
+     "avgLossPct": -5.45,
+     "payoffRatio": 1.61,
+     "profitFactor": 1.47,
+     "expectancyPct": 1.347,
+     "expectancyR": 0.2,
+     "totalReturnPct": 55.81,
+     "mddPct": -15.17,
+     "sharpe": 1.41,
+     "sortino": 2.01,
+     "calmar": 1.48,
+     "cagrPct": 22.41,
+     "avgHoldDays": 12.1,
+     "profitConcentrationPct": 4.8,
+     "maxSymbolSharePct": 7.5,
+     "exitReasons": {
+      "MAX_HOLD": 5,
+      "TP2": 29,
+      "STOP_AFTER_TP1": 19,
+      "STOP": 59,
+      "TRAIL": 17,
+      "STOP_GAP": 14,
+      "TP2_GAP": 5,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfStress": {
+     "trades": 174,
+     "winRatePct": 47.7,
+     "avgWinPct": 8.59,
+     "avgLossPct": -5.65,
+     "payoffRatio": 1.52,
+     "profitFactor": 1.39,
+     "expectancyPct": 1.147,
+     "expectancyR": 0.164,
+     "totalReturnPct": 45.36,
+     "mddPct": -16.28,
+     "sharpe": 1.2,
+     "sortino": 1.66,
+     "calmar": 1.14,
+     "cagrPct": 18.6,
+     "avgHoldDays": 12.1,
+     "profitConcentrationPct": 4.8,
+     "maxSymbolSharePct": 7.5,
+     "exitReasons": {
+      "MAX_HOLD": 5,
+      "TP2": 29,
+      "STOP_AFTER_TP1": 19,
+      "STOP": 59,
+      "TRAIL": 17,
+      "STOP_GAP": 14,
+      "TP2_GAP": 5,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 188,
+     "winRatePct": 42,
+     "avgWinPct": 11.93,
+     "avgLossPct": -7.72,
+     "payoffRatio": 1.54,
+     "profitFactor": 1.12,
+     "expectancyPct": 0.536,
+     "expectancyR": 0.111,
+     "totalReturnPct": 16.99,
+     "mddPct": -34.48,
+     "sharpe": 0.6,
+     "sortino": 0.8,
+     "calmar": 0.39,
+     "cagrPct": 13.33,
+     "avgHoldDays": 9.7,
+     "profitConcentrationPct": 3.4,
+     "maxSymbolSharePct": 4.8,
+     "exitReasons": {
+      "TP2": 24,
+      "STOP": 72,
+      "TRAIL": 34,
+      "TP2_GAP": 16,
+      "STOP_AFTER_TP1": 15,
+      "STOP_GAP": 18,
+      "MAX_HOLD": 7,
+      "END_OF_WINDOW": 2
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 87,
+     "winRatePct": 43.7,
+     "avgWinPct": 12.28,
+     "avgLossPct": -6.92,
+     "payoffRatio": 1.78,
+     "profitFactor": 1.38,
+     "expectancyPct": 1.47,
+     "expectancyR": 0.159,
+     "totalReturnPct": 26.53,
+     "mddPct": -14.46,
+     "sharpe": 1.12,
+     "sortino": 1.71,
+     "calmar": 1.43,
+     "cagrPct": 20.64,
+     "avgHoldDays": 9.4,
+     "profitConcentrationPct": 7,
+     "maxSymbolSharePct": 6.9,
+     "exitReasons": {
+      "TP2": 14,
+      "STOP": 39,
+      "TRAIL": 5,
+      "TP2_GAP": 8,
+      "STOP_AFTER_TP1": 6,
+      "STOP_GAP": 12,
+      "MAX_HOLD": 3
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0635,
+     "pValueIid": 0.0258,
+     "p5ExpectancyPct": -0.092,
+     "probPFlt1": 0.0635,
+     "mddP95Pct": -24.27,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.3582,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "4ca586365a2a",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.0635 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 9,
+   "id": "L5-O5",
+   "name": "55일 신고가 추세 ATR 추적 청산",
+   "loop": 5,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 68.8,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "DONCHIAN_BREAKOUT",
+   "signalType": "DONCHIAN_BREAKOUT",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "55일 고점은 20일 고점보다 잡음성 돌파가 적고 ADX 20 조건이 추세 없는 구간을 걸러낸다. ATR 손절로 한국과 미국 종목의 변동성 차이를 정규화해 고변동 종목에 손익이 쏠리는 것을 줄인다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "DONCHIAN_BREAKOUT",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 80,
+     "volumeRatio": 1,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 55,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 20,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 6,
+     "sellTargetPct": 10,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 10,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.67,
+    "rr2": 3.33,
+    "breakevenWinRatePct": 40.1
+   },
+   "metrics": {
+    "is": {
+     "trades": 216,
+     "metrics": {
+      "trades": 216,
+      "winRatePct": 48.1,
+      "avgWinPct": 9.79,
+      "avgLossPct": -6.32,
+      "payoffRatio": 1.55,
+      "profitFactor": 1.44,
+      "expectancyPct": 1.44,
+      "expectancyR": 0.252,
+      "totalReturnPct": 79.36,
+      "mddPct": -24.12,
+      "sharpe": 1.33,
+      "sortino": 1.83,
+      "calmar": 0.92,
+      "cagrPct": 22.28,
+      "avgHoldDays": 13.1,
+      "profitConcentrationPct": 3.1,
+      "maxSymbolSharePct": 6.5,
+      "exitReasons": {
+       "TP2": 36,
+       "STOP": 73,
+       "TRAIL": 50,
+       "MAX_HOLD": 12,
+       "STOP_AFTER_TP1": 22,
+       "TP2_GAP": 9,
+       "STOP_GAP": 11,
+       "END_OF_WINDOW": 3
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 118,
+     "winRatePct": 46.6,
+     "avgWinPct": 9.28,
+     "avgLossPct": -5.57,
+     "payoffRatio": 1.66,
+     "profitFactor": 1.45,
+     "expectancyPct": 1.349,
+     "expectancyR": 0.171,
+     "totalReturnPct": 35.04,
+     "mddPct": -10.73,
+     "sharpe": 1.14,
+     "sortino": 1.66,
+     "calmar": 1.37,
+     "cagrPct": 14.68,
+     "avgHoldDays": 10.7,
+     "profitConcentrationPct": 6.1,
+     "maxSymbolSharePct": 6.8,
+     "exitReasons": {
+      "TP2": 16,
+      "STOP_AFTER_TP1": 11,
+      "STOP": 41,
+      "TRAIL": 21,
+      "STOP_GAP": 8,
+      "MAX_HOLD": 2,
+      "TP2_GAP": 6,
+      "END_OF_WINDOW": 13
+     }
+    },
+    "wfStress": {
+     "trades": 118,
+     "winRatePct": 46.6,
+     "avgWinPct": 9.08,
+     "avgLossPct": -5.77,
+     "payoffRatio": 1.57,
+     "profitFactor": 1.37,
+     "expectancyPct": 1.149,
+     "expectancyR": 0.136,
+     "totalReturnPct": 28.83,
+     "mddPct": -11.05,
+     "sharpe": 0.97,
+     "sortino": 1.37,
+     "calmar": 1.11,
+     "cagrPct": 12.25,
+     "avgHoldDays": 10.7,
+     "profitConcentrationPct": 6.2,
+     "maxSymbolSharePct": 6.8,
+     "exitReasons": {
+      "TP2": 16,
+      "STOP_AFTER_TP1": 11,
+      "STOP": 41,
+      "TRAIL": 21,
+      "STOP_GAP": 8,
+      "MAX_HOLD": 2,
+      "TP2_GAP": 6,
+      "END_OF_WINDOW": 13
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 119,
+     "winRatePct": 36.1,
+     "avgWinPct": 12.66,
+     "avgLossPct": -7.35,
+     "payoffRatio": 1.72,
+     "profitFactor": 0.97,
+     "expectancyPct": -0.123,
+     "expectancyR": 0.023,
+     "totalReturnPct": -5.38,
+     "mddPct": -22.51,
+     "sharpe": -0.11,
+     "sortino": -0.16,
+     "calmar": -0.19,
+     "cagrPct": -4.31,
+     "avgHoldDays": 7.6,
+     "profitConcentrationPct": 5.5,
+     "maxSymbolSharePct": 7.6,
+     "exitReasons": {
+      "TP2": 12,
+      "STOP": 49,
+      "TRAIL": 32,
+      "TP2_GAP": 11,
+      "MAX_HOLD": 3,
+      "STOP_AFTER_TP1": 5,
+      "STOP_GAP": 6,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 55,
+     "winRatePct": 43.6,
+     "avgWinPct": 13.74,
+     "avgLossPct": -6.97,
+     "payoffRatio": 1.97,
+     "profitFactor": 1.53,
+     "expectancyPct": 2.069,
+     "expectancyR": 0.259,
+     "totalReturnPct": 23.83,
+     "mddPct": -9.4,
+     "sharpe": 1.22,
+     "sortino": 1.87,
+     "calmar": 1.98,
+     "cagrPct": 18.58,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 7.7,
+     "maxSymbolSharePct": 10.9,
+     "exitReasons": {
+      "TP2": 8,
+      "STOP": 25,
+      "TRAIL": 7,
+      "TP2_GAP": 8,
+      "MAX_HOLD": 1,
+      "STOP_AFTER_TP1": 2,
+      "STOP_GAP": 4
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0519,
+     "pValueIid": 0.0563,
+     "p5ExpectancyPct": -0.011,
+     "probPFlt1": 0.0519,
+     "mddP95Pct": -19.89,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6666,
+    "fdrQFormalOnly": 0.3034,
+    "fdrTestsN": 1796,
+    "fdrTestsNFormalOnly": 76,
+    "tradeSignature": "5b3038c3c3f7",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.0519 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6666 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 10,
+   "id": "L1-O2",
+   "name": "상승추세 MACD 0선 재돌파",
+   "loop": 1,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 64.8,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MACD_CROSS",
+   "signalType": "MACD_CROSS",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "히스토그램의 0 상향돌파는 조정 후 단기 모멘텀이 다시 양으로 바뀌는 사건이며, 200일선 필터로 하락추세 속 기술적 반등을 줄인다. 가격 위치가 아니라 모멘텀 전환 시점을 쓰므로 눌림목이나 신고가 돌파와 진입일이 달라진다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MACD_CROSS",
+     "trendFilter": "SMA200",
+     "rsiMin": 45,
+     "rsiMax": 70,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 8,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 8,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.6,
+    "rr2": 3,
+    "breakevenWinRatePct": 41.6
+   },
+   "metrics": {
+    "is": {
+     "trades": 495,
+     "metrics": {
+      "trades": 495,
+      "winRatePct": 46.7,
+      "avgWinPct": 7.09,
+      "avgLossPct": -5.15,
+      "payoffRatio": 1.38,
+      "profitFactor": 1.2,
+      "expectancyPct": 0.559,
+      "expectancyR": 0.112,
+      "totalReturnPct": 66.23,
+      "mddPct": -24.47,
+      "sharpe": 1.08,
+      "sortino": 1.37,
+      "calmar": 0.78,
+      "cagrPct": 19.12,
+      "avgHoldDays": 10.2,
+      "profitConcentrationPct": 1.4,
+      "maxSymbolSharePct": 5.3,
+      "exitReasons": {
+       "TP2": 61,
+       "STOP": 202,
+       "MAX_HOLD": 119,
+       "STOP_AFTER_TP1": 47,
+       "STOP_GAP": 37,
+       "TP2_GAP": 14,
+       "END_OF_WINDOW": 15
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 206,
+     "winRatePct": 51,
+     "avgWinPct": 6.08,
+     "avgLossPct": -4.67,
+     "payoffRatio": 1.3,
+     "profitFactor": 1.35,
+     "expectancyPct": 0.81,
+     "expectancyR": 0.162,
+     "totalReturnPct": 37.49,
+     "mddPct": -19.09,
+     "sharpe": 1.3,
+     "sortino": 1.6,
+     "calmar": 0.82,
+     "cagrPct": 15.63,
+     "avgHoldDays": 10.2,
+     "profitConcentrationPct": 2.9,
+     "maxSymbolSharePct": 7.3,
+     "exitReasons": {
+      "STOP": 74,
+      "STOP_AFTER_TP1": 23,
+      "STOP_GAP": 15,
+      "MAX_HOLD": 43,
+      "TP2": 19,
+      "END_OF_WINDOW": 27,
+      "TP2_GAP": 5
+     }
+    },
+    "wfStress": {
+     "trades": 206,
+     "winRatePct": 51,
+     "avgWinPct": 5.88,
+     "avgLossPct": -4.87,
+     "payoffRatio": 1.21,
+     "profitFactor": 1.26,
+     "expectancyPct": 0.61,
+     "expectancyR": 0.122,
+     "totalReturnPct": 26.63,
+     "mddPct": -20.54,
+     "sharpe": 0.98,
+     "sortino": 1.16,
+     "calmar": 0.55,
+     "cagrPct": 11.37,
+     "avgHoldDays": 10.2,
+     "profitConcentrationPct": 3,
+     "maxSymbolSharePct": 7.3,
+     "exitReasons": {
+      "STOP": 74,
+      "STOP_AFTER_TP1": 23,
+      "STOP_GAP": 15,
+      "MAX_HOLD": 43,
+      "TP2": 19,
+      "END_OF_WINDOW": 27,
+      "TP2_GAP": 5
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 242,
+     "winRatePct": 43,
+     "avgWinPct": 7.83,
+     "avgLossPct": -5.44,
+     "payoffRatio": 1.44,
+     "profitFactor": 1.08,
+     "expectancyPct": 0.262,
+     "expectancyR": 0.052,
+     "totalReturnPct": 10.73,
+     "mddPct": -39.56,
+     "sharpe": 0.51,
+     "sortino": 0.65,
+     "calmar": 0.21,
+     "cagrPct": 8.46,
+     "avgHoldDays": 7,
+     "profitConcentrationPct": 1.9,
+     "maxSymbolSharePct": 4.5,
+     "exitReasons": {
+      "STOP_AFTER_TP1": 24,
+      "STOP": 119,
+      "MAX_HOLD": 24,
+      "TP2": 43,
+      "TP2_GAP": 11,
+      "STOP_GAP": 18,
+      "END_OF_WINDOW": 3
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 90,
+     "winRatePct": 48.9,
+     "avgWinPct": 7.11,
+     "avgLossPct": -5.4,
+     "payoffRatio": 1.32,
+     "profitFactor": 1.26,
+     "expectancyPct": 0.718,
+     "expectancyR": 0.144,
+     "totalReturnPct": 12.78,
+     "mddPct": -16.03,
+     "sharpe": 0.86,
+     "sortino": 1.06,
+     "calmar": 0.63,
+     "cagrPct": 10.07,
+     "avgHoldDays": 8.8,
+     "profitConcentrationPct": 4.8,
+     "maxSymbolSharePct": 10,
+     "exitReasons": {
+      "STOP_AFTER_TP1": 12,
+      "STOP": 36,
+      "MAX_HOLD": 14,
+      "STOP_GAP": 10,
+      "TP2_GAP": 5,
+      "TP2": 13
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.085,
+     "pValueIid": 0.042,
+     "p5ExpectancyPct": -0.138,
+     "probPFlt1": 0.085,
+     "mddP95Pct": -19.62,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6391,
+    "fdrQFormalOnly": 0.2027,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "f5e12cfc20a8",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.085 (≤0.05, 1000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6391 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  }
+ ],
+ "observationWatchlist": [
+  {
+   "rank": 11,
+   "id": "L4-O3",
+   "name": "6개월 상대강도 ATR 정규화 확장형",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 64.3,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MOMENTUM_52W",
+   "signalType": "MOMENTUM_52W",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "직전 최고점 L3-O5의 6개월 모멘텀과 ATR 청산을 유지하면서, 고점 근접 폭을 5%에서 10%로 넓히고 보유를 40일로 줄여 자본 회전과 표본을 늘린다. ATR 손절은 종목별 변동성 차이를 정규화해 고변동 종목이 손익 분산을 지배하는 것을 막는다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MOMENTUM_52W",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 80,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 120,
+     "momentumMinPct": 10,
+     "nearHighPct": 10,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "exit": {
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 20,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 12,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 6
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.5,
+    "breakevenWinRatePct": 42
+   },
+   "metrics": {
+    "is": {
+     "trades": 447,
+     "metrics": {
+      "trades": 447,
+      "winRatePct": 46.8,
+      "avgWinPct": 11.4,
+      "avgLossPct": -6.55,
+      "payoffRatio": 1.74,
+      "profitFactor": 1.53,
+      "expectancyPct": 1.843,
+      "expectancyR": 0.254,
+      "totalReturnPct": 370.12,
+      "mddPct": -24.56,
+      "sharpe": 2.17,
+      "sortino": 3.23,
+      "calmar": 2.87,
+      "cagrPct": 70.38,
+      "avgHoldDays": 14.9,
+      "profitConcentrationPct": 1.6,
+      "maxSymbolSharePct": 5.8,
+      "exitReasons": {
+       "STOP": 149,
+       "TRAIL": 76,
+       "STOP_GAP": 41,
+       "TP2": 75,
+       "MAX_HOLD": 38,
+       "TP2_GAP": 25,
+       "STOP_AFTER_TP1": 24,
+       "END_OF_WINDOW": 19
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 256,
+     "winRatePct": 45.7,
+     "avgWinPct": 9.45,
+     "avgLossPct": -5.99,
+     "payoffRatio": 1.58,
+     "profitFactor": 1.33,
+     "expectancyPct": 1.066,
+     "expectancyR": 0.194,
+     "totalReturnPct": 65.22,
+     "mddPct": -13.52,
+     "sharpe": 1.24,
+     "sortino": 1.73,
+     "calmar": 1.9,
+     "cagrPct": 25.73,
+     "avgHoldDays": 13.3,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 7.8,
+     "exitReasons": {
+      "STOP_AFTER_TP1": 21,
+      "STOP": 80,
+      "STOP_GAP": 20,
+      "MAX_HOLD": 12,
+      "TP2": 37,
+      "TRAIL": 37,
+      "TP2_GAP": 13,
+      "END_OF_WINDOW": 36
+     }
+    },
+    "wfStress": {
+     "trades": 256,
+     "winRatePct": 45.7,
+     "avgWinPct": 9.25,
+     "avgLossPct": -6.19,
+     "payoffRatio": 1.49,
+     "profitFactor": 1.26,
+     "expectancyPct": 0.866,
+     "expectancyR": 0.159,
+     "totalReturnPct": 49.17,
+     "mddPct": -14.64,
+     "sharpe": 1.01,
+     "sortino": 1.37,
+     "calmar": 1.37,
+     "cagrPct": 20,
+     "avgHoldDays": 13.3,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 7.8,
+     "exitReasons": {
+      "STOP_AFTER_TP1": 21,
+      "STOP": 80,
+      "STOP_GAP": 20,
+      "MAX_HOLD": 12,
+      "TP2": 37,
+      "TRAIL": 37,
+      "TP2_GAP": 13,
+      "END_OF_WINDOW": 36
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 237,
+     "winRatePct": 40.9,
+     "avgWinPct": 12.77,
+     "avgLossPct": -7.88,
+     "payoffRatio": 1.62,
+     "profitFactor": 1.12,
+     "expectancyPct": 0.571,
+     "expectancyR": 0.126,
+     "totalReturnPct": 23.31,
+     "mddPct": -33.66,
+     "sharpe": 0.69,
+     "sortino": 0.93,
+     "calmar": 0.54,
+     "cagrPct": 18.19,
+     "avgHoldDays": 11,
+     "profitConcentrationPct": 2.6,
+     "maxSymbolSharePct": 5.9,
+     "exitReasons": {
+      "TP2": 34,
+      "STOP_AFTER_TP1": 18,
+      "STOP": 84,
+      "TRAIL": 57,
+      "STOP_GAP": 15,
+      "TP2_GAP": 16,
+      "MAX_HOLD": 11,
+      "END_OF_WINDOW": 2
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 104,
+     "winRatePct": 43.3,
+     "avgWinPct": 13.4,
+     "avgLossPct": -7.17,
+     "payoffRatio": 1.87,
+     "profitFactor": 1.42,
+     "expectancyPct": 1.728,
+     "expectancyR": 0.268,
+     "totalReturnPct": 39.36,
+     "mddPct": -15.3,
+     "sharpe": 1.36,
+     "sortino": 2.06,
+     "calmar": 1.98,
+     "cagrPct": 30.3,
+     "avgHoldDays": 10.7,
+     "profitConcentrationPct": 5.4,
+     "maxSymbolSharePct": 7.7,
+     "exitReasons": {
+      "TP2": 20,
+      "STOP_AFTER_TP1": 9,
+      "STOP": 39,
+      "TRAIL": 17,
+      "STOP_GAP": 7,
+      "TP2_GAP": 10,
+      "MAX_HOLD": 2
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0776,
+     "pValueIid": 0.0454,
+     "p5ExpectancyPct": -0.147,
+     "probPFlt1": 0.0776,
+     "mddP95Pct": -33.3,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6678,
+    "fdrQFormalOnly": 0.3667,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "8b4b1faf250b",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.0776 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6678 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 12,
+   "id": "L4-O2",
+   "name": "장기 상승추세 볼린저 하단 회귀 확장형",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 63.8,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "BB_REVERSION",
+   "signalType": "BB_REVERSION",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "L3-O4(WF 266건, PF 1.37, 3/3 폴드)의 진입과 청산은 그대로 두고 추세필터만 SMA200으로 완화해, 표본 증가가 p를 낮추는지 단일 변수로 검증한다. 손절을 4%로 좁힌 L3-G3는 기대가 0.161R에서 0.073R로 낮아졌으므로, 반등 전 흔들림을 견디는 6% 손절을 유지한다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "BB_REVERSION",
+     "trendFilter": "SMA200",
+     "rsiMin": 25,
+     "rsiMax": 60,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 2,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.5,
+    "breakevenWinRatePct": 42.7
+   },
+   "metrics": {
+    "is": {
+     "trades": 587,
+     "metrics": {
+      "trades": 587,
+      "winRatePct": 51.4,
+      "avgWinPct": 7.79,
+      "avgLossPct": -5.71,
+      "payoffRatio": 1.36,
+      "profitFactor": 1.45,
+      "expectancyPct": 1.235,
+      "expectancyR": 0.206,
+      "totalReturnPct": 298.46,
+      "mddPct": -32.63,
+      "sharpe": 2.34,
+      "sortino": 2.9,
+      "calmar": 1.87,
+      "cagrPct": 60.95,
+      "avgHoldDays": 11.3,
+      "profitConcentrationPct": 1,
+      "maxSymbolSharePct": 4.1,
+      "exitReasons": {
+       "STOP": 200,
+       "MAX_HOLD": 181,
+       "STOP_AFTER_TP1": 32,
+       "TP2": 96,
+       "STOP_GAP": 42,
+       "TP2_GAP": 19,
+       "END_OF_WINDOW": 17
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 275,
+     "winRatePct": 50.9,
+     "avgWinPct": 7.05,
+     "avgLossPct": -5.28,
+     "payoffRatio": 1.34,
+     "profitFactor": 1.39,
+     "expectancyPct": 0.998,
+     "expectancyR": 0.166,
+     "totalReturnPct": 68.49,
+     "mddPct": -22.08,
+     "sharpe": 1.6,
+     "sortino": 1.97,
+     "calmar": 1.22,
+     "cagrPct": 26.86,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.3,
+     "maxSymbolSharePct": 5.5,
+     "exitReasons": {
+      "MAX_HOLD": 82,
+      "TP2": 37,
+      "TP2_GAP": 8,
+      "STOP": 90,
+      "STOP_GAP": 20,
+      "STOP_AFTER_TP1": 11,
+      "END_OF_WINDOW": 27
+     }
+    },
+    "wfStress": {
+     "trades": 275,
+     "winRatePct": 49.5,
+     "avgWinPct": 7.05,
+     "avgLossPct": -5.32,
+     "payoffRatio": 1.33,
+     "profitFactor": 1.3,
+     "expectancyPct": 0.798,
+     "expectancyR": 0.133,
+     "totalReturnPct": 50.97,
+     "mddPct": -23.57,
+     "sharpe": 1.28,
+     "sortino": 1.55,
+     "calmar": 0.88,
+     "cagrPct": 20.66,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.3,
+     "maxSymbolSharePct": 5.5,
+     "exitReasons": {
+      "MAX_HOLD": 82,
+      "TP2": 37,
+      "TP2_GAP": 8,
+      "STOP": 90,
+      "STOP_GAP": 20,
+      "STOP_AFTER_TP1": 11,
+      "END_OF_WINDOW": 27
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 295,
+     "winRatePct": 50.8,
+     "avgWinPct": 8.53,
+     "avgLossPct": -6.13,
+     "payoffRatio": 1.39,
+     "profitFactor": 1.44,
+     "expectancyPct": 1.323,
+     "expectancyR": 0.221,
+     "totalReturnPct": 109.68,
+     "mddPct": -19.62,
+     "sharpe": 2.47,
+     "sortino": 3.21,
+     "calmar": 4.1,
+     "cagrPct": 80.49,
+     "avgHoldDays": 9,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 4.7,
+     "exitReasons": {
+      "TP2_GAP": 21,
+      "STOP_AFTER_TP1": 36,
+      "TP2": 55,
+      "STOP": 109,
+      "STOP_GAP": 25,
+      "MAX_HOLD": 46,
+      "END_OF_WINDOW": 3
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 122,
+     "winRatePct": 51.6,
+     "avgWinPct": 8.23,
+     "avgLossPct": -5.46,
+     "payoffRatio": 1.51,
+     "profitFactor": 1.61,
+     "expectancyPct": 1.607,
+     "expectancyR": 0.268,
+     "totalReturnPct": 45.53,
+     "mddPct": -13.23,
+     "sharpe": 1.92,
+     "sortino": 2.77,
+     "calmar": 2.64,
+     "cagrPct": 34.89,
+     "avgHoldDays": 11,
+     "profitConcentrationPct": 7.9,
+     "maxSymbolSharePct": 10.7,
+     "exitReasons": {
+      "TP2_GAP": 13,
+      "STOP_AFTER_TP1": 14,
+      "TP2": 17,
+      "STOP": 43,
+      "STOP_GAP": 9,
+      "MAX_HOLD": 26
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.1069,
+     "pValueIid": 0.0165,
+     "p5ExpectancyPct": -0.292,
+     "probPFlt1": 0.1069,
+     "mddP95Pct": -30.95,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6808,
+    "fdrQFormalOnly": 0.3667,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "db7e590905e7",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.1069 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6808 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 13,
+   "id": "L1-O7",
+   "name": "52주 고점 근접 중기 모멘텀",
+   "loop": 1,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "B",
+   "score": 62.8,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MOMENTUM_52W",
+   "signalType": "MOMENTUM_52W",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "투자자가 52주 고점을 기준점으로 삼아 호재를 늦게 반영한다는 앵커링 가설에 근거해, 고점 근처의 강한 종목을 중기로 보유한다. 손절을 8%로 넓혀 정상적인 변동에 의한 조기 청산을 줄이고, 넓은 목표폭으로 비용 비중을 낮춘다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MOMENTUM_52W",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 50,
+     "rsiMax": 75,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 60,
+     "momentumMinPct": 10,
+     "nearHighPct": 5,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 24,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 8,
+     "sellTargetPct": 12,
+     "takeProfitPct": 24,
+     "filters": {
+      "maxHoldDays": 40,
+      "splitBreakeven": true,
+      "trailPct": 10,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 3,
+    "breakevenWinRatePct": 42
+   },
+   "metrics": {
+    "is": {
+     "trades": 303,
+     "metrics": {
+      "trades": 303,
+      "winRatePct": 46.9,
+      "avgWinPct": 11.74,
+      "avgLossPct": -6.88,
+      "payoffRatio": 1.7,
+      "profitFactor": 1.5,
+      "expectancyPct": 1.843,
+      "expectancyR": 0.23,
+      "totalReturnPct": 185.98,
+      "mddPct": -16.72,
+      "sharpe": 1.82,
+      "sortino": 2.56,
+      "calmar": 2.61,
+      "cagrPct": 43.58,
+      "avgHoldDays": 16.3,
+      "profitConcentrationPct": 1.6,
+      "maxSymbolSharePct": 7.9,
+      "exitReasons": {
+       "STOP": 86,
+       "TP2": 45,
+       "MAX_HOLD": 43,
+       "TRAIL": 92,
+       "TP2_GAP": 9,
+       "STOP_GAP": 11,
+       "STOP_AFTER_TP1": 3,
+       "END_OF_WINDOW": 14
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 159,
+     "winRatePct": 42.8,
+     "avgWinPct": 11.33,
+     "avgLossPct": -6.02,
+     "payoffRatio": 1.88,
+     "profitFactor": 1.4,
+     "expectancyPct": 1.396,
+     "expectancyR": 0.175,
+     "totalReturnPct": 51.27,
+     "mddPct": -13.06,
+     "sharpe": 1.22,
+     "sortino": 1.82,
+     "calmar": 1.59,
+     "cagrPct": 20.77,
+     "avgHoldDays": 15,
+     "profitConcentrationPct": 3.1,
+     "maxSymbolSharePct": 6.9,
+     "exitReasons": {
+      "TRAIL": 50,
+      "MAX_HOLD": 14,
+      "STOP_GAP": 4,
+      "STOP_AFTER_TP1": 1,
+      "STOP": 39,
+      "TP2_GAP": 3,
+      "TP2": 21,
+      "END_OF_WINDOW": 27
+     }
+    },
+    "wfStress": {
+     "trades": 159,
+     "winRatePct": 42.1,
+     "avgWinPct": 11.3,
+     "avgLossPct": -6.16,
+     "payoffRatio": 1.83,
+     "profitFactor": 1.34,
+     "expectancyPct": 1.196,
+     "expectancyR": 0.149,
+     "totalReturnPct": 41.97,
+     "mddPct": -13.95,
+     "sharpe": 1.05,
+     "sortino": 1.53,
+     "calmar": 1.24,
+     "cagrPct": 17.33,
+     "avgHoldDays": 15,
+     "profitConcentrationPct": 3.1,
+     "maxSymbolSharePct": 6.9,
+     "exitReasons": {
+      "TRAIL": 50,
+      "MAX_HOLD": 14,
+      "STOP_GAP": 4,
+      "STOP_AFTER_TP1": 1,
+      "STOP": 39,
+      "TP2_GAP": 3,
+      "TP2": 21,
+      "END_OF_WINDOW": 27
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 150,
+     "winRatePct": 42,
+     "avgWinPct": 12.25,
+     "avgLossPct": -7.53,
+     "payoffRatio": 1.63,
+     "profitFactor": 1.18,
+     "expectancyPct": 0.779,
+     "expectancyR": 0.097,
+     "totalReturnPct": 22.25,
+     "mddPct": -22.45,
+     "sharpe": 0.81,
+     "sortino": 1.1,
+     "calmar": 0.77,
+     "cagrPct": 17.38,
+     "avgHoldDays": 11.3,
+     "profitConcentrationPct": 2.8,
+     "maxSymbolSharePct": 8.7,
+     "exitReasons": {
+      "TP2": 24,
+      "STOP_AFTER_TP1": 6,
+      "STOP": 50,
+      "MAX_HOLD": 7,
+      "TRAIL": 49,
+      "STOP_GAP": 10,
+      "TP2_GAP": 3,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 63,
+     "winRatePct": 42.9,
+     "avgWinPct": 13.5,
+     "avgLossPct": -7.33,
+     "payoffRatio": 1.84,
+     "profitFactor": 1.38,
+     "expectancyPct": 1.599,
+     "expectancyR": 0.2,
+     "totalReturnPct": 20.45,
+     "mddPct": -11.63,
+     "sharpe": 1.02,
+     "sortino": 1.51,
+     "calmar": 1.37,
+     "cagrPct": 16,
+     "avgHoldDays": 15.1,
+     "profitConcentrationPct": 5.8,
+     "maxSymbolSharePct": 9.5,
+     "exitReasons": {
+      "TP2": 14,
+      "STOP_AFTER_TP1": 1,
+      "STOP": 20,
+      "MAX_HOLD": 5,
+      "TRAIL": 18,
+      "STOP_GAP": 4,
+      "TP2_GAP": 1
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.07,
+     "pValueIid": 0.053,
+     "p5ExpectancyPct": -0.136,
+     "probPFlt1": 0.07,
+     "mddP95Pct": -27.04,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6391,
+    "fdrQFormalOnly": 0.1968,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "1bfcff5c0767",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.07 (≤0.05, 1000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6391 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 14,
+   "id": "L3-O4",
+   "name": "정배열 볼린저 하단 근접 평균회귀",
+   "loop": 3,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "C",
+   "score": 61.9,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "BB_REVERSION",
+   "signalType": "BB_REVERSION",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "WF 3/3 폴드가 양(+)이던 정배열 하단 회복 구조에서 양봉 조건을 빼고 터치 허용폭을 2%로 넓혀 표본을 늘린다. 실패한 L2-G3의 4% 손절·10일 보유 대신 6% 손절·20일 보유로 반등에 필요한 시간을 준다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "BB_REVERSION",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 25,
+     "rsiMax": 60,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 2,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 20,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.5,
+    "breakevenWinRatePct": 42.7
+   },
+   "metrics": {
+    "is": {
+     "trades": 556,
+     "metrics": {
+      "trades": 556,
+      "winRatePct": 51.3,
+      "avgWinPct": 7.8,
+      "avgLossPct": -5.74,
+      "payoffRatio": 1.36,
+      "profitFactor": 1.43,
+      "expectancyPct": 1.199,
+      "expectancyR": 0.2,
+      "totalReturnPct": 255.97,
+      "mddPct": -32.61,
+      "sharpe": 2.2,
+      "sortino": 2.73,
+      "calmar": 1.68,
+      "cagrPct": 54.82,
+      "avgHoldDays": 11.3,
+      "profitConcentrationPct": 1,
+      "maxSymbolSharePct": 4.3,
+      "exitReasons": {
+       "STOP": 191,
+       "MAX_HOLD": 170,
+       "STOP_AFTER_TP1": 29,
+       "TP2": 92,
+       "STOP_GAP": 40,
+       "TP2_GAP": 18,
+       "END_OF_WINDOW": 16
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 266,
+     "winRatePct": 50.8,
+     "avgWinPct": 7.07,
+     "avgLossPct": -5.32,
+     "payoffRatio": 1.33,
+     "profitFactor": 1.37,
+     "expectancyPct": 0.966,
+     "expectancyR": 0.161,
+     "totalReturnPct": 62.82,
+     "mddPct": -21.43,
+     "sharpe": 1.52,
+     "sortino": 1.87,
+     "calmar": 1.16,
+     "cagrPct": 24.89,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.4,
+     "maxSymbolSharePct": 5.6,
+     "exitReasons": {
+      "MAX_HOLD": 79,
+      "TP2": 36,
+      "TP2_GAP": 8,
+      "STOP": 88,
+      "STOP_GAP": 20,
+      "STOP_AFTER_TP1": 9,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfStress": {
+     "trades": 266,
+     "winRatePct": 49.2,
+     "avgWinPct": 7.08,
+     "avgLossPct": -5.36,
+     "payoffRatio": 1.32,
+     "profitFactor": 1.28,
+     "expectancyPct": 0.766,
+     "expectancyR": 0.127,
+     "totalReturnPct": 46.41,
+     "mddPct": -22.62,
+     "sharpe": 1.21,
+     "sortino": 1.46,
+     "calmar": 0.84,
+     "cagrPct": 18.99,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 2.4,
+     "maxSymbolSharePct": 5.6,
+     "exitReasons": {
+      "MAX_HOLD": 79,
+      "TP2": 36,
+      "TP2_GAP": 8,
+      "STOP": 88,
+      "STOP_GAP": 20,
+      "STOP_AFTER_TP1": 9,
+      "END_OF_WINDOW": 26
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 292,
+     "winRatePct": 51.4,
+     "avgWinPct": 8.53,
+     "avgLossPct": -6.15,
+     "payoffRatio": 1.39,
+     "profitFactor": 1.46,
+     "expectancyPct": 1.389,
+     "expectancyR": 0.232,
+     "totalReturnPct": 116.23,
+     "mddPct": -19.62,
+     "sharpe": 2.57,
+     "sortino": 3.34,
+     "calmar": 4.33,
+     "cagrPct": 84.96,
+     "avgHoldDays": 9,
+     "profitConcentrationPct": 3.2,
+     "maxSymbolSharePct": 4.8,
+     "exitReasons": {
+      "TP2_GAP": 21,
+      "STOP_AFTER_TP1": 36,
+      "TP2": 55,
+      "STOP": 107,
+      "STOP_GAP": 25,
+      "MAX_HOLD": 45,
+      "END_OF_WINDOW": 3
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 121,
+     "winRatePct": 52.1,
+     "avgWinPct": 8.23,
+     "avgLossPct": -5.51,
+     "payoffRatio": 1.49,
+     "profitFactor": 1.62,
+     "expectancyPct": 1.64,
+     "expectancyR": 0.274,
+     "totalReturnPct": 46.25,
+     "mddPct": -12.8,
+     "sharpe": 1.95,
+     "sortino": 2.8,
+     "calmar": 2.77,
+     "cagrPct": 35.42,
+     "avgHoldDays": 10.9,
+     "profitConcentrationPct": 7.9,
+     "maxSymbolSharePct": 10.7,
+     "exitReasons": {
+      "TP2_GAP": 13,
+      "STOP_AFTER_TP1": 14,
+      "TP2": 17,
+      "STOP": 43,
+      "STOP_GAP": 9,
+      "MAX_HOLD": 25
+     }
+    },
+    "monteCarlo": {
+     "runs": 1000,
+     "pValueCluster": 0.118,
+     "pValueIid": 0.018,
+     "p5ExpectancyPct": -0.332,
+     "probPFlt1": 0.118,
+     "mddP95Pct": -31.44,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6976,
+    "fdrQFormalOnly": 0.2814,
+    "fdrTestsN": 1782,
+    "fdrTestsNFormalOnly": 62,
+    "tradeSignature": "646e23eb61eb",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.118 (≤0.05, 1000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6976 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 15,
+   "id": "L4-G3",
+   "name": "장기 상승주 볼린저 하단 회복",
+   "loop": 4,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "C",
+   "score": 61.3,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "BB_REVERSION",
+   "signalType": "BB_REVERSION",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:gpt-6.3-astra",
+    "sourceModel": "gpt-6.3-astra",
+    "thesis": "L3-O4의 WF 266건·0.161R·3개 폴드 양수라는 평균회귀 근거를 활용하되 장기 정배열 대신 200일선 위라는 최소 조건만 남겨 회복 초기 종목까지 포함한다. 하단 이탈 후 복귀를 요구하고 평균회귀 효과가 약해질 수 있는 장기 보유를 피하기 위해 15일 이내에 1.5R 또는 2.5R 수익화를 시도한다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "BB_REVERSION",
+     "trendFilter": "SMA200",
+     "rsiMin": 25,
+     "rsiMax": 60,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 1.5,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": false,
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 12.5,
+     "filters": {
+      "maxHoldDays": 15,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "exit": {
+     "stopLossPct": 5,
+     "sellTargetPct": 7.5,
+     "takeProfitPct": 12.5,
+     "filters": {
+      "maxHoldDays": 15,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": false,
+      "atrStopMult": 1.2,
+      "atrTp1Mult": 0.8,
+      "atrTp2Mult": 1.5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.5,
+    "breakevenWinRatePct": 43.3
+   },
+   "metrics": {
+    "is": {
+     "trades": 592,
+     "metrics": {
+      "trades": 592,
+      "winRatePct": 49.3,
+      "avgWinPct": 6.85,
+      "avgLossPct": -5.03,
+      "payoffRatio": 1.36,
+      "profitFactor": 1.32,
+      "expectancyPct": 0.829,
+      "expectancyR": 0.166,
+      "totalReturnPct": 153.75,
+      "mddPct": -26.64,
+      "sharpe": 1.83,
+      "sortino": 2.24,
+      "calmar": 1.42,
+      "cagrPct": 37.79,
+      "avgHoldDays": 8.3,
+      "profitConcentrationPct": 1.1,
+      "maxSymbolSharePct": 4.2,
+      "exitReasons": {
+       "STOP": 220,
+       "MAX_HOLD": 165,
+       "TP2": 112,
+       "STOP_AFTER_TP1": 37,
+       "STOP_GAP": 39,
+       "TP2_GAP": 8,
+       "END_OF_WINDOW": 11
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 281,
+     "winRatePct": 48.4,
+     "avgWinPct": 6.52,
+     "avgLossPct": -4.54,
+     "payoffRatio": 1.44,
+     "profitFactor": 1.35,
+     "expectancyPct": 0.811,
+     "expectancyR": 0.162,
+     "totalReturnPct": 54.44,
+     "mddPct": -18.72,
+     "sharpe": 1.5,
+     "sortino": 1.92,
+     "calmar": 1.17,
+     "cagrPct": 21.92,
+     "avgHoldDays": 8.5,
+     "profitConcentrationPct": 2.5,
+     "maxSymbolSharePct": 5.3,
+     "exitReasons": {
+      "MAX_HOLD": 79,
+      "TP2": 50,
+      "TP2_GAP": 4,
+      "STOP_AFTER_TP1": 14,
+      "STOP": 99,
+      "STOP_GAP": 18,
+      "END_OF_WINDOW": 17
+     }
+    },
+    "wfStress": {
+     "trades": 281,
+     "winRatePct": 47.3,
+     "avgWinPct": 6.46,
+     "avgLossPct": -4.65,
+     "payoffRatio": 1.39,
+     "profitFactor": 1.25,
+     "expectancyPct": 0.611,
+     "expectancyR": 0.122,
+     "totalReturnPct": 38.04,
+     "mddPct": -20.18,
+     "sharpe": 1.13,
+     "sortino": 1.4,
+     "calmar": 0.78,
+     "cagrPct": 15.84,
+     "avgHoldDays": 8.5,
+     "profitConcentrationPct": 2.6,
+     "maxSymbolSharePct": 5.3,
+     "exitReasons": {
+      "MAX_HOLD": 79,
+      "TP2": 50,
+      "TP2_GAP": 4,
+      "STOP_AFTER_TP1": 14,
+      "STOP": 99,
+      "STOP_GAP": 18,
+      "END_OF_WINDOW": 17
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 305,
+     "winRatePct": 49.5,
+     "avgWinPct": 7.28,
+     "avgLossPct": -5.25,
+     "payoffRatio": 1.39,
+     "profitFactor": 1.36,
+     "expectancyPct": 0.952,
+     "expectancyR": 0.19,
+     "totalReturnPct": 73.78,
+     "mddPct": -16.12,
+     "sharpe": 2.2,
+     "sortino": 2.75,
+     "calmar": 3.43,
+     "cagrPct": 55.38,
+     "avgHoldDays": 6.8,
+     "profitConcentrationPct": 1.3,
+     "maxSymbolSharePct": 4.3,
+     "exitReasons": {
+      "TP2": 63,
+      "STOP_AFTER_TP1": 27,
+      "TP2_GAP": 17,
+      "STOP": 122,
+      "MAX_HOLD": 50,
+      "STOP_GAP": 23,
+      "END_OF_WINDOW": 3
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 126,
+     "winRatePct": 50,
+     "avgWinPct": 6.68,
+     "avgLossPct": -4.64,
+     "payoffRatio": 1.44,
+     "profitFactor": 1.44,
+     "expectancyPct": 1.019,
+     "expectancyR": 0.204,
+     "totalReturnPct": 28,
+     "mddPct": -15.36,
+     "sharpe": 1.63,
+     "sortino": 2.12,
+     "calmar": 1.42,
+     "cagrPct": 21.76,
+     "avgHoldDays": 8.6,
+     "profitConcentrationPct": 3.5,
+     "maxSymbolSharePct": 8.7,
+     "exitReasons": {
+      "TP2": 25,
+      "STOP_AFTER_TP1": 6,
+      "TP2_GAP": 5,
+      "STOP": 50,
+      "MAX_HOLD": 32,
+      "STOP_GAP": 8
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.0941,
+     "pValueIid": 0.0239,
+     "p5ExpectancyPct": -0.192,
+     "probPFlt1": 0.0941,
+     "mddP95Pct": -26.46,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.6736,
+    "fdrQFormalOnly": 0.3667,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "5c9daeab126c",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.0941 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.6736 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  },
+  {
+   "rank": 16,
+   "id": "L6-O2",
+   "name": "장기 상승주 MACD 재가속",
+   "loop": 6,
+   "status": "HOLD",
+   "bundleTag": "BEST_CHECKPOINT",
+   "grade": "C",
+   "score": 57.1,
+   "verdict": "HOLD",
+   "exposureWeight": 0,
+   "observationOnly": true,
+   "family": "MACD_CROSS",
+   "signalType": "MACD_CROSS",
+   "market": "ALL",
+   "source": {
+    "candidateSource": "arena:claude-opus-5-6",
+    "sourceModel": "claude-opus-5-6",
+    "thesis": "신고가가 아니라 조정 뒤 모멘텀이 양으로 돌아서는 시점을 노리므로 돌파형과 진입 시점이 다르다. 장기 정배열과 EMA20 회복을 요구해 하락 추세 속 일시적 교차를 줄이고, ATR 청산으로 비용 대비 목표 폭을 확보한다."
+   },
+   "rule": {
+    "signal": {
+     "signalType": "MACD_CROSS",
+     "trendFilter": "SMA50_200",
+     "rsiMin": 45,
+     "rsiMax": 75,
+     "volumeRatio": 0,
+     "refMa": "SMA20",
+     "buyBandPct": 0.2,
+     "breakoutDays": 5,
+     "breakoutPct": 0,
+     "momentumDays": 10,
+     "momentumMinPct": 0,
+     "nearHighPct": 0,
+     "squeezePctile": 2,
+     "bbTouchPct": 0,
+     "bbReclaim": true,
+     "macdMode": "CROSS_ZERO",
+     "stochMax": 0,
+     "adxMin": 0,
+     "bullCandle": false,
+     "requireEma20Above": true,
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 30,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 5
+     }
+    },
+    "exit": {
+     "stopLossPct": 6,
+     "sellTargetPct": 9,
+     "takeProfitPct": 15,
+     "filters": {
+      "maxHoldDays": 30,
+      "splitBreakeven": true,
+      "trailPct": 0,
+      "closeStop": false,
+      "atrDynamic": true,
+      "atrStopMult": 2,
+      "atrTp1Mult": 3,
+      "atrTp2Mult": 5
+     }
+    },
+    "regimePolicy": {
+     "marketGatePct": {
+      "BULL": 100,
+      "SIDEWAYS": 75,
+      "BEAR": 0,
+      "HIGH_VOLATILITY": 0
+     },
+     "note": "노출 = min(시장게이트, 전략적합성(IS 거래판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+     "statusOnHoldout": "국면 스위치 적용 후 지표 기준"
+    }
+   },
+   "riskReward": {
+    "rr1": 1.5,
+    "rr2": 2.5,
+    "breakevenWinRatePct": 42.7
+   },
+   "metrics": {
+    "is": {
+     "trades": 388,
+     "metrics": {
+      "trades": 388,
+      "winRatePct": 52.1,
+      "avgWinPct": 9.84,
+      "avgLossPct": -7.27,
+      "payoffRatio": 1.35,
+      "profitFactor": 1.47,
+      "expectancyPct": 1.638,
+      "expectancyR": 0.267,
+      "totalReturnPct": 229.91,
+      "mddPct": -33.64,
+      "sharpe": 1.9,
+      "sortino": 2.4,
+      "calmar": 1.51,
+      "cagrPct": 50.82,
+      "avgHoldDays": 14.4,
+      "profitConcentrationPct": 1.6,
+      "maxSymbolSharePct": 5.2,
+      "exitReasons": {
+       "TP2": 74,
+       "STOP": 144,
+       "STOP_GAP": 34,
+       "MAX_HOLD": 62,
+       "STOP_AFTER_TP1": 31,
+       "TP2_GAP": 22,
+       "END_OF_WINDOW": 21
+      }
+     }
+    },
+    "wfOos": {
+     "trades": 178,
+     "winRatePct": 51.1,
+     "avgWinPct": 7.41,
+     "avgLossPct": -6.14,
+     "payoffRatio": 1.21,
+     "profitFactor": 1.26,
+     "expectancyPct": 0.787,
+     "expectancyR": 0.181,
+     "totalReturnPct": 29.38,
+     "mddPct": -23.5,
+     "sharpe": 0.89,
+     "sortino": 1.06,
+     "calmar": 0.53,
+     "cagrPct": 12.46,
+     "avgHoldDays": 13,
+     "profitConcentrationPct": 3.8,
+     "maxSymbolSharePct": 7.9,
+     "exitReasons": {
+      "STOP": 56,
+      "TP2": 29,
+      "STOP_AFTER_TP1": 18,
+      "MAX_HOLD": 15,
+      "STOP_GAP": 20,
+      "TP2_GAP": 8,
+      "END_OF_WINDOW": 32
+     }
+    },
+    "wfStress": {
+     "trades": 178,
+     "winRatePct": 51.1,
+     "avgWinPct": 7.21,
+     "avgLossPct": -6.34,
+     "payoffRatio": 1.14,
+     "profitFactor": 1.19,
+     "expectancyPct": 0.587,
+     "expectancyR": 0.144,
+     "totalReturnPct": 20.5,
+     "mddPct": -24.48,
+     "sharpe": 0.66,
+     "sortino": 0.77,
+     "calmar": 0.36,
+     "cagrPct": 8.87,
+     "avgHoldDays": 13,
+     "profitConcentrationPct": 3.9,
+     "maxSymbolSharePct": 7.9,
+     "exitReasons": {
+      "STOP": 56,
+      "TP2": 29,
+      "STOP_AFTER_TP1": 18,
+      "MAX_HOLD": 15,
+      "STOP_GAP": 20,
+      "TP2_GAP": 8,
+      "END_OF_WINDOW": 32
+     }
+    },
+    "wfFolds": {
+     "folds": 3,
+     "positiveFolds": 3,
+     "foldRate": 1
+    },
+    "holdoutRaw": {
+     "trades": 197,
+     "winRatePct": 46.2,
+     "avgWinPct": 11.88,
+     "avgLossPct": -9.52,
+     "payoffRatio": 1.25,
+     "profitFactor": 1.07,
+     "expectancyPct": 0.364,
+     "expectancyR": 0.092,
+     "totalReturnPct": 8.82,
+     "mddPct": -58.66,
+     "sharpe": 0.37,
+     "sortino": 0.45,
+     "calmar": 0.12,
+     "cagrPct": 6.98,
+     "avgHoldDays": 11.1,
+     "profitConcentrationPct": 4.1,
+     "maxSymbolSharePct": 4.1,
+     "exitReasons": {
+      "TP2": 43,
+      "STOP": 88,
+      "STOP_AFTER_TP1": 18,
+      "TP2_GAP": 6,
+      "MAX_HOLD": 16,
+      "STOP_GAP": 21,
+      "END_OF_WINDOW": 5
+     }
+    },
+    "holdoutPolicy": {
+     "trades": 71,
+     "winRatePct": 56.3,
+     "avgWinPct": 10.66,
+     "avgLossPct": -7.17,
+     "payoffRatio": 1.49,
+     "profitFactor": 1.92,
+     "expectancyPct": 2.874,
+     "expectancyR": 0.358,
+     "totalReturnPct": 47.83,
+     "mddPct": -18.6,
+     "sharpe": 2,
+     "sortino": 2.79,
+     "calmar": 1.97,
+     "cagrPct": 36.58,
+     "avgHoldDays": 11.5,
+     "profitConcentrationPct": 9.1,
+     "maxSymbolSharePct": 9.9,
+     "exitReasons": {
+      "TP2": 19,
+      "STOP": 25,
+      "STOP_AFTER_TP1": 10,
+      "TP2_GAP": 3,
+      "MAX_HOLD": 6,
+      "STOP_GAP": 8
+     }
+    },
+    "monteCarlo": {
+     "runs": 20000,
+     "pValueCluster": 0.175,
+     "pValueIid": 0.1227,
+     "p5ExpectancyPct": -0.549,
+     "probPFlt1": 0.175,
+     "mddP95Pct": -30.26,
+     "pass": false
+    }
+   },
+   "statistics": {
+    "fdrQ": 0.7161,
+    "fdrQFormalOnly": 0.4449,
+    "fdrTestsN": 1807,
+    "fdrTestsNFormalOnly": 87,
+    "tradeSignature": "ef3cd35093a9",
+    "duplicateOf": null
+   },
+   "blockers": [
+    {
+     "code": "MONTE_CARLO_LUCK",
+     "detail": "P(기대≤0)=0.175 (≤0.05, 20000회)",
+     "soft": true
+    },
+    {
+     "code": "MULTIPLE_TESTING_FDR",
+     "detail": "BH-FDR q=0.7161 (≤0.05) — 120개 전략 다중검정 보정",
+     "soft": true
+    }
+   ],
+   "warnings": [],
+   "whyNotAdopt": [
+    "SOFT:MONTE_CARLO_LUCK",
+    "SOFT:MULTIPLE_TESTING_FDR"
+   ],
+   "applyNotes": [
+    "실노출 0 — 관찰 전용(HOLD). 스캐너 추천 목록에 \"관찰\" 태그로만 노출하고 자동 주문·비중 배분 금지.",
+    "국면 게이트(BULL 100%·SIDEWAYS 75%·BEAR 0%·고변동성 0%) 적용 값이며, 시장 국면 판정은 벤치마크(^KS11/^GSPC) 일봉 종가 기준.",
+    "ADOPT 전환 요건: 후속 독립 표본(신규 스냅샷·페이퍼 트레이딩 실적)에서 홀드아웃/포워드 수익성과 다중검정(FDR) 확증 통과."
+   ]
+  }
+ ],
+ "whatWouldBeNeededForAdopt": [
+  "다중검정: 1차 BH-FDR 가족 = IS-WF 탐색 격자·변이 1,720개 + 정식 후보 누적(현재 1,807개). q≤0.05를 넘으려면 클러스터 부트스트랩 p가 1e-5 수준이어야 한다 — 새 구조의 엣지가 훨씬 커야 하거나, 사전 고정(pre-registered) 후보를 독립 표본에서 확증해야 한다.",
+  "독립 표본 확증: 홀드아웃 구간이 1~3차 루프 설계 피드백에 일부 열람됐다는 레드팀 경고가 있으므로, 신규 기간 데이터(시간 진행) 또는 페이퍼 트레이딩 실적(paper-ledgers)으로 별도 확증이 필요하다.",
+  "고승률 목표: 현 후보 승률 49~53%(손익분기 40~44%). 전통적 고승률(≥60%)을 주장하려면 고승률 구조(짧은 목표·강한 추세필터·거래비용 대비 엣지)의 신규 가설과 실측이 더 필요하다.",
+  "생존편향: 37종목은 현재 대형주 기준(시점별 편입 이력 없음). 유니버스 시점 고정 데이터 확보가 필요하다."
+ ],
+ "disclaimer": "모든 수치는 공개 일봉(Yahoo Finance)+명시 비용 가정의 재현 가능한 시뮬레이션이며 미래 수익을 보장하지 않는다. 이 번들은 실주문·라이브 배포를 하지 않았고, 라이브 Worker 반영은 사용자/메인 판단이다."
+}

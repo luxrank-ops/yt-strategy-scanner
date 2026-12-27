@@ -1,0 +1,530 @@
+[
+ {
+  "model": "claude-opus-5-6",
+  "parsed": {
+   "hypotheses": [
+    {
+     "id": "L5-H1",
+     "name": "장기 상승추세 20일선 눌림 양봉 재개",
+     "family": "TREND_PULLBACK",
+     "market": "ALL",
+     "params": {
+      "signalType": "TREND_PULLBACK",
+      "trendFilter": "SMA50_200",
+      "rsiMin": 40,
+      "rsiMax": 65,
+      "volumeRatio": 0,
+      "refMa": "SMA20",
+      "buyBandPct": 2,
+      "bullCandle": true,
+      "stopLossPct": 5,
+      "sellTargetPct": 7.5,
+      "takeProfitPct": 12.5,
+      "filters": {
+       "maxHoldDays": 20,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "정배열 추세에서 20일선 부근으로 쉬어간 뒤 매수세가 재개되는 양봉만 진입해, 후행 지표인 MACD 전환의 늦은 진입을 피한다. 거래량 조건을 빼고 RSI 폭을 25로 두어 신호가 여러 달에 분산되도록 했다.",
+     "expectedWinRatePct": 52,
+     "expectedTradesPerMonth": 15,
+     "riskNote": "횡보장에서는 20일선 부근 신호가 반복돼 손절이 누적될 수 있다. 대형주 동시 눌림에 따른 월 클러스터 집중을 확인해야 한다."
+    },
+    {
+     "id": "L5-H2",
+     "name": "정배열 볼린저 하단 터치 후 양봉 회복",
+     "family": "BB_REVERSION",
+     "market": "ALL",
+     "params": {
+      "signalType": "BB_REVERSION",
+      "trendFilter": "SMA50_200",
+      "rsiMin": 25,
+      "rsiMax": 60,
+      "volumeRatio": 0,
+      "bbTouchPct": 2,
+      "bbReclaim": true,
+      "bullCandle": true,
+      "stopLossPct": 6,
+      "sellTargetPct": 9,
+      "takeProfitPct": 15,
+      "filters": {
+       "maxHoldDays": 20,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "장기 추세가 살아 있는 종목의 일시적 유동성 충격을 매수하되, 양봉 회복을 요구해 하락이 진행 중인 봉의 진입을 줄인다. 손절 6%로 하단 재시험을 견디게 하고 1차 목표 9%로 비용 대비 엣지를 확보한다.",
+     "expectedWinRatePct": 54,
+     "expectedTradesPerMonth": 8,
+     "riskNote": "L4-O2의 파생형이며 해당 계열의 홀드아웃 성과를 이미 열람했으므로, 같은 홀드아웃에서 양수가 나와도 독립 증거가 아니다."
+    },
+    {
+     "id": "L5-H3",
+     "name": "상승추세 RSI 40 상향 회복",
+     "family": "RSI_REVERSAL",
+     "market": "ALL",
+     "params": {
+      "signalType": "RSI_REVERSAL",
+      "trendFilter": "SMA200",
+      "rsiMin": 40,
+      "rsiMax": 100,
+      "volumeRatio": 0,
+      "stopLossPct": 5,
+      "sellTargetPct": 7.5,
+      "takeProfitPct": 12.5,
+      "filters": {
+       "maxHoldDays": 15,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "상승추세에서는 RSI가 30까지 내려가는 일이 드물어 40을 조정의 경계로 쓰면 신호 부족을 피할 수 있다. 수준이 아닌 상향 돌파 사건에만 진입하므로 연속 신호와 거래열 중복이 줄어든다.",
+     "expectedWinRatePct": 52,
+     "expectedTradesPerMonth": 8,
+     "riskNote": "추세 붕괴 초기에도 RSI 40 회복이 반복될 수 있다. H2와 진입일이 겹치는 비율을 측정해야 한다."
+    },
+    {
+     "id": "L5-H4",
+     "name": "변동성 수축 후 20일 고점 돌파",
+     "family": "SQUEEZE_BREAKOUT",
+     "market": "ALL",
+     "params": {
+      "signalType": "SQUEEZE_BREAKOUT",
+      "trendFilter": "SMA200",
+      "rsiMin": 50,
+      "rsiMax": 80,
+      "volumeRatio": 0,
+      "squeezePctile": 30,
+      "breakoutDays": 20,
+      "breakoutPct": 0,
+      "stopLossPct": 5,
+      "sellTargetPct": 8,
+      "takeProfitPct": 15,
+      "filters": {
+       "maxHoldDays": 30,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "밴드폭이 하위 30%일 때의 돌파만 사서 이미 확장된 변동성의 추격 매수를 피하고, 좁은 가격 구조 덕분에 5% 손절의 의미가 분명해진다. 백분위를 30으로 넓게 두어 극단적 수축만 고를 때의 표본 부족을 막는다.",
+     "expectedWinRatePct": 49,
+     "expectedTradesPerMonth": 5,
+     "riskNote": "거짓 돌파에 취약하고 8개 중 표본이 적은 편이다. 돌파일에 밴드폭이 먼저 확장돼 신호가 누락될 수 있다."
+    },
+    {
+     "id": "L5-H5",
+     "name": "55일 신고가 추세 ATR 추적 청산",
+     "family": "DONCHIAN_BREAKOUT",
+     "market": "ALL",
+     "params": {
+      "signalType": "DONCHIAN_BREAKOUT",
+      "trendFilter": "SMA50_200",
+      "rsiMin": 50,
+      "rsiMax": 80,
+      "volumeRatio": 1,
+      "breakoutDays": 55,
+      "breakoutPct": 0,
+      "adxMin": 20,
+      "stopLossPct": 6,
+      "sellTargetPct": 10,
+      "takeProfitPct": 20,
+      "filters": {
+       "maxHoldDays": 40,
+       "splitBreakeven": true,
+       "trailPct": 10,
+       "closeStop": false,
+       "atrDynamic": true,
+       "atrStopMult": 2,
+       "atrTp1Mult": 3,
+       "atrTp2Mult": 6
+      }
+     },
+     "thesis": "55일 고점은 20일 고점보다 잡음성 돌파가 적고 ADX 20 조건이 추세 없는 구간을 걸러낸다. ATR 손절로 한국과 미국 종목의 변동성 차이를 정규화해 고변동 종목에 손익이 쏠리는 것을 줄인다.",
+     "expectedWinRatePct": 47,
+     "expectedTradesPerMonth": 6,
+     "riskNote": "고승률이 아닌 손익비형 전략이라 승률 목표 50%에 미달할 수 있다. 상위 소수 거래의 이익 기여도를 확인해야 한다."
+    },
+    {
+     "id": "L5-H6",
+     "name": "6개월 강세주 단기 과매도 눌림",
+     "family": "MOMENTUM_52W",
+     "market": "ALL",
+     "params": {
+      "signalType": "MOMENTUM_52W",
+      "trendFilter": "SMA50_200",
+      "rsiMin": 35,
+      "rsiMax": 65,
+      "volumeRatio": 0,
+      "momentumDays": 120,
+      "momentumMinPct": 10,
+      "nearHighPct": 15,
+      "stochMax": 40,
+      "stopLossPct": 6,
+      "sellTargetPct": 10,
+      "takeProfitPct": 18,
+      "filters": {
+       "maxHoldDays": 30,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": true,
+       "atrStopMult": 2,
+       "atrTp1Mult": 3,
+       "atrTp2Mult": 5
+      }
+     },
+     "thesis": "중기 모멘텀 지속과 단기 반전이라는 서로 다른 시간축의 효과를 결합해, 강한 종목을 고점이 아닌 스토캐스틱 40 이하의 눌림에서 산다. L4-O3의 신고가 부근 추격 진입과 진입 시점이 달라 거래열 중복이 줄어든다.",
+     "expectedWinRatePct": 51,
+     "expectedTradesPerMonth": 9,
+     "riskNote": "모멘텀 붕괴 시 강세주가 함께 하락해 손실이 한 달에 몰릴 수 있다. 현재 시점 기준으로 고른 유니버스라면 생존편향에 특히 민감하다."
+    },
+    {
+     "id": "L5-H7",
+     "name": "하단 회귀와 수축 돌파 상보 앙상블",
+     "family": "ENSEMBLE",
+     "market": "ALL",
+     "params": {
+      "signalType": "ENSEMBLE",
+      "trendFilter": "NONE",
+      "rsiMin": 0,
+      "rsiMax": 100,
+      "volumeRatio": 0,
+      "stopLossPct": 6,
+      "sellTargetPct": 9,
+      "takeProfitPct": 15,
+      "filters": {
+       "maxHoldDays": 20,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      },
+      "ensemble": {
+       "combine": "OR",
+       "members": [
+        {
+         "family": "BB_REVERSION",
+         "params": {
+          "signalType": "BB_REVERSION",
+          "trendFilter": "SMA200",
+          "rsiMin": 25,
+          "rsiMax": 60,
+          "volumeRatio": 0,
+          "bbTouchPct": 2,
+          "bbReclaim": true,
+          "bullCandle": true
+         }
+        },
+        {
+         "family": "SQUEEZE_BREAKOUT",
+         "params": {
+          "signalType": "SQUEEZE_BREAKOUT",
+          "trendFilter": "SMA200",
+          "rsiMin": 50,
+          "rsiMax": 80,
+          "volumeRatio": 0,
+          "squeezePctile": 30,
+          "breakoutDays": 20,
+          "breakoutPct": 0
+         }
+        }
+       ]
+      }
+     },
+     "thesis": "하단 매수와 상단 돌파는 발생 조건이 반대여서 진입월이 분산되고 월 클러스터 기준 유효 표본이 늘어날 가능성이 있다. 홀드아웃에서 실패한 MACD 영선 전환을 구성원에서 제외해 L4-O6의 약점을 직접 제거했다.",
+     "expectedWinRatePct": 52,
+     "expectedTradesPerMonth": 15,
+     "riskNote": "H2·H4와 상관이 높아 별도 발견으로 셀 수 없다. 구성원별 기대값을 분해해 한쪽이 음수이면 앙상블도 보류한다."
+    }
+   ],
+   "summary": null,
+   "diagnosis": "직전 루프의 핵심 문제는 거래 수보다 독립 정보의 부족이다. (1) S1=S2, S3=S4는 거래 수와 성과가 같아 사실상 같은 거래열이고 상위 후보 대부분이 MACD 군집이므로, 독립적 발견으로 셀 수 없다. (2) 게이트가 진입월 클러스터 부트스트랩으로 바뀌어 같은 달에 동시 진입한 거래를 늘려도 유효 표본은 거의 늘지 않는다. z≈기대%×√n/표준편차는 거래 독립을 가정한 식이라 월별 손익의 일관성과 진입 시점의 분산이 더 중요하다. (3) 가족 수 N=1782에서 1위 후보 하나만으로 BH를 통과하려면 p≤0.05/1782≈0.000028(단측 z≈4.0)이 필요하다. 직전 최고 z 2.22의 약 1.8배이며, 독립 표본만으로 메우려면 약 3.3배가 필요하므로 제시된 z≥3.3은 단독 통과 기준으로 부족하다. MC 1,000회의 p 해상도는 약 0.001이어서 이 수준을 입증할 수 없고, p=0.000 표기는 (초과횟수+1)/(반복수+1)로 고쳐야 한다. (4) MACD 영선 전환은 WF 0.28R에서 홀드아웃 -0.043R로 역전됐지만 볼린저 회귀(+0.268R)와 6개월 모멘텀(+0.268R)은 양수를 유지했다. 다만 이 관찰을 설계에 쓰는 순간 해당 홀드아웃은 순수 검증 구간이 아니므로, 이번 결과는 확증이 아닌 탐색으로만 취급해야 한다. (5) WF 승률 46~53%, 홀드아웃 43~52%로 고승률 주장은 실측으로 지지되지 않는다. 따라서 MACD 단독 진입은 제외하고, 진입 원리가 다른 8개 가설을 소수의 공통 청산 구조로 사전 고정해 시험한다.",
+   "partial": true,
+   "verdict": null
+  },
+  "parseError": null,
+  "raw": "{\"loop\":5,\"diagnosis\":\"직전 루프의 핵심 문제는 거래 수보다 독립 정보의 부족이다. (1) S1=S2, S3=S4는 거래 수와 성과가 같아 사실상 같은 거래열이고 상위 후보 대부분이 MACD 군집이므로, 독립적 발견으로 셀 수 없다. (2) 게이트가 진입월 클러스터 부트스트랩으로 바뀌어 같은 달에 동시 진입한 거래를 늘려도 유효 표본은 거의 늘지 않는다. z≈기대%×√n/표준편차는 거래 독립을 가정한 식이라 월별 손익의 일관성과 진입 시점의 분산이 더 중요하다. (3) 가족 수 N=1782에서 1위 후보 하나만으로 BH를 통과하려면 p≤0.05/1782≈0.000028(단측 z≈4.0)이 필요하다. 직전 최고 z 2.22의 약 1.8배이며, 독립 표본만으로 메우려면 약 3.3배가 필요하므로 제시된 z≥3.3은 단독 통과 기준으로 부족하다. MC 1,000회의 p 해상도는 약 0.001이어서 이 수준을 입증할 수 없고, p=0.000 표기는 (초과횟수+1)/(반복수+1)로 고쳐야 한다. (4) MACD 영선 전환은 WF 0.28R에서 홀드아웃 -0.043R로 역전됐지만 볼린저 회귀(+0.268R)와 6개월 모멘텀(+0.268R)은 양수를 유지했다. 다만 이 관찰을 설계에 쓰는 순간 해당 홀드아웃은 순수 검증 구간이 아니므로, 이번 결과는 확증이 아닌 탐색으로만 취급해야 한다. (5) WF 승률 46~53%, 홀드아웃 43~52%로 고승률 주장은 실측으로 지지되지 않는다. 따라서 MACD 단독 진입은 제외하고, 진입 원리가 다른 8개 가설을 소수의 공통 청산 구조로 사전 고정해 시험한다.\",\"hypotheses\":[{\"id\":\"L5-H1\",\"name\":\"장기 상승추세 20일선 눌림 양봉 재개\",\"family\":\"TREND_PULLBACK\",\"market\":\"ALL\",\"params\":{\"signalType\":\"TREND_PULLBACK\",\"trendFilter\":\"SMA50_200\",\"rsiMin\":40,\"rsiMax\":65,\"volumeRatio\":0,\"refMa\":\"SMA20\",\"buyBandPct\":2,\"bullCandle\":true,\"stopLossPct\":5,\"sellTargetPct\":7.5,\"takeProfitPct\":12.5,\"filters\":{\"maxHoldDays\":20,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":false}},\"thesis\":\"정배열 추세에서 20일선 부근으로 쉬어간 뒤 매수세가 재개되는 양봉만 진입해, 후행 지표인 MACD 전환의 늦은 진입을 피한다. 거래량 조건을 빼고 RSI 폭을 25로 두어 신호가 여러 달에 분산되도록 했다.\",\"expectedWinRatePct\":52,\"expectedTradesPerMonth\":15,\"riskNote\":\"횡보장에서는 20일선 부근 신호가 반복돼 손절이 누적될 수 있다. 대형주 동시 눌림에 따른 월 클러스터 집중을 확인해야 한다.\"},{\"id\":\"L5-H2\",\"name\":\"정배열 볼린저 하단 터치 후 양봉 회복\",\"family\":\"BB_REVERSION\",\"market\":\"ALL\",\"params\":{\"signalType\":\"BB_REVERSION\",\"trendFilter\":\"SMA50_200\",\"rsiMin\":25,\"rsiMax\":60,\"volumeRatio\":0,\"bbTouchPct\":2,\"bbReclaim\":true,\"bullCandle\":true,\"stopLossPct\":6,\"sellTargetPct\":9,\"takeProfitPct\":15,\"filters\":{\"maxHoldDays\":20,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":false}},\"thesis\":\"장기 추세가 살아 있는 종목의 일시적 유동성 충격을 매수하되, 양봉 회복을 요구해 하락이 진행 중인 봉의 진입을 줄인다. 손절 6%로 하단 재시험을 견디게 하고 1차 목표 9%로 비용 대비 엣지를 확보한다.\",\"expectedWinRatePct\":54,\"expectedTradesPerMonth\":8,\"riskNote\":\"L4-O2의 파생형이며 해당 계열의 홀드아웃 성과를 이미 열람했으므로, 같은 홀드아웃에서 양수가 나와도 독립 증거가 아니다.\"},{\"id\":\"L5-H3\",\"name\":\"상승추세 RSI 40 상향 회복\",\"family\":\"RSI_REVERSAL\",\"market\":\"ALL\",\"params\":{\"signalType\":\"RSI_REVERSAL\",\"trendFilter\":\"SMA200\",\"rsiMin\":40,\"rsiMax\":100,\"volumeRatio\":0,\"stopLossPct\":5,\"sellTargetPct\":7.5,\"takeProfitPct\":12.5,\"filters\":{\"maxHoldDays\":15,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":false}},\"thesis\":\"상승추세에서는 RSI가 30까지 내려가는 일이 드물어 40을 조정의 경계로 쓰면 신호 부족을 피할 수 있다. 수준이 아닌 상향 돌파 사건에만 진입하므로 연속 신호와 거래열 중복이 줄어든다.\",\"expectedWinRatePct\":52,\"expectedTradesPerMonth\":8,\"riskNote\":\"추세 붕괴 초기에도 RSI 40 회복이 반복될 수 있다. H2와 진입일이 겹치는 비율을 측정해야 한다.\"},{\"id\":\"L5-H4\",\"name\":\"변동성 수축 후 20일 고점 돌파\",\"family\":\"SQUEEZE_BREAKOUT\",\"market\":\"ALL\",\"params\":{\"signalType\":\"SQUEEZE_BREAKOUT\",\"trendFilter\":\"SMA200\",\"rsiMin\":50,\"rsiMax\":80,\"volumeRatio\":0,\"squeezePctile\":30,\"breakoutDays\":20,\"breakoutPct\":0,\"stopLossPct\":5,\"sellTargetPct\":8,\"takeProfitPct\":15,\"filters\":{\"maxHoldDays\":30,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":false}},\"thesis\":\"밴드폭이 하위 30%일 때의 돌파만 사서 이미 확장된 변동성의 추격 매수를 피하고, 좁은 가격 구조 덕분에 5% 손절의 의미가 분명해진다. 백분위를 30으로 넓게 두어 극단적 수축만 고를 때의 표본 부족을 막는다.\",\"expectedWinRatePct\":49,\"expectedTradesPerMonth\":5,\"riskNote\":\"거짓 돌파에 취약하고 8개 중 표본이 적은 편이다. 돌파일에 밴드폭이 먼저 확장돼 신호가 누락될 수 있다.\"},{\"id\":\"L5-H5\",\"name\":\"55일 신고가 추세 ATR 추적 청산\",\"family\":\"DONCHIAN_BREAKOUT\",\"market\":\"ALL\",\"params\":{\"signalType\":\"DONCHIAN_BREAKOUT\",\"trendFilter\":\"SMA50_200\",\"rsiMin\":50,\"rsiMax\":80,\"volumeRatio\":1,\"breakoutDays\":55,\"breakoutPct\":0,\"adxMin\":20,\"stopLossPct\":6,\"sellTargetPct\":10,\"takeProfitPct\":20,\"filters\":{\"maxHoldDays\":40,\"splitBreakeven\":true,\"trailPct\":10,\"closeStop\":false,\"atrDynamic\":true,\"atrStopMult\":2,\"atrTp1Mult\":3,\"atrTp2Mult\":6}},\"thesis\":\"55일 고점은 20일 고점보다 잡음성 돌파가 적고 ADX 20 조건이 추세 없는 구간을 걸러낸다. ATR 손절로 한국과 미국 종목의 변동성 차이를 정규화해 고변동 종목에 손익이 쏠리는 것을 줄인다.\",\"expectedWinRatePct\":47,\"expectedTradesPerMonth\":6,\"riskNote\":\"고승률이 아닌 손익비형 전략이라 승률 목표 50%에 미달할 수 있다. 상위 소수 거래의 이익 기여도를 확인해야 한다.\"},{\"id\":\"L5-H6\",\"name\":\"6개월 강세주 단기 과매도 눌림\",\"family\":\"MOMENTUM_52W\",\"market\":\"ALL\",\"params\":{\"signalType\":\"MOMENTUM_52W\",\"trendFilter\":\"SMA50_200\",\"rsiMin\":35,\"rsiMax\":65,\"volumeRatio\":0,\"momentumDays\":120,\"momentumMinPct\":10,\"nearHighPct\":15,\"stochMax\":40,\"stopLossPct\":6,\"sellTargetPct\":10,\"takeProfitPct\":18,\"filters\":{\"maxHoldDays\":30,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":true,\"atrStopMult\":2,\"atrTp1Mult\":3,\"atrTp2Mult\":5}},\"thesis\":\"중기 모멘텀 지속과 단기 반전이라는 서로 다른 시간축의 효과를 결합해, 강한 종목을 고점이 아닌 스토캐스틱 40 이하의 눌림에서 산다. L4-O3의 신고가 부근 추격 진입과 진입 시점이 달라 거래열 중복이 줄어든다.\",\"expectedWinRatePct\":51,\"expectedTradesPerMonth\":9,\"riskNote\":\"모멘텀 붕괴 시 강세주가 함께 하락해 손실이 한 달에 몰릴 수 있다. 현재 시점 기준으로 고른 유니버스라면 생존편향에 특히 민감하다.\"},{\"id\":\"L5-H7\",\"name\":\"하단 회귀와 수축 돌파 상보 앙상블\",\"family\":\"ENSEMBLE\",\"market\":\"ALL\",\"params\":{\"signalType\":\"ENSEMBLE\",\"trendFilter\":\"NONE\",\"rsiMin\":0,\"rsiMax\":100,\"volumeRatio\":0,\"stopLossPct\":6,\"sellTargetPct\":9,\"takeProfitPct\":15,\"filters\":{\"maxHoldDays\":20,\"splitBreakeven\":true,\"trailPct\":0,\"closeStop\":false,\"atrDynamic\":false},\"ensemble\":{\"combine\":\"OR\",\"members\":[{\"family\":\"BB_REVERSION\",\"params\":{\"signalType\":\"BB_REVERSION\",\"trendFilter\":\"SMA200\",\"rsiMin\":25,\"rsiMax\":60,\"volumeRatio\":0,\"bbTouchPct\":2,\"bbReclaim\":true,\"bullCandle\":true}},{\"family\":\"SQUEEZE_BREAKOUT\",\"params\":{\"signalType\":\"SQUEEZE_BREAKOUT\",\"trendFilter\":\"SMA200\",\"rsiMin\":50,\"rsiMax\":80,\"volumeRatio\":0,\"squeezePctile\":30,\"breakoutDays\":20,\"breakoutPct\":0}}]}},\"thesis\":\"하단 매수와 상단 돌파는 발생 조건이 반대여서 진입월이 분산되고 월 클러스터 기준 유효 표본이 늘어날 가능성이 있다. 홀드아웃에서 실패한 MACD 영선 전환을 구성원에서 제외해 L4-O6의 약점을 직접 제거했다.\",\"expectedWinRatePct\":52,\"expectedTradesPerMonth\":15,\"riskNote\":\"H2·H4와 상관이 높아 별도 발견으로 셀 수 없다. 구성원별 기대값을 분해해 한쪽이 음수이면 앙상블도 보류한다.\"},{\"id\":\"L5-H8\",\"name\":\"50일선 지지와 MACD 반등 동시 확인\",\"family\":\"ENSEMBLE\",\"market\":\"ALL\",\"params\":{\"signalType\":\"ENSEMBLE\",\"trendFilter\":\"NONE\",\"rs"
+ },
+ {
+  "model": "gpt-6.3-astra",
+  "parsed": {
+   "hypotheses": [
+    {
+     "id": "L5-H1",
+     "name": "장기 상승주 20일선 균형 눌림목",
+     "family": "TREND_PULLBACK",
+     "market": "ALL",
+     "params": {
+      "signalType": "TREND_PULLBACK",
+      "trendFilter": "SMA50_200",
+      "rsiMin": 35,
+      "rsiMax": 65,
+      "volumeRatio": 0,
+      "refMa": "SMA20",
+      "buyBandPct": 2.5,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 4,
+      "sellTargetPct": 6,
+      "takeProfitPct": 10,
+      "filters": {
+       "maxHoldDays": 10,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "장기 상승 구조가 유지되는 종목에서 한 달 평균가격인 20일선 주변의 일시적 매도 압력 해소를 노리며, 추세 전환 시점을 맞히던 기존 MACD 규칙과 진입 원리를 분리한다. ±2.5% 접근 범위와 RSI 35~65로 표본을 확보하고 4% 손절과 6%·10% 목표로 작은 가격 잡음에 의한 청산을 줄인다.",
+     "expectedWinRatePct": 56,
+     "expectedTradesPerMonth": 20,
+     "riskNote": "승률 및 월 거래수는 원시 WF 검증 목표다. 이동평균 주변 횡보에서 반복 손절이 발생할 수 있으므로 동일 종목 재진입 군집과 종목별 손익 기여도를 확인한다. 10일 시간청산이 실현 평균이익을 낮추면 명목 손익비와 무관하게 기각한다."
+    },
+    {
+     "id": "L5-H2",
+     "name": "거래량 동반 20일 신고가 수급 돌파",
+     "family": "DONCHIAN_BREAKOUT",
+     "market": "ALL",
+     "params": {
+      "signalType": "DONCHIAN_BREAKOUT",
+      "trendFilter": "SMA200",
+      "rsiMin": 45,
+      "rsiMax": 85,
+      "volumeRatio": 1.2,
+      "breakoutDays": 20,
+      "breakoutPct": 0,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 5,
+      "sellTargetPct": 8,
+      "takeProfitPct": 15,
+      "filters": {
+       "maxHoldDays": 15,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "직전 20일 고점을 평균 대비 1.2배 이상의 거래량으로 돌파하는 사건을 신규 수요 유입 가설로 검증하며, L4-O4의 정책 홀드아웃 PF 1.38은 돌파 계열을 추가 연구할 근거로만 사용한다. 200일선 필터만 남겨 중복 추세 조건을 줄이고 5% 손절과 8%·15% 목표로 가짜 돌파 손실과 진짜 돌파의 우측 꼬리를 구분한다.",
+     "expectedWinRatePct": 50,
+     "expectedTradesPerMonth": 8,
+     "riskNote": "돌파 계열은 구조적으로 고승률보다 손익비에 의존할 가능성이 크다. 다음 날 갭 상승 추격비용, 단일 대형 수익거래 의존도, H4와 진입일 중복률을 검증하며 승률 목표 미달 시 고승률 전략으로 분류하지 않는다."
+    },
+    {
+     "id": "L5-H3",
+     "name": "장기 상승주 볼린저 하단 복귀",
+     "family": "BB_REVERSION",
+     "market": "ALL",
+     "params": {
+      "signalType": "BB_REVERSION",
+      "trendFilter": "SMA200",
+      "rsiMin": 25,
+      "rsiMax": 60,
+      "volumeRatio": 0,
+      "bbTouchPct": 2,
+      "bbReclaim": true,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 4,
+      "sellTargetPct": 6,
+      "takeProfitPct": 10,
+      "filters": {
+       "maxHoldDays": 10,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "L4-O2에서 WF 275건·정책 홀드아웃 122건이 관찰된 볼린저 하단 복귀 신호를 동결하여 신규 발견이 아닌 평균회귀 계열의 재현성 대조군으로 사용한다. 진입은 변경하지 않고 다른 단기 후보와 동일한 4%·6%·10% 청산 구조를 적용하여 평균회귀가 짧은 보유기간에도 비용 차감 후 수익성을 유지하는지 검증한다.",
+     "expectedWinRatePct": 55,
+     "expectedTradesPerMonth": 14,
+     "riskNote": "기존 L4-O2의 WF 승률은 50.9%, MC p는 0.1069였으므로 55%는 미확인 목표다. 기존 진입 신호를 재사용한 청산 변이임을 탐색 원장에 명시하고 독립적인 신규 발견으로 합산하지 않는다. 급락 추세의 연속 하단 접촉과 갭 손실을 점검한다."
+    },
+    {
+     "id": "L5-H4",
+     "name": "중립권 변동성 수축 후 가격 확장",
+     "family": "SQUEEZE_BREAKOUT",
+     "market": "ALL",
+     "params": {
+      "signalType": "SQUEEZE_BREAKOUT",
+      "trendFilter": "SMA200",
+      "rsiMin": 40,
+      "rsiMax": 80,
+      "volumeRatio": 0,
+      "squeezePctile": 50,
+      "breakoutDays": 20,
+      "breakoutPct": 0,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 3,
+      "sellTargetPct": 5,
+      "takeProfitPct": 9,
+      "filters": {
+       "maxHoldDays": 10,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "변동성 폭이 최근 1년 중앙값 이하인 상태에서 20일 고점을 돌파하면 저변동 균형이 상방으로 해소된다는 가설을 검증한다. 극단적인 하위 2~10% 수축 조건 대신 중앙값을 사용해 죽은 신호를 방지하고 수축 상태의 상대적으로 작은 가격 변동을 감안해 3% 손절과 5%·9% 목표를 둔다.",
+     "expectedWinRatePct": 52,
+     "expectedTradesPerMonth": 5,
+     "riskNote": "현재 200봉 워밍업은 직전 252일 밴드폭 백분위 계산에 부족하다. 밴드 자체 계산 이력을 포함한 충분한 선행 데이터가 확보되기 전에는 신호를 생성하지 않는다. H2의 부분집합에 가까워질 수 있으며 표본 부족과 3% 손절의 비용 민감도가 가장 큰 후보다."
+    },
+    {
+     "id": "L5-H5",
+     "name": "과매도 RSI 복귀형 단기 반전",
+     "family": "RSI_REVERSAL",
+     "market": "ALL",
+     "params": {
+      "signalType": "RSI_REVERSAL",
+      "trendFilter": "EMA50",
+      "rsiMin": 45,
+      "rsiMax": 80,
+      "volumeRatio": 0,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 4,
+      "sellTargetPct": 6,
+      "takeProfitPct": 10,
+      "filters": {
+       "maxHoldDays": 10,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "RSI가 45 이하에서 다시 45를 넘는 순간을 중기 상승 종목의 단기 매도 압력 약화 사건으로 정의하여 단순 가격대 접근이나 MACD 영선 전환과 구분한다. 극단적인 RSI 20~30 대신 중립선 아래의 45를 고정해 사건 빈도를 확보하고 EMA50으로 지속 하락 종목의 무차별 반등 매수를 제한한다.",
+     "expectedWinRatePct": 55,
+     "expectedTradesPerMonth": 12,
+     "riskNote": "RSI 45는 전통적인 극단 과매도가 아니라 상대적 약세에서의 복귀 기준이다. 횡보장에서 반복 교차가 발생할 수 있으므로 진입월별 군집과 거래비용을 검증한다. 엔진에서 rsiMax가 실제로 적용되는지 단위 테스트하며 무효 파라미터 변이는 추가하지 않는다."
+    },
+    {
+     "id": "L5-H6",
+     "name": "분기 모멘텀 신고가 근접 지속형",
+     "family": "MOMENTUM_52W",
+     "market": "ALL",
+     "params": {
+      "signalType": "MOMENTUM_52W",
+      "trendFilter": "SMA200",
+      "rsiMin": 45,
+      "rsiMax": 80,
+      "volumeRatio": 0,
+      "momentumDays": 60,
+      "momentumMinPct": 10,
+      "nearHighPct": 15,
+      "adxMin": 0,
+      "bullCandle": false,
+      "requireEma20Above": false,
+      "stochMax": 0,
+      "stopLossPct": 5,
+      "sellTargetPct": 8,
+      "takeProfitPct": 15,
+      "filters": {
+       "maxHoldDays": 20,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "최근 한 분기 수익률이 10% 이상이면서 연중 고점에서 15% 이내인 종목의 수익률 지속성을 검증하여 특정 돌파일을 맞히는 사건형 전략과 구분한다. L4-O3의 정책 홀드아웃 PF 1.42와 승률 43.3%를 함께 고려해 장기 보유의 우측 꼬리 의존성을 줄인 20일 청산으로 고승률과 양의 기댓값의 동시 달성 가능성을 시험한다.",
+     "expectedWinRatePct": 50,
+     "expectedTradesPerMonth": 16,
+     "riskNote": "연중 고점 산출에 필요한 252거래일 이력을 확보해야 한다. 상태형 신호의 연속 발생은 독립 표본 증가가 아니므로 보유 중 중복 진입을 금지한다. 특정 상승 업종이나 미국 대형주에 이익이 집중되면 일반화 가능성을 인정하지 않는다."
+    },
+    {
+     "id": "L5-H7",
+     "name": "추세 균형과 낙폭 회복 분산 앙상블",
+     "family": "ENSEMBLE",
+     "market": "ALL",
+     "params": {
+      "signalType": "ENSEMBLE",
+      "trendFilter": "NONE",
+      "rsiMin": 0,
+      "rsiMax": 100,
+      "volumeRatio": 0,
+      "ensemble": {
+       "combine": "OR",
+       "members": [
+        {
+         "family": "TREND_PULLBACK",
+         "params": {
+          "signalType": "TREND_PULLBACK",
+          "trendFilter": "SMA50_200",
+          "rsiMin": 35,
+          "rsiMax": 65,
+          "volumeRatio": 0,
+          "refMa": "SMA20",
+          "buyBandPct": 2.5,
+          "adxMin": 0,
+          "bullCandle": false,
+          "requireEma20Above": false,
+          "stochMax": 0
+         }
+        },
+        {
+         "family": "RSI_REVERSAL",
+         "params": {
+          "signalType": "RSI_REVERSAL",
+          "trendFilter": "EMA50",
+          "rsiMin": 45,
+          "rsiMax": 80,
+          "volumeRatio": 0,
+          "adxMin": 0,
+          "bullCandle": false,
+          "requireEma20Above": false,
+          "stochMax": 0
+         }
+        }
+       ]
+      },
+      "stopLossPct": 4,
+      "sellTargetPct": 6,
+      "takeProfitPct": 10,
+      "filters": {
+       "maxHoldDays": 10,
+       "splitBreakeven": true,
+       "trailPct": 0,
+       "closeStop": false,
+       "atrDynamic": false
+      }
+     },
+     "thesis": "평균가격 접근이라는 상태형 신호와 RSI 복귀라는 사건형 신호를 OR로 결합하여 L4-O6처럼 빈도를 보강하되 홀드아웃에서 기각된 MACD 구성원은 제거한다. H1과 H5의 청산 조건을 동일하게 유지하고 구성원 단독·공통 진입별 손익을 분해하여 실제 추가 기여가 있는지 검증한다.",
+     "expectedWinRatePct": 55,
+     "expectedTradesPerMonth": 25,
+     "riskNote": "H1·H5와 독립적인 발견이 아니며 월 25건은 합산 실측치가 아닌 중복 제거 후 목표다. 두 구성원의 손실 군집이 겹치거나 한 구성원이 전체 수익을 독점하면 분산 효과를 인정하지 않는다. OR 결합으로 늘어난 저품질 거래가 비용 스트레스에서 PF를 훼손할 수 있다."
+    }
+   ],
+   "summary": null,
+   "diagnosis": "직전 루프의 핵심 실패는 신호 부족보다 MACD 계열의 구조적 중복, 홀드아웃 수익성 역전, 상관된 거래를 독립 표본으로 간주한 통계적 과신이다. L4-O1은 WF 237건·기대 0.280R·PF 1.60에서 정책 홀드아웃 85건·기대 -0.043R·PF 0.93으로 역전됐으므로 폐기하며, 해당 규칙의 재튜닝과 앙상블 재사용을 금지한다. 누적 검정 1,782개에 이번 7개를 더한 잠정 N=1,789에서 BH 1순위 임계값은 0.05/1789≈0.00002795이며, L4-O1의 p=0.0132는 약 472배 크다. 단측 정규근사 기준 필요한 z는 약 4.03으로 기존 2.22보다 81.5% 높고, 동일한 독립 거래당 신호대잡음비라면 약 781건이 필요하다. 500건으로 제한하면 거래당 표준화 기대수익을 약 25% 추가 개선해야 하며, 월별 군집상관을 반영하면 요구량은 더 커질 수 있다. 다만 BH 실제 통과 여부는 전체 순위에 의존하고 기존 MC p의 검정 타당성도 미확인이다. 따라서 이번에는 7개 구조를 사전 고정하고 광범위한 신호 조건, 3~5% 손절, 1차 1.5R 이상·최종 2.5R 이상 목표를 적용하되, 승률과 거래 빈도는 실측 예측이 아닌 검증 목표로 제시한다. 일봉 엔진의 최소 보유기간 설정이 3일이고 당일 종가 강제청산 기능이 없으므로 아래 후보는 엄밀한 데이 트레이딩이 아니라 단기 스윙 가설이다. 이미 반복 열람된 홀드아웃은 개발 검증용으로만 사용하고 신규 독립 표본 확보 전까지 채택하지 않는다.",
+   "partial": true,
+   "verdict": null
+  },
+  "parseError": null,
+  "raw": "{\n  \"loop\": 5,\n  \"diagnosis\": \"직전 루프의 핵심 실패는 신호 부족보다 MACD 계열의 구조적 중복, 홀드아웃 수익성 역전, 상관된 거래를 독립 표본으로 간주한 통계적 과신이다. L4-O1은 WF 237건·기대 0.280R·PF 1.60에서 정책 홀드아웃 85건·기대 -0.043R·PF 0.93으로 역전됐으므로 폐기하며, 해당 규칙의 재튜닝과 앙상블 재사용을 금지한다. 누적 검정 1,782개에 이번 7개를 더한 잠정 N=1,789에서 BH 1순위 임계값은 0.05/1789≈0.00002795이며, L4-O1의 p=0.0132는 약 472배 크다. 단측 정규근사 기준 필요한 z는 약 4.03으로 기존 2.22보다 81.5% 높고, 동일한 독립 거래당 신호대잡음비라면 약 781건이 필요하다. 500건으로 제한하면 거래당 표준화 기대수익을 약 25% 추가 개선해야 하며, 월별 군집상관을 반영하면 요구량은 더 커질 수 있다. 다만 BH 실제 통과 여부는 전체 순위에 의존하고 기존 MC p의 검정 타당성도 미확인이다. 따라서 이번에는 7개 구조를 사전 고정하고 광범위한 신호 조건, 3~5% 손절, 1차 1.5R 이상·최종 2.5R 이상 목표를 적용하되, 승률과 거래 빈도는 실측 예측이 아닌 검증 목표로 제시한다. 일봉 엔진의 최소 보유기간 설정이 3일이고 당일 종가 강제청산 기능이 없으므로 아래 후보는 엄밀한 데이 트레이딩이 아니라 단기 스윙 가설이다. 이미 반복 열람된 홀드아웃은 개발 검증용으로만 사용하고 신규 독립 표본 확보 전까지 채택하지 않는다.\",\n  \"hypotheses\": [\n    {\n      \"id\": \"L5-H1\",\n      \"name\": \"장기 상승주 20일선 균형 눌림목\",\n      \"family\": \"TREND_PULLBACK\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"TREND_PULLBACK\",\n        \"trendFilter\": \"SMA50_200\",\n        \"rsiMin\": 35,\n        \"rsiMax\": 65,\n        \"volumeRatio\": 0,\n        \"refMa\": \"SMA20\",\n        \"buyBandPct\": 2.5,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 4,\n        \"sellTargetPct\": 6,\n        \"takeProfitPct\": 10,\n        \"filters\": {\n          \"maxHoldDays\": 10,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"장기 상승 구조가 유지되는 종목에서 한 달 평균가격인 20일선 주변의 일시적 매도 압력 해소를 노리며, 추세 전환 시점을 맞히던 기존 MACD 규칙과 진입 원리를 분리한다. ±2.5% 접근 범위와 RSI 35~65로 표본을 확보하고 4% 손절과 6%·10% 목표로 작은 가격 잡음에 의한 청산을 줄인다.\",\n      \"expectedWinRatePct\": 56,\n      \"expectedTradesPerMonth\": 20,\n      \"riskNote\": \"승률 및 월 거래수는 원시 WF 검증 목표다. 이동평균 주변 횡보에서 반복 손절이 발생할 수 있으므로 동일 종목 재진입 군집과 종목별 손익 기여도를 확인한다. 10일 시간청산이 실현 평균이익을 낮추면 명목 손익비와 무관하게 기각한다.\"\n    },\n    {\n      \"id\": \"L5-H2\",\n      \"name\": \"거래량 동반 20일 신고가 수급 돌파\",\n      \"family\": \"DONCHIAN_BREAKOUT\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"DONCHIAN_BREAKOUT\",\n        \"trendFilter\": \"SMA200\",\n        \"rsiMin\": 45,\n        \"rsiMax\": 85,\n        \"volumeRatio\": 1.2,\n        \"breakoutDays\": 20,\n        \"breakoutPct\": 0,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 5,\n        \"sellTargetPct\": 8,\n        \"takeProfitPct\": 15,\n        \"filters\": {\n          \"maxHoldDays\": 15,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"직전 20일 고점을 평균 대비 1.2배 이상의 거래량으로 돌파하는 사건을 신규 수요 유입 가설로 검증하며, L4-O4의 정책 홀드아웃 PF 1.38은 돌파 계열을 추가 연구할 근거로만 사용한다. 200일선 필터만 남겨 중복 추세 조건을 줄이고 5% 손절과 8%·15% 목표로 가짜 돌파 손실과 진짜 돌파의 우측 꼬리를 구분한다.\",\n      \"expectedWinRatePct\": 50,\n      \"expectedTradesPerMonth\": 8,\n      \"riskNote\": \"돌파 계열은 구조적으로 고승률보다 손익비에 의존할 가능성이 크다. 다음 날 갭 상승 추격비용, 단일 대형 수익거래 의존도, H4와 진입일 중복률을 검증하며 승률 목표 미달 시 고승률 전략으로 분류하지 않는다.\"\n    },\n    {\n      \"id\": \"L5-H3\",\n      \"name\": \"장기 상승주 볼린저 하단 복귀\",\n      \"family\": \"BB_REVERSION\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"BB_REVERSION\",\n        \"trendFilter\": \"SMA200\",\n        \"rsiMin\": 25,\n        \"rsiMax\": 60,\n        \"volumeRatio\": 0,\n        \"bbTouchPct\": 2,\n        \"bbReclaim\": true,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 4,\n        \"sellTargetPct\": 6,\n        \"takeProfitPct\": 10,\n        \"filters\": {\n          \"maxHoldDays\": 10,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"L4-O2에서 WF 275건·정책 홀드아웃 122건이 관찰된 볼린저 하단 복귀 신호를 동결하여 신규 발견이 아닌 평균회귀 계열의 재현성 대조군으로 사용한다. 진입은 변경하지 않고 다른 단기 후보와 동일한 4%·6%·10% 청산 구조를 적용하여 평균회귀가 짧은 보유기간에도 비용 차감 후 수익성을 유지하는지 검증한다.\",\n      \"expectedWinRatePct\": 55,\n      \"expectedTradesPerMonth\": 14,\n      \"riskNote\": \"기존 L4-O2의 WF 승률은 50.9%, MC p는 0.1069였으므로 55%는 미확인 목표다. 기존 진입 신호를 재사용한 청산 변이임을 탐색 원장에 명시하고 독립적인 신규 발견으로 합산하지 않는다. 급락 추세의 연속 하단 접촉과 갭 손실을 점검한다.\"\n    },\n    {\n      \"id\": \"L5-H4\",\n      \"name\": \"중립권 변동성 수축 후 가격 확장\",\n      \"family\": \"SQUEEZE_BREAKOUT\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"SQUEEZE_BREAKOUT\",\n        \"trendFilter\": \"SMA200\",\n        \"rsiMin\": 40,\n        \"rsiMax\": 80,\n        \"volumeRatio\": 0,\n        \"squeezePctile\": 50,\n        \"breakoutDays\": 20,\n        \"breakoutPct\": 0,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 3,\n        \"sellTargetPct\": 5,\n        \"takeProfitPct\": 9,\n        \"filters\": {\n          \"maxHoldDays\": 10,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"변동성 폭이 최근 1년 중앙값 이하인 상태에서 20일 고점을 돌파하면 저변동 균형이 상방으로 해소된다는 가설을 검증한다. 극단적인 하위 2~10% 수축 조건 대신 중앙값을 사용해 죽은 신호를 방지하고 수축 상태의 상대적으로 작은 가격 변동을 감안해 3% 손절과 5%·9% 목표를 둔다.\",\n      \"expectedWinRatePct\": 52,\n      \"expectedTradesPerMonth\": 5,\n      \"riskNote\": \"현재 200봉 워밍업은 직전 252일 밴드폭 백분위 계산에 부족하다. 밴드 자체 계산 이력을 포함한 충분한 선행 데이터가 확보되기 전에는 신호를 생성하지 않는다. H2의 부분집합에 가까워질 수 있으며 표본 부족과 3% 손절의 비용 민감도가 가장 큰 후보다.\"\n    },\n    {\n      \"id\": \"L5-H5\",\n      \"name\": \"과매도 RSI 복귀형 단기 반전\",\n      \"family\": \"RSI_REVERSAL\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"RSI_REVERSAL\",\n        \"trendFilter\": \"EMA50\",\n        \"rsiMin\": 45,\n        \"rsiMax\": 80,\n        \"volumeRatio\": 0,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 4,\n        \"sellTargetPct\": 6,\n        \"takeProfitPct\": 10,\n        \"filters\": {\n          \"maxHoldDays\": 10,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"RSI가 45 이하에서 다시 45를 넘는 순간을 중기 상승 종목의 단기 매도 압력 약화 사건으로 정의하여 단순 가격대 접근이나 MACD 영선 전환과 구분한다. 극단적인 RSI 20~30 대신 중립선 아래의 45를 고정해 사건 빈도를 확보하고 EMA50으로 지속 하락 종목의 무차별 반등 매수를 제한한다.\",\n      \"expectedWinRatePct\": 55,\n      \"expectedTradesPerMonth\": 12,\n      \"riskNote\": \"RSI 45는 전통적인 극단 과매도가 아니라 상대적 약세에서의 복귀 기준이다. 횡보장에서 반복 교차가 발생할 수 있으므로 진입월별 군집과 거래비용을 검증한다. 엔진에서 rsiMax가 실제로 적용되는지 단위 테스트하며 무효 파라미터 변이는 추가하지 않는다.\"\n    },\n    {\n      \"id\": \"L5-H6\",\n      \"name\": \"분기 모멘텀 신고가 근접 지속형\",\n      \"family\": \"MOMENTUM_52W\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"MOMENTUM_52W\",\n        \"trendFilter\": \"SMA200\",\n        \"rsiMin\": 45,\n        \"rsiMax\": 80,\n        \"volumeRatio\": 0,\n        \"momentumDays\": 60,\n        \"momentumMinPct\": 10,\n        \"nearHighPct\": 15,\n        \"adxMin\": 0,\n        \"bullCandle\": false,\n        \"requireEma20Above\": false,\n        \"stochMax\": 0,\n        \"stopLossPct\": 5,\n        \"sellTargetPct\": 8,\n        \"takeProfitPct\": 15,\n        \"filters\": {\n          \"maxHoldDays\": 20,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"최근 한 분기 수익률이 10% 이상이면서 연중 고점에서 15% 이내인 종목의 수익률 지속성을 검증하여 특정 돌파일을 맞히는 사건형 전략과 구분한다. L4-O3의 정책 홀드아웃 PF 1.42와 승률 43.3%를 함께 고려해 장기 보유의 우측 꼬리 의존성을 줄인 20일 청산으로 고승률과 양의 기댓값의 동시 달성 가능성을 시험한다.\",\n      \"expectedWinRatePct\": 50,\n      \"expectedTradesPerMonth\": 16,\n      \"riskNote\": \"연중 고점 산출에 필요한 252거래일 이력을 확보해야 한다. 상태형 신호의 연속 발생은 독립 표본 증가가 아니므로 보유 중 중복 진입을 금지한다. 특정 상승 업종이나 미국 대형주에 이익이 집중되면 일반화 가능성을 인정하지 않는다.\"\n    },\n    {\n      \"id\": \"L5-H7\",\n      \"name\": \"추세 균형과 낙폭 회복 분산 앙상블\",\n      \"family\": \"ENSEMBLE\",\n      \"market\": \"ALL\",\n      \"params\": {\n        \"signalType\": \"ENSEMBLE\",\n        \"trendFilter\": \"NONE\",\n        \"rsiMin\": 0,\n        \"rsiMax\": 100,\n        \"volumeRatio\": 0,\n        \"ensemble\": {\n          \"combine\": \"OR\",\n          \"members\": [\n            {\n              \"family\": \"TREND_PULLBACK\",\n              \"params\": {\n                \"signalType\": \"TREND_PULLBACK\",\n                \"trendFilter\": \"SMA50_200\",\n                \"rsiMin\": 35,\n                \"rsiMax\": 65,\n                \"volumeRatio\": 0,\n                \"refMa\": \"SMA20\",\n                \"buyBandPct\": 2.5,\n                \"adxMin\": 0,\n                \"bullCandle\": false,\n                \"requireEma20Above\": false,\n                \"stochMax\": 0\n              }\n            },\n            {\n              \"family\": \"RSI_REVERSAL\",\n              \"params\": {\n                \"signalType\": \"RSI_REVERSAL\",\n                \"trendFilter\": \"EMA50\",\n                \"rsiMin\": 45,\n                \"rsiMax\": 80,\n                \"volumeRatio\": 0,\n                \"adxMin\": 0,\n                \"bullCandle\": false,\n                \"requireEma20Above\": false,\n                \"stochMax\": 0\n              }\n            }\n          ]\n        },\n        \"stopLossPct\": 4,\n        \"sellTargetPct\": 6,\n        \"takeProfitPct\": 10,\n        \"filters\": {\n          \"maxHoldDays\": 10,\n          \"splitBreakeven\": true,\n          \"trailPct\": 0,\n          \"closeStop\": false,\n          \"atrDynamic\": false\n        }\n      },\n      \"thesis\": \"평균가격 접근이라는 상태형 신호와 RSI 복귀라는 사건형 신호를 OR로 결합하여 L4-O6처럼 빈도를 보강하되 홀드아웃에서 기각된 MACD 구성원은 제거한다. H1과 H5의 청산 조건을 동일하게 유지하고 구성원 단독·공통 진입별 손익을 분해하여 실제 추가 기여가 있는지 검증한다.\",\n      \"expectedWinRatePct\": 55,\n      \"expectedTradesPerMonth\": 25,\n      \"riskNote\": \"H1·H5와 독립적인 발견이 아니며 월 25건은 합산 실측치가 아닌 중복 제거 후 목표다. 두 구성원의 손실 군집이 겹치거나 한 구성원이 전체 수익을 독점하면 분산 효과를 인정하지 않는다. OR 결합으로 늘어난 저품질 거래가 비용 스트레스에서 PF를 훼손할 수 있다.\"\n    }\n  ],\n  \"ensembleRules\": [\n    {\n      \"name\": \"사전등록과 탐색 동결\",\n      \"how\": \"7개 후보의 신호·청산·시장·비용·판정 규칙을 실행 전에 해시로 고정한다. 이번 루프에서는 격자탐색, 홀드아웃 확인 후 파라미터 변경, 시장별 사후 선별, 성과 기반 후보 추가를 금지한다. 기존 L4-O1은 REJECT 유지, L4-O6·L4-S5는 독립 검증 전 HOLD 유지한다.\"\n    },\n    {\n      \"name\": \"신호 유효성과 거래열 중복 감사\",\n      \"how\": \"후보별 원시 신호 수, 필터별 통과 수, 실제 체결 수, 미체결 사유를 기록한다. 종목·진입일로 구성한 진입열 해시와 청산일·분할체결을 포함한 전체 거래열 해시를 별도로 산출한다. 동일 거래열은 별도 발견으로 인정하지 않고 진입열 Jaccard 유사도 0.80 이상은 중복 군집으로 보고한다. 이미 검정한 변이는 중복 여부와 무관하게 누적 탐색 원장에서 삭제하지 않는다.\"\n    },\n    {\n      \"name\": \"표본과 독립성 이중 게이트\",\n      \"how\": \"WF OOS 15건 이상과 정책 홀드아웃 8건 이상을 최소 설계 목표로 하고, 주력 후보의 WF OOS 목표는 300~500건으로 둔다. 월 거래수 목표는 37종목 전체의 국면 스위치 적용 전 완료 거래 기준이며 실제 가능성은 미확인이다. 거래 수와 함께 고유 진입일 수·고유 진입월 수·월별 거래 집중도·유효표본수를 보고하고, 동일 종목 보유 중 중복 진입과 IS 및 WF 중첩 거래의 이중 집계를 금지한다.\"\n    },\n    {\n      \"name\": \"고승률과 양의 기댓값 분리 검증\",\n      \"how\": \"부분청산을 포함한 포지션 단위 순손익으로 승패를 결정한다. 실현 순평균이익 W와 순평균손실 절댓값 L을 사용해 손익분기 승률을 L/(W+L)로 계산하고, 비용 차감 후 실제 승률이 손익분기 승률보다 8%p 이상 높으며 절대 승률도 50% 이상인지 검증한다. 고승률 확증에는 신규 독립 표본에서 월별 군집 부트스트랩 승률 차이의 단측 95% 하한이 8%p 이상이고 승률 하한도 50% 이상일 것을 추가 요구한다. 명목 목표가격으로 승률을 추정하지 않는다.\"\n    },\n    {\n      \"name\": \"분할청산 실현 손익비 감사\",\n      \"how\": \"1차 목표 1.5R에서 절반을 매도하고 잔여 절반이 본절 청산되면 비용 전 실현이익은 0.75R에 불과하며, 최종 2.5R까지 도달해도 전체 실현이익은 2R이다. 1차 도달률·최종 도달률·본절 청산률·시간청산률·갭 손실을 분해한다. 4% 손절 기준 KR 기본 왕복비용 0.41%는 약 0.1025R이고 슬리피지 2배에서는 약 0.1525R이므로 명목 손익비만으로 양의 기댓값을 인정하지 않는다.\"\n    },\n    {\n      \"name\": \"클러스터 귀무검정과 MC 해상도\",\n      \"how\": \"귀무가설은 비용 차감 후 모기대R≤0, 대립가설은 모기대R>0으로 사전 고정한다. 같은 진입월에 속한 양 시장·전 종목 거래를 함께 복원추출하고 귀무경계 0으로 중심화한 군집 부트스트랩으로 관측 평균R의 단측 p를 계산한다. 월별 군집 크기를 보존하고 동일 재표본 인덱스를 후보 전체에 적용한다. 인접월 의존성과 보유기간 중첩은 연속 월 블록 민감도 검증으로 확인한다. PF<1 확률과 귀무검정 p를 구분하며 순서셔플은 MDD 진단에만 사용한다. p=(초과횟수+1)/(반복수+1)로 계산하면 1,000회 최소 p는 약 0.000999이므로 BH 1순위 임계값에 도달할 수 없다. 최소 100,000회, 경계 후보는 1,000,000회 재표본을 사전 지정하고 MC 오차를 보고한다. 고유 월 수가 부족하면 반복 횟수 증가만으로 유의성을 인정하지 않는다.\"\n    },\n    {\n      \"name\": \"누적 다중검정과 탐색 원장 대조\",\n      \"how\": \"탐색 1,720개와 정식 누적 후보를 포함한 검정 가족을 유지하고 1,728개 대 1,720개 불일치를 실행 ID·해시·제외 사유로 먼저 해소한다. 잠정 N=1,789에서는 BH 순위 k의 임계값이 0.05×k/1789이며 p=0으로 반올림하지 않는다. 기존 탐색점까지 동일한 유효 귀무검정으로 재산출한 p 전체를 사용해 BH q를 계산한다. 과거 검정 원장을 복구할 수 없다면 누적 FDR 통과를 주장하지 않고 HOLD 처리한다.\"\n    },\n    {\n      \"name\": \"정책 홀드아웃 수익성 하드 차단\",\n      \"how\": \"원시 성과와 정책 적용 성과를 모두 공개한다. 시장게이트 BULL 100%, SIDEWAYS 75%, BEAR 및 HIGH_VOLATILITY 0%와 train에서만 계산한 전략 적합성 배율을 고정한다. 정책 홀드아웃 거래가 8건 이상일 때 순기대R≤0 또는 PF<1.15 또는 PF 미정의이면 점수와 무관하게 QUARANTINE 처리하며, 8건 미만은 HOLD로 실노출 0을 유지한다. 과거 홀드아웃은 이미 설계에 활용됐으므로 이 게이트를 통과하더라도 신규 독립 홀드아웃 검증 전 ADOPT를 금지한다.\"\n    },\n    {\n      \"name\": \"비용 원장 및 체결 보수성\",\n      \"how\": \"i봉 종가로 신호와 사용 가능한 국면을 확정하고 i+1봉 시가에 체결한다. 비용 원장에 매수·매도 수수료 각 0.015%, 슬리피지 각 0.10%, KR 매도세 0.18%를 체결 수량별로 기록한다. 기본 왕복 KR 0.41%·US 0.23%, 슬리피지 2배 KR 0.61%·US 0.43%를 대조하고 별도로 전체 비용 2배 KR 0.82%·US 0.46%를 진단한다. 같은 봉에서 손절과 목표가가 모두 터치되면 손절 우선, 갭 하락으로 손절선을 통과하면 실제 가능한 불리한 시가 기준으로 처리한다. WF와 정책 홀드아웃 모두 슬리피지 2배 PF>1을 요구한다.\"\n    },\n    {\n      \"name\": \"데이터와 룩어헤드 차단\",\n      \"how\": \"H4·H6은 252일 지표 계산에 필요한 선행 이력을 추가 확보하고 H4는 밴드폭 산출에 필요한 20일 이력도 포함한다. 모든 지표와 직전 고점 산출의 현재 봉 포함 여부, 국면 판정 가능 시각, 한국·미국 거래일 및 시차를 단위 테스트한다. WF 블록 경계에서는 학습 종료 시점까지 청산 결과가 확정된 거래만 적합성 산정에 사용한다. 37종목의 시점별 편입·상장폐지·기업행동 이력을 확인하고 미확인 생존편향을 명시한다.\"\n    },\n    {\n      \"name\": \"수익 집중도와 폴드 안정성\",\n      \"how\": \"최대 단일거래 순이익을 전체 양의 순이익 합으로 나눈 비율을 원장에서 재계산하고 40% 초과 시 격리한다. 최대 종목·최대 진입월·상위 5거래 기여도와 최대 수익거래 제거 후 기대R도 함께 보고한다. IS 내부 확장형 WF 3블록 중 최소 2개에서 순기대R>0, 전체 WF PF≥1.15 및 기대R>0을 요구한다. IS 기대R이 양수인 경우에만 열화율을 계산하고 90% 초과는 격리, 75% 초과는 보류한다. 3개 폴드 모두 양수여도"
+ }
+]

@@ -66,8 +66,24 @@ node src/snapshot.mjs             # 라이브 Worker GET /api/strategies → dat
 - 국면 스위치: 홀드아웃 하락장(KOSPI −29%)에서 MDD 중앙값 −12.59% → −4.31%, 누적수익 중앙값 −7.13% → −2.67%.
 - 상세: [`out/report.md`](./out/report.md).
 
+## 4-1. 진화 루프 (2026-12-27, Arena 상위모델 6루프)
+```
+node src/loop-arena.mjs --mode design --loop N --out out/candidates/loop_N.json --arena-budget 14.77   # Opus 5.6 + GPT 6.3 설계
+node src/loop-eval.mjs   --loop N --candidates out/candidates/loop_N.json --prices data/prices/prices-5y-expanded.json --mc-runs 20000
+node src/loop-arena.mjs --mode verify --loop N --candidates <ADOPT id들>                               # 최종 교차검증
+node src/build-state.mjs --next-loop N+1                                                              # 다음 루프 상태 파일
+node src/loop-report.mjs        # out/verified-strategies-bundle.json · out/evolution-loop-report-2026-12-27.md
+node src/cleanup-manifest.mjs   # out/cleanup-manifest-2026-12-27.json (삭제는 하지 않음)
+node src/grid-scan.mjs --scan-loop 4   # IS 내부 WF 전용 격자 탐색(홀드아웃 미계산)
+node src/loop-scan.mjs --scan-loop 4   # IS 내부 WF 전용 무작위 변이 탐색
+```
+- 확장 데이터: `data/prices/prices-5y-expanded.json` (37종목: 한국 27·미국 10, 5년 일봉 + 벤치마크 ^KS11/^GSPC/^KQ11) — `node src/fetch-prices.mjs --range 5y --universe expanded --out data/prices/prices-5y-expanded.json`. 기존 11종목·3년 캐시(`prices-3y.json`, `out/baseline-2026-12-27/`)는 보존.
+- 확장 시그널 DSL: `src/signals-v2.mjs` (TREND_PULLBACK · MACD_CROSS · BB_REVERSION · DONCHIAN_BREAKOUT · RSI_REVERSAL · SQUEEZE_BREAKOUT · MOMENTUM_52W · ENSEMBLE).
+- 게이트 강화(v1.1): 홀드아웃 수익성 하드 게이트 · 클러스터 부트스트랩 MC(`entryMonth`) · 슬리피지 2배(+0.20%p) · BH-FDR 가족=모든 테스트(탐색 격자 포함) · 수익집중도 버그 수정.
+- 결과: 6루프 정식 후보 87개 → **ADOPT 0 · HOLD 22 · QUARANTINE 65**, 최종 산출물 `out/verified-strategies-bundle.json`(전부 HOLD/BEST_CHECKPOINT, 실노출 0).
+
 ## 5. 테스트
-`npm test` → 62개 테스트(감사·지표·룩어헤드·체결·국면·워크포워드·몬테카를로·등급·레드팀·페이퍼·Arena 예산·E2E·QuantStats/Optuna 브리지). Python 브리지는 해당 패키지가 없으면 자동 skip.
+`npm test` → 71개 테스트(감사·지표·룩어헤드·체결·국면·워크포워드·몬테카를로·등급·레드팀·페이퍼·Arena 예산·E2E·QuantStats/Optuna 브리지). Python 브리지는 해당 패키지가 없으면 자동 skip.
 
 ## 6. 정기 실행
 템플릿: [`github-actions/strategy-lab-evolve.yml`](./github-actions/strategy-lab-evolve.yml) — 주 1회(일요일 21:00 KST = 12:00 UTC) + 수동 dispatch.

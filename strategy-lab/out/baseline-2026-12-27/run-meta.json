@@ -1,0 +1,30 @@
+{
+  "runId": "evolve-2026-12-27101513",
+  "sourceCommit": "2250baf4552fa1eff151b8e3800e8314f40cf934",
+  "finishedAt": "2026-12-27T10:16:20.855Z",
+  "durationSec": 67.5,
+  "outDir": "/workspace/yt-strategy-lab/strategy-lab/out",
+  "files": [
+    "grade-ledger.json",
+    "report.md",
+    "regime-policy.json",
+    "paper-ledgers.sample.json"
+  ],
+  "arena": null,
+  "summary": {
+    "total": 120,
+    "grades": {
+      "A": 8,
+      "B": 5,
+      "C": 10,
+      "QUARANTINE": 97
+    },
+    "gatePass": 0,
+    "gateVerdicts": {
+      "ADOPT": 0,
+      "HOLD": 23,
+      "KEEP_BASELINE": 0,
+      "REJECT": 97
+    }
+  }
+}

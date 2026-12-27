@@ -1,0 +1,318 @@
+{
+ "meta": {
+  "schemaVersion": "1.0.0",
+  "note": "페이퍼 트레이딩 원장 예시(가상 체결, 실주문 없음) — 상위 전략",
+  "generatedAt": "2026-12-27T10:16:20.840Z"
+ },
+ "ledgers": [
+  {
+   "strategyId": "st_my1hr1kns3xh0",
+   "name": "임마누엘 200일선 & 22일선 스퀴즈 매매법",
+   "params": {
+    "maRule": "GOLDEN_CROSS",
+    "rsiMin": 30,
+    "rsiMax": 60,
+    "stopLossPct": 7,
+    "sellTargetPct": 17.5,
+    "takeProfitPct": 28,
+    "volumeRatio": 0.8,
+    "buyBandPct": 2,
+    "filters": {
+     "maxHoldDays": 30
+    }
+   },
+   "trades": 43,
+   "signals": 45,
+   "fillRatePct": 95.56,
+   "periods": [
+    {
+     "period": "2025-06",
+     "trades": 10,
+     "netPct": 10.493,
+     "winRatePct": 70
+    },
+    {
+     "period": "2025-07",
+     "trades": 14,
+     "netPct": 1.888,
+     "winRatePct": 42.9
+    },
+    {
+     "period": "2025-08",
+     "trades": 1,
+     "netPct": -0.815,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-09",
+     "trades": 8,
+     "netPct": 8.499,
+     "winRatePct": 62.5
+    },
+    {
+     "period": "2025-10",
+     "trades": 1,
+     "netPct": -0.808,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-11",
+     "trades": 1,
+     "netPct": 1.982,
+     "winRatePct": 100
+    },
+    {
+     "period": "2025-12",
+     "trades": 1,
+     "netPct": -0.805,
+     "winRatePct": 0
+    },
+    {
+     "period": "2026-01",
+     "trades": 6,
+     "netPct": 5.692,
+     "winRatePct": 50
+    },
+    {
+     "period": "2026-05",
+     "trades": 1,
+     "netPct": -0.801,
+     "winRatePct": 0
+    }
+   ],
+   "reconcile": {
+    "gaps": {
+     "slippageGapPct": 0.076,
+     "winRateGapPct": 0.1,
+     "expectancyGapR": 0.36,
+     "profitFactorGap": 0.39
+    },
+    "diagnoses": [
+     "IN_LINE"
+    ],
+    "corrections": [],
+    "paper": {
+     "trades": 43,
+     "winRatePct": 51.2,
+     "expectancyR": 0.822,
+     "profitFactor": 2.68,
+     "totalReturnPct": 27.46,
+     "mddPct": -2.38,
+     "avgSlippagePct": 0.176
+    },
+    "backtest": {
+     "trades": 45,
+     "winRatePct": 51.1,
+     "expectancyR": 0.462,
+     "profitFactor": 2.29,
+     "totalReturnPct": 15.38,
+     "mddPct": -2.33
+    }
+   }
+  },
+  {
+   "strategyId": "st_my1hqpzf5fa04",
+   "name": "제임스 벤틀리 엔벨로프·RSI 평균회귀 매매법",
+   "params": {
+    "maRule": "GOLDEN_CROSS",
+    "rsiMin": 30,
+    "rsiMax": 60,
+    "stopLossPct": 7,
+    "sellTargetPct": 17.5,
+    "takeProfitPct": 28,
+    "volumeRatio": 0.8,
+    "buyBandPct": 3,
+    "filters": {
+     "maxHoldDays": 30
+    }
+   },
+   "trades": 25,
+   "signals": 25,
+   "fillRatePct": 100,
+   "periods": [
+    {
+     "period": "2025-07",
+     "trades": 6,
+     "netPct": 6.392,
+     "winRatePct": 66.7
+    },
+    {
+     "period": "2025-08",
+     "trades": 1,
+     "netPct": -0.805,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-09",
+     "trades": 8,
+     "netPct": 8.475,
+     "winRatePct": 62.5
+    },
+    {
+     "period": "2025-10",
+     "trades": 1,
+     "netPct": -0.814,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-11",
+     "trades": 1,
+     "netPct": 1.969,
+     "winRatePct": 100
+    },
+    {
+     "period": "2025-12",
+     "trades": 1,
+     "netPct": -0.835,
+     "winRatePct": 0
+    },
+    {
+     "period": "2026-01",
+     "trades": 6,
+     "netPct": 5.652,
+     "winRatePct": 50
+    },
+    {
+     "period": "2026-05",
+     "trades": 1,
+     "netPct": -0.798,
+     "winRatePct": 0
+    }
+   ],
+   "reconcile": {
+    "gaps": {
+     "slippageGapPct": 0.077,
+     "winRateGapPct": -4,
+     "expectancyGapR": 0.242,
+     "profitFactorGap": 0.13
+    },
+    "diagnoses": [
+     "IN_LINE"
+    ],
+    "corrections": [],
+    "paper": {
+     "trades": 25,
+     "winRatePct": 52,
+     "expectancyR": 0.9,
+     "profitFactor": 2.74,
+     "totalReturnPct": 20.34,
+     "mddPct": -2.41,
+     "avgSlippagePct": 0.177
+    },
+    "backtest": {
+     "trades": 25,
+     "winRatePct": 56,
+     "expectancyR": 0.658,
+     "profitFactor": 2.61,
+     "totalReturnPct": 13.98,
+     "mddPct": -2.33
+    }
+   }
+  },
+  {
+   "strategyId": "st_guide_32_58j47",
+   "name": "데이비드 폴 MACD 매매법",
+   "params": {
+    "maRule": "GOLDEN_CROSS",
+    "rsiMin": 30,
+    "rsiMax": 60,
+    "stopLossPct": 7,
+    "sellTargetPct": 17.5,
+    "takeProfitPct": 28,
+    "volumeRatio": 0.8,
+    "buyBandPct": 2,
+    "filters": {
+     "maxHoldDays": 30
+    }
+   },
+   "trades": 27,
+   "signals": 27,
+   "fillRatePct": 100,
+   "periods": [
+    {
+     "period": "2025-06",
+     "trades": 3,
+     "netPct": 3.171,
+     "winRatePct": 66.7
+    },
+    {
+     "period": "2025-07",
+     "trades": 5,
+     "netPct": 1.9,
+     "winRatePct": 40
+    },
+    {
+     "period": "2025-08",
+     "trades": 1,
+     "netPct": -0.805,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-09",
+     "trades": 8,
+     "netPct": 8.462,
+     "winRatePct": 62.5
+    },
+    {
+     "period": "2025-10",
+     "trades": 1,
+     "netPct": -0.82,
+     "winRatePct": 0
+    },
+    {
+     "period": "2025-11",
+     "trades": 1,
+     "netPct": 1.983,
+     "winRatePct": 100
+    },
+    {
+     "period": "2025-12",
+     "trades": 1,
+     "netPct": -0.82,
+     "winRatePct": 0
+    },
+    {
+     "period": "2026-01",
+     "trades": 6,
+     "netPct": 5.639,
+     "winRatePct": 50
+    },
+    {
+     "period": "2026-05",
+     "trades": 1,
+     "netPct": -0.785,
+     "winRatePct": 0
+    }
+   ],
+   "reconcile": {
+    "gaps": {
+     "slippageGapPct": 0.075,
+     "winRateGapPct": 0,
+     "expectancyGapR": 0.384,
+     "profitFactorGap": 0.39
+    },
+    "diagnoses": [
+     "IN_LINE"
+    ],
+    "corrections": [],
+    "paper": {
+     "trades": 27,
+     "winRatePct": 48.1,
+     "expectancyR": 1.043,
+     "profitFactor": 2.73,
+     "totalReturnPct": 18.93,
+     "mddPct": -3.01,
+     "avgSlippagePct": 0.175
+    },
+    "backtest": {
+     "trades": 27,
+     "winRatePct": 48.1,
+     "expectancyR": 0.659,
+     "profitFactor": 2.34,
+     "totalReturnPct": 12.14,
+     "mddPct": -2.35
+    }
+   }
+  }
+ ]
+}

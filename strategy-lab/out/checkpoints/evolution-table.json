@@ -1,0 +1,594 @@
+{
+ "generatedAt": "2026-12-27T11:54:22.725Z",
+ "baselineLoop0": {
+  "data": {
+   "pricesPath": "data/prices/prices-3y.json",
+   "priceRange": "3y",
+   "universeCount": 11,
+   "split": {
+    "isStartDate": "2024-10-24",
+    "isEndDate": "2026-05-04",
+    "oosStartDate": "2026-05-06",
+    "oosEndDate": "2026-12-24",
+    "isBars": 371,
+    "oosBars": 159,
+    "isRatio": 0.7
+   },
+   "snapshotHash": "c50a0a3172eec7e8f0bf89a6d2832a1136330c74a9ae8686f95981cdb15cbe4f"
+  },
+  "summary": {
+   "total": 120,
+   "counts": {
+    "ADOPT": 0,
+    "HOLD": 23,
+    "QUARANTINE": 97
+   },
+   "verdicts": {
+    "ADOPT": 0,
+    "HOLD": 23,
+    "KEEP_BASELINE": 0,
+    "REJECT": 97
+   },
+   "grades": {
+    "A": 8,
+    "B": 5,
+    "C": 10,
+    "QUARANTINE": 97
+   },
+   "fdrBelow": 0,
+   "mcPass": 7,
+   "duplicateStreams": 104,
+   "hardBlockerCounts": {
+    "OOS_EXPECTANCY_NONPOSITIVE": 69,
+    "OOS_PF_LOW": 95,
+    "MONTE_CARLO_LUCK": 97,
+    "OVERFIT_DEGRADATION": 97,
+    "COST_STRESS_FAIL": 95,
+    "FOLD_CONSISTENCY_LOW": 97
+   },
+   "softBlockerCounts": {
+    "MULTIPLE_TESTING_FDR": 120,
+    "HOLDOUT_SAMPLE_TOO_SMALL": 120,
+    "MONTE_CARLO_LUCK": 16,
+    "OVERFIT_DEGRADATION": 12
+   },
+   "pool": {
+    "holdoutAfterPolicy": {
+     "strategiesWithTrades": 120,
+     "totalTrades": 448,
+     "avgWinRatePct": 32.458,
+     "medianWinRatePct": 25,
+     "avgProfitFactor": 0.654,
+     "medianProfitFactor": 0.39,
+     "avgExpectancyR": -0.247,
+     "medianExpectancyR": -0.475,
+     "avgExpectancyPct": -1.814,
+     "medianExpectancyPct": -3.324,
+     "avgTotalReturnPct": -1.809,
+     "medianTotalReturnPct": -2.67,
+     "avgMddPct": -3.678,
+     "medianMddPct": -4.31,
+     "avgPayoffRatio": 1.231,
+     "positiveExpectancyStrategies": 21,
+     "pfAbove1Strategies": 19
+    },
+    "wfPooled": {
+     "strategiesWithTrades": 120,
+     "totalTrades": 2961,
+     "avgWinRatePct": 31.514,
+     "medianWinRatePct": 25,
+     "avgProfitFactor": 1.092,
+     "medianProfitFactor": 0.86,
+     "avgExpectancyR": 0.008,
+     "medianExpectancyR": -0.097,
+     "avgExpectancyPct": 0.053,
+     "medianExpectancyPct": -0.34,
+     "avgTotalReturnPct": 0.603,
+     "medianTotalReturnPct": -1.75,
+     "avgMddPct": -4.407,
+     "medianMddPct": -4.64,
+     "avgPayoffRatio": 2.372,
+     "positiveExpectancyStrategies": 51,
+     "pfAbove1Strategies": 51
+    },
+    "wfRepairedPolicyPooled": {
+     "strategiesWithTrades": 119,
+     "totalTrades": 5373,
+     "avgWinRatePct": 43.609,
+     "medianWinRatePct": 39,
+     "avgProfitFactor": 1.539,
+     "medianProfitFactor": 1.16,
+     "avgExpectancyR": 0.132,
+     "medianExpectancyR": 0.097,
+     "avgExpectancyPct": 0.936,
+     "medianExpectancyPct": 0.291,
+     "avgTotalReturnPct": 5.661,
+     "medianTotalReturnPct": 2.32,
+     "avgMddPct": -5.511,
+     "medianMddPct": -5.34,
+     "avgPayoffRatio": 1.682,
+     "positiveExpectancyStrategies": 63,
+     "pfAbove1Strategies": 63
+    }
+   }
+  },
+  "arena": {
+   "models": [
+    "claude-opus-5-6",
+    "gpt-6.3-astra"
+   ],
+   "calls": 8,
+   "costUsd": 0.770015,
+   "ledgerCumulativeUsd": 0.770015
+  }
+ },
+ "loops": [
+  {
+   "loop": 1,
+   "candidates": 15,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.388035,
+   "adopt": 0,
+   "hold": 4,
+   "quarantine": 11,
+   "fdrPass": 0,
+   "mcPass": 1,
+   "fdrTestsN": 1782,
+   "fdrTestsNFormalOnly": 62,
+   "wf": {
+    "strategiesWithTrades": 15,
+    "totalTrades": 3704,
+    "avgWinRatePct": 46.673,
+    "avgProfitFactor": 1.194,
+    "avgExpectancyR": 0.085,
+    "avgMddPct": -19.003,
+    "medianMcP": 0.281
+   },
+   "holdout": {
+    "strategiesWithTrades": 15,
+    "totalTrades": 1679,
+    "avgWinRatePct": 43.593,
+    "avgProfitFactor": 1.153,
+    "avgExpectancyR": 0.077
+   },
+   "best": {
+    "id": "L1-O4",
+    "name": "55일 신고가 추세 돌파",
+    "score": 80.3,
+    "grade": "A",
+    "status": "HOLD",
+    "family": "DONCHIAN_BREAKOUT",
+    "wfTrades": 143,
+    "wfWinRatePct": 49.7,
+    "wfProfitFactor": 1.52,
+    "wfExpectancyR": 0.244,
+    "wfMddPct": -12.41,
+    "holdoutTrades": 70,
+    "holdoutWinRatePct": 41.4,
+    "holdoutProfitFactor": 1.19,
+    "holdoutExpectancyR": 0.116,
+    "mcP": 0.024,
+    "fdrQ": 0.6391,
+    "blockers": [
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "OOS_PF_LOW": 7,
+    "MONTE_CARLO_LUCK": 9,
+    "COST_STRESS_FAIL": 5,
+    "FOLD_CONSISTENCY_LOW": 4,
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 4,
+    "HOLDOUT_PF_LOW": 6,
+    "OOS_EXPECTANCY_NONPOSITIVE": 2
+   },
+   "softBlockerCounts": {
+    "MULTIPLE_TESTING_FDR": 15,
+    "MONTE_CARLO_LUCK": 5,
+    "OVERFIT_DEGRADATION": 1
+   }
+  },
+  {
+   "loop": 2,
+   "candidates": 14,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.500095,
+   "adopt": 0,
+   "hold": 3,
+   "quarantine": 11,
+   "fdrPass": 0,
+   "mcPass": 1,
+   "fdrTestsN": 1782,
+   "fdrTestsNFormalOnly": 62,
+   "wf": {
+    "strategiesWithTrades": 14,
+    "totalTrades": 2323,
+    "avgWinRatePct": 44.786,
+    "avgProfitFactor": 1.153,
+    "avgExpectancyR": 0.071,
+    "avgMddPct": -18.541,
+    "medianMcP": 0.388
+   },
+   "holdout": {
+    "strategiesWithTrades": 14,
+    "totalTrades": 910,
+    "avgWinRatePct": 39.636,
+    "avgProfitFactor": 1.157,
+    "avgExpectancyR": 0.059
+   },
+   "best": {
+    "id": "L2-O1",
+    "name": "120일 신고가 장기 추세 돌파",
+    "score": 84.5,
+    "grade": "A",
+    "status": "HOLD",
+    "family": "DONCHIAN_BREAKOUT",
+    "wfTrades": 118,
+    "wfWinRatePct": 49.2,
+    "wfProfitFactor": 1.61,
+    "wfExpectancyR": 0.268,
+    "wfMddPct": -10.38,
+    "holdoutTrades": 64,
+    "holdoutWinRatePct": 42.2,
+    "holdoutProfitFactor": 1.38,
+    "holdoutExpectancyR": 0.228,
+    "mcP": 0.015,
+    "fdrQ": 0.6441,
+    "blockers": [
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "OOS_EXPECTANCY_NONPOSITIVE": 4,
+    "OOS_PF_LOW": 7,
+    "MONTE_CARLO_LUCK": 9,
+    "COST_STRESS_FAIL": 5,
+    "FOLD_CONSISTENCY_LOW": 5,
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 4,
+    "HOLDOUT_PF_LOW": 7,
+    "OVERFIT_DEGRADATION": 1
+   },
+   "softBlockerCounts": {
+    "MULTIPLE_TESTING_FDR": 14,
+    "MONTE_CARLO_LUCK": 4,
+    "OVERFIT_DEGRADATION": 1
+   }
+  },
+  {
+   "loop": 3,
+   "candidates": 13,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.531205,
+   "adopt": 0,
+   "hold": 3,
+   "quarantine": 10,
+   "fdrPass": 0,
+   "mcPass": 1,
+   "fdrTestsN": 1782,
+   "fdrTestsNFormalOnly": 62,
+   "wf": {
+    "strategiesWithTrades": 13,
+    "totalTrades": 3086,
+    "avgWinRatePct": 45.723,
+    "avgProfitFactor": 1.183,
+    "avgExpectancyR": 0.089,
+    "avgMddPct": -20.218,
+    "medianMcP": 0.293
+   },
+   "holdout": {
+    "strategiesWithTrades": 13,
+    "totalTrades": 1381,
+    "avgWinRatePct": 42.262,
+    "avgProfitFactor": 1.227,
+    "avgExpectancyR": 0.118
+   },
+   "best": {
+    "id": "L3-O5",
+    "name": "6개월 모멘텀 ATR 위험 정규화",
+    "score": 74.6,
+    "grade": "B",
+    "status": "HOLD",
+    "family": "MOMENTUM_52W",
+    "wfTrades": 189,
+    "wfWinRatePct": 47.1,
+    "wfProfitFactor": 1.45,
+    "wfExpectancyR": 0.223,
+    "wfMddPct": -16.24,
+    "holdoutTrades": 84,
+    "holdoutWinRatePct": 41.7,
+    "holdoutProfitFactor": 1.36,
+    "holdoutExpectancyR": 0.203,
+    "mcP": 0.031,
+    "fdrQ": 0.6501,
+    "blockers": [
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "MONTE_CARLO_LUCK": 10,
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 4,
+    "HOLDOUT_PF_LOW": 6,
+    "OOS_EXPECTANCY_NONPOSITIVE": 2,
+    "OOS_PF_LOW": 4,
+    "COST_STRESS_FAIL": 3,
+    "FOLD_CONSISTENCY_LOW": 1
+   },
+   "softBlockerCounts": {
+    "MONTE_CARLO_LUCK": 2,
+    "MULTIPLE_TESTING_FDR": 13
+   }
+  },
+  {
+   "loop": 4,
+   "candidates": 20,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.54717,
+   "adopt": 0,
+   "hold": 10,
+   "quarantine": 10,
+   "fdrPass": 0,
+   "mcPass": 9,
+   "fdrTestsN": 1807,
+   "fdrTestsNFormalOnly": 87,
+   "wf": {
+    "strategiesWithTrades": 20,
+    "totalTrades": 5266,
+    "avgWinRatePct": 48.38,
+    "avgProfitFactor": 1.336,
+    "avgExpectancyR": 0.156,
+    "avgMddPct": -19.49,
+    "medianMcP": 0.0776
+   },
+   "holdout": {
+    "strategiesWithTrades": 20,
+    "totalTrades": 2354,
+    "avgWinRatePct": 44.995,
+    "avgProfitFactor": 1.221,
+    "avgExpectancyR": 0.112
+   },
+   "best": {
+    "id": "L4-S5",
+    "name": "IS-WF 고원 G4-1150 (MACD_CROSS/SMA200/ABOVE_ZERO)",
+    "score": 76.4,
+    "grade": "B",
+    "status": "HOLD",
+    "family": "MACD_CROSS",
+    "wfTrades": 454,
+    "wfWinRatePct": 53.1,
+    "wfProfitFactor": 1.44,
+    "wfExpectancyR": 0.199,
+    "wfMddPct": -22.75,
+    "holdoutTrades": 224,
+    "holdoutWinRatePct": 44.6,
+    "holdoutProfitFactor": 1.15,
+    "holdoutExpectancyR": 0.089,
+    "mcP": 0.014,
+    "fdrQ": 0.6678,
+    "blockers": [
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 4,
+    "HOLDOUT_PF_LOW": 6,
+    "OOS_EXPECTANCY_NONPOSITIVE": 3,
+    "OOS_PF_LOW": 4,
+    "MONTE_CARLO_LUCK": 4,
+    "OVERFIT_DEGRADATION": 1,
+    "COST_STRESS_FAIL": 3,
+    "FOLD_CONSISTENCY_LOW": 3
+   },
+   "softBlockerCounts": {
+    "MULTIPLE_TESTING_FDR": 20,
+    "MONTE_CARLO_LUCK": 7
+   }
+  },
+  {
+   "loop": 5,
+   "candidates": 14,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.57848,
+   "adopt": 0,
+   "hold": 1,
+   "quarantine": 13,
+   "fdrPass": 0,
+   "mcPass": 0,
+   "fdrTestsN": 1796,
+   "fdrTestsNFormalOnly": 76,
+   "wf": {
+    "strategiesWithTrades": 14,
+    "totalTrades": 3769,
+    "avgWinRatePct": 45.379,
+    "avgProfitFactor": 1.143,
+    "avgExpectancyR": 0.064,
+    "avgMddPct": -18.967,
+    "medianMcP": 0.3065
+   },
+   "holdout": {
+    "strategiesWithTrades": 14,
+    "totalTrades": 1573,
+    "avgWinRatePct": 41.664,
+    "avgProfitFactor": 1.114,
+    "avgExpectancyR": 0.042
+   },
+   "best": {
+    "id": "L5-O5",
+    "name": "55일 신고가 추세 ATR 추적 청산",
+    "score": 68.8,
+    "grade": "B",
+    "status": "HOLD",
+    "family": "DONCHIAN_BREAKOUT",
+    "wfTrades": 118,
+    "wfWinRatePct": 46.6,
+    "wfProfitFactor": 1.45,
+    "wfExpectancyR": 0.171,
+    "wfMddPct": -10.73,
+    "holdoutTrades": 55,
+    "holdoutWinRatePct": 43.6,
+    "holdoutProfitFactor": 1.53,
+    "holdoutExpectancyR": 0.259,
+    "mcP": 0.0519,
+    "fdrQ": 0.6666,
+    "blockers": [
+     "MONTE_CARLO_LUCK",
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "OOS_EXPECTANCY_NONPOSITIVE": 3,
+    "OOS_PF_LOW": 6,
+    "MONTE_CARLO_LUCK": 11,
+    "COST_STRESS_FAIL": 5,
+    "FOLD_CONSISTENCY_LOW": 2,
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 5,
+    "HOLDOUT_PF_LOW": 8,
+    "OVERFIT_DEGRADATION": 1
+   },
+   "softBlockerCounts": {
+    "MULTIPLE_TESTING_FDR": 14,
+    "MONTE_CARLO_LUCK": 3
+   }
+  },
+  {
+   "loop": 6,
+   "candidates": 11,
+   "arenaCalls": 2,
+   "arenaCostUsd": 0.55864,
+   "adopt": 0,
+   "hold": 1,
+   "quarantine": 10,
+   "fdrPass": 0,
+   "mcPass": 0,
+   "fdrTestsN": 1807,
+   "fdrTestsNFormalOnly": 87,
+   "wf": {
+    "strategiesWithTrades": 11,
+    "totalTrades": 2287,
+    "avgWinRatePct": 44.609,
+    "avgProfitFactor": 1.1,
+    "avgExpectancyR": 0.054,
+    "avgMddPct": -22.424,
+    "medianMcP": 0.3385
+   },
+   "holdout": {
+    "strategiesWithTrades": 11,
+    "totalTrades": 883,
+    "avgWinRatePct": 43.864,
+    "avgProfitFactor": 1.392,
+    "avgExpectancyR": 0.099
+   },
+   "best": {
+    "id": "L6-O2",
+    "name": "장기 상승주 MACD 재가속",
+    "score": 57.1,
+    "grade": "C",
+    "status": "HOLD",
+    "family": "MACD_CROSS",
+    "wfTrades": 178,
+    "wfWinRatePct": 51.1,
+    "wfProfitFactor": 1.26,
+    "wfExpectancyR": 0.181,
+    "wfMddPct": -23.5,
+    "holdoutTrades": 71,
+    "holdoutWinRatePct": 56.3,
+    "holdoutProfitFactor": 1.92,
+    "holdoutExpectancyR": 0.358,
+    "mcP": 0.175,
+    "fdrQ": 0.7161,
+    "blockers": [
+     "MONTE_CARLO_LUCK",
+     "MULTIPLE_TESTING_FDR"
+    ]
+   },
+   "hardBlockerCounts": {
+    "HOLDOUT_PF_LOW": 6,
+    "MONTE_CARLO_LUCK": 9,
+    "OOS_PF_LOW": 6,
+    "FOLD_CONSISTENCY_LOW": 4,
+    "OOS_EXPECTANCY_NONPOSITIVE": 2,
+    "COST_STRESS_FAIL": 4,
+    "HOLDOUT_EXPECTANCY_NONPOSITIVE": 4,
+    "OVERFIT_DEGRADATION": 1
+   },
+   "softBlockerCounts": {
+    "MONTE_CARLO_LUCK": 2,
+    "MULTIPLE_TESTING_FDR": 11,
+    "OVERFIT_DEGRADATION": 1
+   }
+  }
+ ],
+ "totals": {
+  "formalCandidates": 87,
+  "adopt": 0,
+  "hold": 22,
+  "quarantine": 65,
+  "uniqueHoldStreams": 21,
+  "fdrTestsN": 1807,
+  "fdrTestsNFormalOnly": 87
+ },
+ "arena": {
+  "calls": 16,
+  "costUsd": 3.72109,
+  "ledgerTotalUsd": 4.491105,
+  "priorBuildUsd": 0.770015,
+  "capUsd": 14.77,
+  "byTag": {
+   "evolution-design-loop1": {
+    "calls": 2,
+    "cost": 0.388035,
+    "models": {
+     "claude-opus-5-6": 0.147081,
+     "gpt-6.3-astra": 0.240954
+    }
+   },
+   "evolution-design-loop2": {
+    "calls": 2,
+    "cost": 0.500095,
+    "models": {
+     "claude-opus-5-6": 0.200061,
+     "gpt-6.3-astra": 0.300034
+    }
+   },
+   "evolution-design-loop3": {
+    "calls": 2,
+    "cost": 0.531205,
+    "models": {
+     "claude-opus-5-6": 0.204631,
+     "gpt-6.3-astra": 0.326574
+    }
+   },
+   "evolution-design-loop4": {
+    "calls": 2,
+    "cost": 0.5471699999999999,
+    "models": {
+     "claude-opus-5-6": 0.208026,
+     "gpt-6.3-astra": 0.339144
+    }
+   },
+   "evolution-verify-loop4": {
+    "calls": 4,
+    "cost": 0.617465,
+    "models": {
+     "claude-opus-5-6": 0.265267,
+     "gpt-6.3-astra": 0.352198
+    }
+   },
+   "evolution-design-loop5": {
+    "calls": 2,
+    "cost": 0.57848,
+    "models": {
+     "claude-opus-5-6": 0.215906,
+     "gpt-6.3-astra": 0.362574
+    }
+   },
+   "evolution-design-loop6": {
+    "calls": 2,
+    "cost": 0.55864,
+    "models": {
+     "claude-opus-5-6": 0.208066,
+     "gpt-6.3-astra": 0.350574
+    }
+   }
+  }
+ }
+}
