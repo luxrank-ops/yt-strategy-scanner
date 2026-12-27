@@ -1,0 +1,557 @@
+{
+ "generatedAt": "2026-12-27T13:07:35.580Z",
+ "mode": "design",
+ "models": [
+  "claude-opus-5-6",
+  "gpt-6.3-astra"
+ ],
+ "runId": "intraday-mtf-2026-12-27",
+ "promptChars": 6996,
+ "arenaCalls": [
+  {
+   "model": "claude-opus-5-6",
+   "tag": "intraday-mtf-design",
+   "costUsd": 0.103556,
+   "finishReason": "stop",
+   "at": "2026-12-27T13:07:15.248Z",
+   "contentChars": 2979,
+   "parseError": null,
+   "salvaged": false
+  },
+  {
+   "model": "gpt-6.3-astra",
+   "tag": "intraday-mtf-design",
+   "costUsd": 0.10677400000000001,
+   "finishReason": "stop",
+   "at": "2026-12-27T13:07:35.579Z",
+   "contentChars": 3865,
+   "parseError": null,
+   "salvaged": false
+  }
+ ],
+ "stopped": null,
+ "responses": [
+  {
+   "model": "claude-opus-5-6",
+   "parsed": {
+    "params": {
+     "S5-1": {
+      "pullbackLookback": 3,
+      "touchPct": 0.15,
+      "volRatio": 1.3,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 36,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "aboveVwap": true
+     },
+     "S5-2": {
+      "breakoutLookback": 12,
+      "retestTolPct": 0.15,
+      "structureTolPct": 0.3,
+      "volRatio": 1.2,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 36,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6
+     },
+     "S15-1": {
+      "squeezePctile": 0.25,
+      "boxBars": 8,
+      "minBarInDay": 3,
+      "morningEnd": "12:00",
+      "volRatio": 1,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 12,
+      "noEntryFirstBars": 1,
+      "noEntryLastBars": 2
+     },
+     "S15-2": {
+      "entryWindowBars": 8,
+      "volRatio": 1,
+      "stopMode": "orLow",
+      "stopCapPct": 1.2,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 12,
+      "noEntryFirstBars": 1,
+      "noEntryLastBars": 2,
+      "requireVwapAbove": true
+     },
+     "MTF-1": {
+      "pullbackLookback": 3,
+      "touchPct": 0.15,
+      "volRatio": 1.3,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 36,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "requireVwap5": true
+     },
+     "MTF-2": {
+      "pullbackLookback": 3,
+      "touchPct": 0.15,
+      "volRatio": 1.3,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 1,
+      "trailPct": 0.5,
+      "maxHoldBars": 36,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "requireVwap5": true
+     },
+     "MTF-3": {
+      "trendMode": "SMA50_200",
+      "minRet20Pct": 0,
+      "minBarsIntoDay": 3,
+      "volRatio": 1.2,
+      "maxDayGainPct": 3,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 36,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "requireVwapAbove": true
+     }
+    },
+    "ruleIssues": [
+     {
+      "strategy": "ALL",
+      "severity": "blocking",
+      "finding": "OOS가 약 18거래일(폴드당 약 6일)이고 최소 8거래인데 하드 게이트가 p≤0.20이다. 21개 검정이면 엣지가 없어도 p 기준만으로 평균 약 4개가 통과하며, FDR은 소프트라 이를 막지 못한다.",
+      "fix": "BH-FDR q≤0.05를 하드로 올리고 OOS 최소 30거래·진입일 10일 이상을 요구하며, 미달 시 '판정 불가'로 표기하라."
+     },
+     {
+      "strategy": "MTF-2",
+      "severity": "blocking",
+      "finding": "1분봉 8거래일로는 70/30 분할과 3폴드 검증이 성립하지 않아 통과·탈락 모두 의미가 없다.",
+      "fix": "MTF-2를 합격 판정과 FDR 가족에서 제외해 참고용으로만 보고하고, 같은 진입에 대한 5분 청산과 1분 청산의 차이만 비교하라."
+     },
+     {
+      "strategy": "MTF-2",
+      "severity": "warning",
+      "finding": "기본값 tp1 0.6%·트레일 0.4%는 1차 익절 직후 트레일에 걸리면 총이익이 약 0.40%, 본절 청산이면 0.30%라 KR 비용 0.41%를 못 넘는 '이긴 순손실' 구조다.",
+      "fix": "tp1 1.0%·트레일 0.5%로 확정하고(각각 약 0.75%, 0.50%), 본절 스톱은 진입가+왕복비용으로 정의하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "warning",
+      "finding": "기본 손절 0.8%/목표 1.5%는 KR 순손익이 +1.09%/-1.21%로 손익분기 승률이 약 53%다. 또한 2026년 KR 매도세율은 0.20%로 인상된 것으로 알고 있어 0.18% 가정은 비용을 과소평가할 수 있다.",
+      "fix": "1.0%/2.0%로 바꿔 손익분기 승률을 KR 약 47%, US 약 41%로 낮추고, 세율을 공식 자료로 확인해 0.20%이면 KR 비용을 0.43%(스트레스 0.63%)로 수정하라."
+     },
+     {
+      "strategy": "S15-2",
+      "severity": "warning",
+      "finding": "OR 폭이 좁으면 손절폭이 비용보다 작아져 R이 왜곡되고, 다음 봉 시가가 이미 OR 저점 이하이면 진입 즉시 손절되는 비정상 거래가 생긴다.",
+      "fix": "손절폭을 실제 진입가 기준으로 재계산해 0.6% 미만이거나 진입가가 OR 저점 이하이면 진입을 취소하고, R에는 비용을 포함하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "warning",
+      "finding": "현재 시점에서 고른 대형·인기 16종목이라 생존·선택 편향이 있고, 약 3개월 단일 국면의 롱 전용 성과는 시장 베타와 구분되지 않는다.",
+      "fix": "같은 종목·시간대·보유시간의 무작위 진입 대비 초과수익을 필수로 비교하고, 유니버스는 테스트 시작일 이전 거래대금 순위로 고정하라."
+     }
+    ],
+    "verdict": "needs_fix",
+    "summary": "i봉 종가 확정→i+1봉 시가 체결과 MTF 정렬은 명세상 룩어헤드가 없으나, 표본·다중검정 게이트와 MTF-2 판정 방식을 고치기 전에는 어떤 통과 결과도 실거래 근거가 될 수 없다."
+   },
+   "parseError": null,
+   "raw": "{\"params\":{\"S5-1\":{\"pullbackLookback\":3,\"touchPct\":0.15,\"volRatio\":1.3,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":36,\"noEntryFirstBars\":3,\"noEntryLastBars\":6,\"aboveVwap\":true},\"S5-2\":{\"breakoutLookback\":12,\"retestTolPct\":0.15,\"structureTolPct\":0.3,\"volRatio\":1.2,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":36,\"noEntryFirstBars\":3,\"noEntryLastBars\":6},\"S15-1\":{\"squeezePctile\":0.25,\"boxBars\":8,\"minBarInDay\":3,\"morningEnd\":\"12:00\",\"volRatio\":1.0,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":12,\"noEntryFirstBars\":1,\"noEntryLastBars\":2},\"S15-2\":{\"entryWindowBars\":8,\"volRatio\":1.0,\"stopMode\":\"orLow\",\"stopCapPct\":1.2,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":12,\"noEntryFirstBars\":1,\"noEntryLastBars\":2,\"requireVwapAbove\":true},\"MTF-1\":{\"pullbackLookback\":3,\"touchPct\":0.15,\"volRatio\":1.3,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":36,\"noEntryFirstBars\":3,\"noEntryLastBars\":6,\"requireVwap5\":true},\"MTF-2\":{\"pullbackLookback\":3,\"touchPct\":0.15,\"volRatio\":1.3,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":1.0,\"trailPct\":0.5,\"maxHoldBars\":36,\"noEntryFirstBars\":3,\"noEntryLastBars\":6,\"requireVwap5\":true},\"MTF-3\":{\"trendMode\":\"SMA50_200\",\"minRet20Pct\":0,\"minBarsIntoDay\":3,\"volRatio\":1.2,\"maxDayGainPct\":3,\"stopPct\":1.0,\"targetPct\":2.0,\"tp1Pct\":0,\"trailPct\":0,\"maxHoldBars\":36,\"noEntryFirstBars\":3,\"noEntryLastBars\":6,\"requireVwapAbove\":true}},\"ruleIssues\":[{\"strategy\":\"ALL\",\"severity\":\"blocking\",\"finding\":\"OOS가 약 18거래일(폴드당 약 6일)이고 최소 8거래인데 하드 게이트가 p≤0.20이다. 21개 검정이면 엣지가 없어도 p 기준만으로 평균 약 4개가 통과하며, FDR은 소프트라 이를 막지 못한다.\",\"fix\":\"BH-FDR q≤0.05를 하드로 올리고 OOS 최소 30거래·진입일 10일 이상을 요구하며, 미달 시 '판정 불가'로 표기하라.\"},{\"strategy\":\"MTF-2\",\"severity\":\"blocking\",\"finding\":\"1분봉 8거래일로는 70/30 분할과 3폴드 검증이 성립하지 않아 통과·탈락 모두 의미가 없다.\",\"fix\":\"MTF-2를 합격 판정과 FDR 가족에서 제외해 참고용으로만 보고하고, 같은 진입에 대한 5분 청산과 1분 청산의 차이만 비교하라.\"},{\"strategy\":\"MTF-2\",\"severity\":\"warning\",\"finding\":\"기본값 tp1 0.6%·트레일 0.4%는 1차 익절 직후 트레일에 걸리면 총이익이 약 0.40%, 본절 청산이면 0.30%라 KR 비용 0.41%를 못 넘는 '이긴 순손실' 구조다.\",\"fix\":\"tp1 1.0%·트레일 0.5%로 확정하고(각각 약 0.75%, 0.50%), 본절 스톱은 진입가+왕복비용으로 정의하라.\"},{\"strategy\":\"ALL\",\"severity\":\"warning\",\"finding\":\"기본 손절 0.8%/목표 1.5%는 KR 순손익이 +1.09%/-1.21%로 손익분기 승률이 약 53%다. 또한 2026년 KR 매도세율은 0.20%로 인상된 것으로 알고 있어 0.18% 가정은 비용을 과소평가할 수 있다.\",\"fix\":\"1.0%/2.0%로 바꿔 손익분기 승률을 KR 약 47%, US 약 41%로 낮추고, 세율을 공식 자료로 확인해 0.20%이면 KR 비용을 0.43%(스트레스 0.63%)로 수정하라.\"},{\"strategy\":\"S15-2\",\"severity\":\"warning\",\"finding\":\"OR 폭이 좁으면 손절폭이 비용보다 작아져 R이 왜곡되고, 다음 봉 시가가 이미 OR 저점 이하이면 진입 즉시 손절되는 비정상 거래가 생긴다.\",\"fix\":\"손절폭을 실제 진입가 기준으로 재계산해 0.6% 미만이거나 진입가가 OR 저점 이하이면 진입을 취소하고, R에는 비용을 포함하라.\"},{\"strategy\":\"ALL\",\"severity\":\"warning\",\"finding\":\"현재 시점에서 고른 대형·인기 16종목이라 생존·선택 편향이 있고, 약 3개월 단일 국면의 롱 전용 성과는 시장 베타와 구분되지 않는다.\",\"fix\":\"같은 종목·시간대·보유시간의 무작위 진입 대비 초과수익을 필수로 비교하고, 유니버스는 테스트 시작일 이전 거래대금 순위로 고정하라.\"}],\"verdict\":\"needs_fix\",\"summary\":\"i봉 종가 확정→i+1봉 시가 체결과 MTF 정렬은 명세상 룩어헤드가 없으나, 표본·다중검정 게이트와 MTF-2 판정 방식을 고치기 전에는 어떤 통과 결과도 실거래 근거가 될 수 없다.\"}"
+  },
+  {
+   "model": "gpt-6.3-astra",
+   "parsed": {
+    "params": {
+     "S5-1": {
+      "pullbackLookback": 3,
+      "touchPct": 0.2,
+      "volRatio": 1.3,
+      "stopPct": 0.8,
+      "targetPct": 1.6,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 24,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "aboveVwap": true
+     },
+     "S5-2": {
+      "breakoutLookback": 12,
+      "retestTolPct": 0.2,
+      "structureTolPct": 0.3,
+      "volRatio": 1.2,
+      "stopPct": 0.8,
+      "targetPct": 1.6,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 24,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6
+     },
+     "S15-1": {
+      "squeezePctile": 0.25,
+      "boxBars": 8,
+      "minBarInDay": 3,
+      "morningEnd": "12:00",
+      "volRatio": 1.2,
+      "stopPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 8,
+      "noEntryFirstBars": 1,
+      "noEntryLastBars": 2
+     },
+     "S15-2": {
+      "entryWindowBars": 8,
+      "volRatio": 1.2,
+      "stopMode": "orLow",
+      "stopCapPct": 1,
+      "targetPct": 2,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 12,
+      "noEntryFirstBars": 1,
+      "noEntryLastBars": 2,
+      "requireVwapAbove": true
+     },
+     "MTF-1": {
+      "pullbackLookback": 3,
+      "touchPct": 0.2,
+      "volRatio": 1.3,
+      "requireVwap5": true,
+      "stopPct": 0.8,
+      "targetPct": 1.6,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 24,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6
+     },
+     "MTF-2": {
+      "pullbackLookback": 3,
+      "touchPct": 0.2,
+      "volRatio": 1.3,
+      "requireVwap5": true,
+      "stopPct": 0.8,
+      "tp1Pct": 1,
+      "trailPct": 0.5,
+      "targetPct": 1.6,
+      "maxHoldBars": 24,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6
+     },
+     "MTF-3": {
+      "trendMode": "SMA50_200",
+      "minRet20Pct": 0,
+      "minBarsIntoDay": 3,
+      "volRatio": 1.3,
+      "maxDayGainPct": 3,
+      "stopPct": 0.8,
+      "targetPct": 1.6,
+      "tp1Pct": 0,
+      "trailPct": 0,
+      "maxHoldBars": 24,
+      "noEntryFirstBars": 3,
+      "noEntryLastBars": 6,
+      "requireVwapAbove": true
+     }
+    },
+    "ruleIssues": [
+     {
+      "strategy": "ALL",
+      "severity": "blocking",
+      "finding": "수집일 2026-12-27과 제시된 분봉 표본은 현재 기준 미래 날짜이므로 실측 데이터라는 전제를 검증할 수 없다.",
+      "fix": "원본 API 응답·수집 타임스탬프·거래소 현지 날짜·실제 거래일 수를 대조하여 데이터 출처와 기간을 확정하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "blocking",
+      "finding": "사후 확인한 마지막 관측봉 종가 청산은 피드 누락 시 룩어헤드이며, KR 15:00은 실제 정규장 종료도 아니다.",
+      "fix": "거래소 캘린더와 사전 고정된 데이터 가용 종료시각으로 진입 제한 및 청산 주문을 예약하고 다음 봉 시가 체결을 사용하며 체결봉 누락은 별도 실패로 기록하라."
+     },
+     {
+      "strategy": "MTF-2",
+      "severity": "blocking",
+      "finding": "동일 1분봉 내 TP1 도달과 본절 스톱 발동의 선후관계가 불명확하고 maxHoldBars의 시간 단위도 모호하다.",
+      "fix": "가능한 봉내 가격 경로 중 불리한 결과를 적용하고 트레일은 완성된 직전 봉까지만 반영하며 최대 보유시간은 5분봉 24개인 120분으로 고정하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "warning",
+      "finding": "비용 전 목표 1.2%는 순수익 하한이 아니며 부분익절 후 가격 본절도 비용 차감 후 손실이고, 고정 왕복비용은 실제 매도대금 차이를 무시한다.",
+      "fix": "체결별 수량·대금 기준으로 비용을 계산하고 부분익절 가중 목표수익률·비용 후 기대R·실제 손익분기 승률을 함께 보고하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "blocking",
+      "finding": "60일 중 OOS 약 18일과 최소 8거래는 통계적 승인에 부족하며 특히 MTF-2의 8일 전체 표본으로는 신뢰할 만한 3폴드 검증이 불가능하다.",
+      "fix": "현 표본은 탐색용으로만 분류하고 MTF-2는 승인 대상에서 제외하며 독립적인 추가 기간과 충분한 진입일 클러스터를 확보한 뒤 재검증하라."
+     },
+     {
+      "strategy": "ALL",
+      "severity": "blocking",
+      "finding": "현재 선정된 16종목은 생존·선정편향에 노출되고 일반 부트스트랩 손실확률은 귀무가설 검정 p값이 아니므로 이를 BH-FDR에 투입하면 유의성 판정이 무효화될 수 있다.",
+      "fix": "시점별 투자 가능 유니버스 또는 사전 고정 종목군으로 추론 범위를 제한하고 귀무가설 중심화 클러스터 검정으로 유효한 p값을 산출한 후 전체 시도 가설에 다중검정 보정을 적용하라."
+     }
+    ],
+    "verdict": "needs_fix",
+    "summary": "KR·US 공통 사전 고정값으로 5분봉 손절 0.8%·목표 1.6%, 15분봉 손절 상한 1%·목표 2%를 채택하며, 데이터 진위·체결·통계 검증 결함 해소 전 실전 승인은 보류한다."
+   },
+   "parseError": null,
+   "raw": "{\n  \"params\": {\n    \"S5-1\": {\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.2,\n      \"volRatio\": 1.3,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.6,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6,\n      \"aboveVwap\": true\n    },\n    \"S5-2\": {\n      \"breakoutLookback\": 12,\n      \"retestTolPct\": 0.2,\n      \"structureTolPct\": 0.3,\n      \"volRatio\": 1.2,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.6,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"S15-1\": {\n      \"squeezePctile\": 0.25,\n      \"boxBars\": 8,\n      \"minBarInDay\": 3,\n      \"morningEnd\": \"12:00\",\n      \"volRatio\": 1.2,\n      \"stopPct\": 1,\n      \"targetPct\": 2,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 8,\n      \"noEntryFirstBars\": 1,\n      \"noEntryLastBars\": 2\n    },\n    \"S15-2\": {\n      \"entryWindowBars\": 8,\n      \"volRatio\": 1.2,\n      \"stopMode\": \"orLow\",\n      \"stopCapPct\": 1,\n      \"targetPct\": 2,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 12,\n      \"noEntryFirstBars\": 1,\n      \"noEntryLastBars\": 2,\n      \"requireVwapAbove\": true\n    },\n    \"MTF-1\": {\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.2,\n      \"volRatio\": 1.3,\n      \"requireVwap5\": true,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.6,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"MTF-2\": {\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.2,\n      \"volRatio\": 1.3,\n      \"requireVwap5\": true,\n      \"stopPct\": 0.8,\n      \"tp1Pct\": 1,\n      \"trailPct\": 0.5,\n      \"targetPct\": 1.6,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"MTF-3\": {\n      \"trendMode\": \"SMA50_200\",\n      \"minRet20Pct\": 0,\n      \"minBarsIntoDay\": 3,\n      \"volRatio\": 1.3,\n      \"maxDayGainPct\": 3,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.6,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6,\n      \"requireVwapAbove\": true\n    }\n  },\n  \"ruleIssues\": [\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"수집일 2026-12-27과 제시된 분봉 표본은 현재 기준 미래 날짜이므로 실측 데이터라는 전제를 검증할 수 없다.\",\n      \"fix\": \"원본 API 응답·수집 타임스탬프·거래소 현지 날짜·실제 거래일 수를 대조하여 데이터 출처와 기간을 확정하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"사후 확인한 마지막 관측봉 종가 청산은 피드 누락 시 룩어헤드이며, KR 15:00은 실제 정규장 종료도 아니다.\",\n      \"fix\": \"거래소 캘린더와 사전 고정된 데이터 가용 종료시각으로 진입 제한 및 청산 주문을 예약하고 다음 봉 시가 체결을 사용하며 체결봉 누락은 별도 실패로 기록하라.\"\n    },\n    {\n      \"strategy\": \"MTF-2\",\n      \"severity\": \"blocking\",\n      \"finding\": \"동일 1분봉 내 TP1 도달과 본절 스톱 발동의 선후관계가 불명확하고 maxHoldBars의 시간 단위도 모호하다.\",\n      \"fix\": \"가능한 봉내 가격 경로 중 불리한 결과를 적용하고 트레일은 완성된 직전 봉까지만 반영하며 최대 보유시간은 5분봉 24개인 120분으로 고정하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"비용 전 목표 1.2%는 순수익 하한이 아니며 부분익절 후 가격 본절도 비용 차감 후 손실이고, 고정 왕복비용은 실제 매도대금 차이를 무시한다.\",\n      \"fix\": \"체결별 수량·대금 기준으로 비용을 계산하고 부분익절 가중 목표수익률·비용 후 기대R·실제 손익분기 승률을 함께 보고하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"60일 중 OOS 약 18일과 최소 8거래는 통계적 승인에 부족하며 특히 MTF-2의 8일 전체 표본으로는 신뢰할 만한 3폴드 검증이 불가능하다.\",\n      \"fix\": \"현 표본은 탐색용으로만 분류하고 MTF-2는 승인 대상에서 제외하며 독립적인 추가 기간과 충분한 진입일 클러스터를 확보한 뒤 재검증하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"현재 선정된 16종목은 생존·선정편향에 노출되고 일반 부트스트랩 손실확률은 귀무가설 검정 p값이 아니므로 이를 BH-FDR에 투입하면 유의성 판정이 무효화될 수 있다.\",\n      \"fix\": \"시점별 투자 가능 유니버스 또는 사전 고정 종목군으로 추론 범위를 제한하고 귀무가설 중심화 클러스터 검정으로 유효한 p값을 산출한 후 전체 시도 가설에 다중검정 보정을 적용하라.\"\n    }\n  ],\n  \"verdict\": \"needs_fix\",\n  \"summary\": \"KR·US 공통 사전 고정값으로 5분봉 손절 0.8%·목표 1.6%, 15분봉 손절 상한 1%·목표 2%를 채택하며, 데이터 진위·체결·통계 검증 결함 해소 전 실전 승인은 보류한다.\"\n}"
+  }
+ ],
+ "normalized": {
+  "claude-opus-5-6": {
+   "S5-1": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.15,
+     "volRatio": 1.3,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 36,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "aboveVwap": true
+    },
+    "issues": []
+   },
+   "S5-2": {
+    "params": {
+     "breakoutLookback": 12,
+     "retestTolPct": 0.15,
+     "structureTolPct": 0.3,
+     "volRatio": 1.2,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 36,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6
+    },
+    "issues": []
+   },
+   "S15-1": {
+    "params": {
+     "squeezePctile": 0.25,
+     "boxBars": 8,
+     "minBarInDay": 3,
+     "morningEnd": "12:00",
+     "volRatio": 1,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 12,
+     "noEntryFirstBars": 1,
+     "noEntryLastBars": 2
+    },
+    "issues": []
+   },
+   "S15-2": {
+    "params": {
+     "entryWindowBars": 8,
+     "volRatio": 1,
+     "stopMode": "orLow",
+     "stopCapPct": 1.2,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 12,
+     "noEntryFirstBars": 1,
+     "noEntryLastBars": 2,
+     "requireVwapAbove": true
+    },
+    "issues": []
+   },
+   "MTF-1": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.15,
+     "volRatio": 1.3,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 36,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwap5": true
+    },
+    "issues": []
+   },
+   "MTF-2": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.15,
+     "volRatio": 1.3,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 1,
+     "trailPct": 0.5,
+     "maxHoldBars": 36,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwap5": true
+    },
+    "issues": []
+   },
+   "MTF-3": {
+    "params": {
+     "trendMode": "SMA50_200",
+     "minRet20Pct": 0,
+     "minBarsIntoDay": 3,
+     "volRatio": 1.2,
+     "maxDayGainPct": 3,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 36,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwapAbove": true
+    },
+    "issues": []
+   }
+  },
+  "gpt-6.3-astra": {
+   "S5-1": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.2,
+     "volRatio": 1.3,
+     "stopPct": 0.8,
+     "targetPct": 1.6,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 24,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "aboveVwap": true
+    },
+    "issues": []
+   },
+   "S5-2": {
+    "params": {
+     "breakoutLookback": 12,
+     "retestTolPct": 0.2,
+     "structureTolPct": 0.3,
+     "volRatio": 1.2,
+     "stopPct": 0.8,
+     "targetPct": 1.6,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 24,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6
+    },
+    "issues": []
+   },
+   "S15-1": {
+    "params": {
+     "squeezePctile": 0.25,
+     "boxBars": 8,
+     "minBarInDay": 3,
+     "morningEnd": "12:00",
+     "volRatio": 1.2,
+     "stopPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 8,
+     "noEntryFirstBars": 1,
+     "noEntryLastBars": 2
+    },
+    "issues": []
+   },
+   "S15-2": {
+    "params": {
+     "entryWindowBars": 8,
+     "volRatio": 1.2,
+     "stopMode": "orLow",
+     "stopCapPct": 1,
+     "targetPct": 2,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 12,
+     "noEntryFirstBars": 1,
+     "noEntryLastBars": 2,
+     "requireVwapAbove": true
+    },
+    "issues": []
+   },
+   "MTF-1": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.2,
+     "volRatio": 1.3,
+     "stopPct": 0.8,
+     "targetPct": 1.6,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 24,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwap5": true
+    },
+    "issues": []
+   },
+   "MTF-2": {
+    "params": {
+     "pullbackLookback": 3,
+     "touchPct": 0.2,
+     "volRatio": 1.3,
+     "stopPct": 0.8,
+     "targetPct": 1.6,
+     "tp1Pct": 1,
+     "trailPct": 0.5,
+     "maxHoldBars": 24,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwap5": true
+    },
+    "issues": []
+   },
+   "MTF-3": {
+    "params": {
+     "trendMode": "SMA50_200",
+     "minRet20Pct": 0,
+     "minBarsIntoDay": 3,
+     "volRatio": 1.3,
+     "maxDayGainPct": 3,
+     "stopPct": 0.8,
+     "targetPct": 1.6,
+     "tp1Pct": 0,
+     "trailPct": 0,
+     "maxHoldBars": 24,
+     "noEntryFirstBars": 3,
+     "noEntryLastBars": 6,
+     "requireVwapAbove": true
+    },
+    "issues": []
+   }
+  }
+ }
+}

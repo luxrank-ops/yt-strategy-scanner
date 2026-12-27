@@ -38,7 +38,8 @@ export async function readLedger(ledgerPath) {
   return { calls, totalCostUsd: +total.toFixed(6), byModel, count: calls.length };
 }
 
-/** 대화 메시지 → Arena Chat Completions 호출. 성공 시 {content, usage, cost, model, finishReason} */
+/** 대화 메시지 → Arena Chat Completions 호출. 성공 시 {content, usage, cost, model, finishReason}
+ *  budgetScope: 'all'(기본, ledger 전체 누적) | 'run'(같은 runId의 누적만 예산으로 계산 — 다른 작업과 회계 분리) */
 export async function callArena({
   apiKey = process.env.ARENA_API_KEY,
   model,
@@ -49,6 +50,7 @@ export async function callArena({
   runId = null,
   ledgerPath,
   budgetUsd = DEFAULT_BUDGET_USD,
+  budgetScope = 'all',
   timeoutMs = 240000,
   fetchImpl = fetch,
 } = {}) {
@@ -57,8 +59,11 @@ export async function callArena({
   if (!Array.isArray(messages) || !messages.length) throw new Error('messages required');
 
   const before = ledgerPath ? await readLedger(ledgerPath) : { totalCostUsd: 0, calls: [] };
-  if (before.totalCostUsd >= budgetUsd) {
-    throw new BudgetExceededError(`Arena 예산 상한 도달: 누적 $${before.totalCostUsd.toFixed(4)} ≥ 상한 $${budgetUsd.toFixed(2)}`);
+  const spentBefore = budgetScope === 'run'
+    ? +(before.calls || []).filter((e) => e && e.run_id === runId).reduce((a, e) => a + (Number(e.cost_usd) || 0), 0).toFixed(6)
+    : before.totalCostUsd;
+  if (spentBefore >= budgetUsd) {
+    throw new BudgetExceededError(`Arena 예산 상한 도달: 누적 $${spentBefore.toFixed(4)} ≥ 상한 $${budgetUsd.toFixed(2)} (scope=${budgetScope})`);
   }
   const payload = { model, messages, max_tokens: Math.max(64, Math.min(8192, Number(maxTokens) || 3000)) };
   if (typeof temperature === 'number') payload.temperature = temperature;
@@ -108,19 +113,21 @@ export async function callArena({
   const usage = json.usage || {};
   const cost = Number.isFinite(Number(usage.cost)) ? Number(usage.cost) : 0;
   const cumulative = +(before.totalCostUsd + cost).toFixed(6);
+  const budgetUsed = +(spentBefore + cost).toFixed(6);
   const entry = {
     ts: new Date().toISOString(), tag, run_id: runId,
     requested_model: model, returned_model: json.model || model, status, attempts,
     finish_reason: choice.finish_reason || null,
     prompt_tokens: usage.prompt_tokens ?? null, completion_tokens: usage.completion_tokens ?? null,
     reasoning_tokens: usage.completion_tokens_details?.reasoning_tokens ?? null,
-    cost_usd: cost, cumulative_usd: cumulative, budget_cap_usd: budgetUsd, budget_remaining_usd: +(budgetUsd - cumulative).toFixed(6),
+    cost_usd: cost, cumulative_usd: cumulative, budget_cap_usd: budgetUsd, budget_remaining_usd: +(budgetUsd - budgetUsed).toFixed(6),
+    budget_scope: budgetScope, budget_used_usd: budgetUsed,
     content_chars: content.length,
   };
   if (ledgerPath) {
     await mkdir(path.dirname(ledgerPath), { recursive: true });
     await appendFile(ledgerPath, JSON.stringify(entry) + '\n');
-    if (cumulative > budgetUsd) throw new BudgetExceededError(`Arena 예산 초과: 누적 $${cumulative.toFixed(4)} > 상한 $${budgetUsd}`);
+    if (budgetUsed > budgetUsd) throw new BudgetExceededError(`Arena 예산 초과: 누적 $${budgetUsed.toFixed(4)} > 상한 $${budgetUsd}`);
   }
   return { content, usage, cost, cumulative, model: json.model || model, finishReason: choice.finish_reason || null, entry };
 }

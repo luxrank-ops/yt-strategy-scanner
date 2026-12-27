@@ -92,3 +92,18 @@ node src/loop-scan.mjs --scan-loop 4   # IS 내부 WF 전용 무작위 변이 �
 - 0토큰 프리체크: 스냅샷·시세·main SHA가 지난 실행과 같으면 evolve 생략.
 - Arena 비용은 `arena_budget_usd`(기본 1.0, 최대 5.0)로 제한. 결과는 artifact 업로드 + 변경 시 **Draft PR**만 생성(자동 머지·배포 없음).
 - **이 워크플로는 PR이 main에 머지된 뒤에야 스케줄이 활성화된다.** 머지 전에도 Actions 탭에서 수동 실행(workflow_dispatch) 가능.
+
+## 7. 분봉 단타(5·15분봉 + MTF) 모듈 (2026-12-27)
+Yahoo Finance 공개 분봉(5m·15m 60거래일, 1m 8거래일, 일봉 2년)으로 **단일 5분봉 2종·15분봉 2종·혼합(MTF) 3종** 단타 매매법을 실측 검증한다(실주문 0 · Draft PR 전용 · Arena 예산 상한 $2.50).
+
+```bash
+node src/fetch-intraday.mjs --sleep 300      # data/intraday/intraday-{5m,15m,1m,1d}.json (16종목: KR 8·US 8 + 지수 2)
+node src/run-intraday-mtf.mjs --mc-runs 1000 # 21 테스트(7전략 × ALL/KR/US) → out/intraday-mtf-results.json
+node src/build-intraday-report.mjs           # out/intraday-mtf-report-2026-12-27.md
+```
+
+- 전략: `S5-1` EMA 9/21 눌림+거래량 재점화 · `S5-2` VWAP 돌파 리테스트 · `S15-1` 오전 BB 스퀴즈/박스 돌파 · `S15-2` 장초반 ORB · `MTF-1` 15m 방향+5m 눌림 · `MTF-2` 15m+5m+**1m 청산**(참고 전용, 8거래일) · `MTF-3` 일봉 추세+5m 당일 돌파. (3분봉은 Yahoo 무료 API 미지원 → MTF-1은 15m+5m)
+- 규약: 신호=i봉 종가 확정(과거만) → 체결=i+1봉 시가, 당일 마지막 봉 강제청산(Zero-Overnight), `targetPct ≥ 1.2%` 최소 목표 필터, 비용 KR 왕복 0.41%·US 0.23%(+슬리피지 2배·총비용 2배 스트레스), 70/30 워크포워드(ALL 합집합 달력 고정)·OOS 3폴드·진입일 클러스터 MC 1,000회·귀무가설 중심화 클러스터 p → BH-FDR 18검정·랜덤 진입 베이스라인.
+- 파라미터: `out/intraday-mtf-params.json` (Arena 설계 1차 합의값 — OOS 미열람 상태에서 사전 고정).
+- 결과(2026-12-27): 21/21 **QUARANTINE**(ADOPT 0·HOLD 0) — 비용 전후 모두 유의한 양(+) 엣지 미확인. 상세는 [`out/intraday-mtf-report-2026-12-27.md`](./out/intraday-mtf-report-2026-12-27.md).
+- Arena: `src/intraday-arena.mjs` (`--mode design|audit|verify|budget`, `budgetScope='run'`, 이 작업 12회 $1.6751 / 상한 $2.50, ledger.jsonl 기록).
