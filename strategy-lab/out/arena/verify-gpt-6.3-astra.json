@@ -1,0 +1,10 @@
+{
+ "model": "gpt-6.3-astra",
+ "cost": 0.034283999999999995,
+ "finishReason": "stop",
+ "parsed": {
+  "findings": [],
+  "verdict": "ok",
+  "summary": "제공 데이터 기준 잔존 blocking 문제 없음. FDR 통과 0건·홀드아웃 표본 부족 120건은 HOLD/QUARANTINE 및 실노출 0으로 적절히 통제됨. 검증 체계 승인과 전략 수익성 검증은 별개이며 실전 채택은 불가."
+ }
+}

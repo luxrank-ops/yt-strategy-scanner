@@ -1,0 +1,8 @@
+{
+ "model": "claude-opus-5-6",
+ "cost": 0.136166,
+ "finishReason": "length",
+ "parsed": {
+  "raw": "{\"findings\":[{\"severity\":\"critical\",\"area\":\"audit\",\"code\":\"TEXT_PARAM_CONTRADICTION_MISSED\",\"finding\":\"본문 규칙과 실행 파라미터의 모순을 잡는 규칙이 없다. OBV 100일 신고치 전략(81p7l)은 본문에 가격 손절이 없고 OBV 최저치 이탈로 청산하는데, 파라미터는 손절 10%·목표 20/30%다. 200일선 필터도 PRICE_NEAR_MA20으로 바뀌었는데 감사 코드는 0건이다. 거꾸로 윌리엄스 %R(jgtcu)도 손절 없는 강세 추종인데 손절 1%와 RSI 5~10으로 저장됐고, 이 모순을 직접 가리키는 코드가 없다.\",\"fix\":\"PARAM_TEXT_CONFLICT(critical)를 신설한다. 본문에서 손절 유무, 청산 방식, 이평 기간, 추세/역추세 방향을 추출해 파라미터와 대조하고, 불일치하면 백테스트와 순위에서 제외한다.\"},{\"severity\":\"critical\",\"area\":\"audit\",\"code\":\"CORE_INDICATOR_NOT_EXECUTABLE\",\"finding\":\"MACD, 슈퍼트렌드, OBV, 윌리"
+ }
+}
