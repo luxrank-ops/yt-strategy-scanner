@@ -1,0 +1,1706 @@
+{
+ "schemaVersion": "1.0.0",
+ "generatedAt": "2026-12-27T11:51:47.226Z",
+ "asOf": "2026-12-27",
+ "purpose": "라이브 보관함 120개 매매법 정리 후보 목록 — 사용자 승인용. 이 파일은 아무것도 삭제하지 않는다.",
+ "basis": "strategy-lab/out/baseline-2026-12-27/grade-ledger.json (2026-12-27 120개 전수 실측: ADOPT 0·HOLD 23·QUARANTINE 97, 고유 거래열 16개) + 2026-12-27 진화 루프(1~6차) 검증 결과",
+ "backupSnapshotPath": "strategy-lab/out/backups/strategies-snapshot-2026-12-27.json",
+ "backupSnapshotSha256": "28561855636d2a7f7925d1e69de83b89eadd6acb6f9f8e52d8b503467cb68be2",
+ "originalSnapshotPath": "strategy-lab/data/strategies-snapshot-2026-12-27.json",
+ "liveStorageCountAtGeneration": 120,
+ "summary": {
+  "total": 120,
+  "keepCount": 16,
+  "deleteCount": 104,
+  "duplicateCount": 104,
+  "deadSignalCount": 75,
+  "quarantineCount": 97,
+  "holdCount": 23,
+  "keepHold": 10,
+  "keepUniqueQuarantine": 6,
+  "adoptCount": 0,
+  "liveServerCountObserved": 120
+ },
+ "reasonLegend": {
+  "HOLD_UNIQUE_GROUP_REPRESENTATIVE": "고유 거래열 그룹의 대표 HOLD — 유지(관찰 전용, 실노출 0)",
+  "UNIQUE_RULE_QUARANTINE_ARCHIVE": "고유 거래열 그룹의 유일한 대표 QUARANTINE — 규칙 보존용 유지(실노출 0), 원하면 삭제 가능",
+  "DUPLICATE_EXACT": "다른 유지 전략과 거래열이 완전히 동일한 중복 — 삭제 권장"
+ },
+ "keep": [
+  {
+   "id": "st_1798362792144_0rhyf",
+   "name": "스토캐스틱 RSI 65 돌파 매매법",
+   "category": "RSI/과매도",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 6,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(16개)의 유일한 대표 — 격리(QUARANTINE, 점수 6) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 16,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 18,
+    "wfWinRatePct": 22.2,
+    "wfProfitFactor": 0.84,
+    "wfExpectancyR": -0.13,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362775788_10uqf",
+   "name": "100일 MFI 돌파 스윙 전략",
+   "category": "RSI/과매도",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 19.2,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(26개)의 유일한 대표 — 격리(QUARANTINE, 점수 19.2) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 26,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 26,
+    "wfWinRatePct": 30.8,
+    "wfProfitFactor": 1.03,
+    "wfExpectancyR": 0.064,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362699393_rwww9",
+   "name": "200일선 장대양봉 스윙 전략",
+   "category": "RSI/과매도",
+   "status": "HOLD",
+   "grade": "C",
+   "score": 52.4,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(2개)의 대표 — 하드 차단 0·HOLD(점수 52.4·등급 C). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 2,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 25,
+    "wfWinRatePct": 56,
+    "wfProfitFactor": 1.69,
+    "wfExpectancyR": 0.107,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362679579_aiv3l",
+   "name": "거꾸로 이격도 매매법",
+   "category": "RSI/과매도",
+   "status": "HOLD",
+   "grade": "B",
+   "score": 75.4,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(1개)의 대표 — 하드 차단 0·HOLD(점수 75.4·등급 B). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 57,
+    "wfWinRatePct": 52.6,
+    "wfProfitFactor": 1.75,
+    "wfExpectancyR": 0.192,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362658104_y119q",
+   "name": "200일 엔벨로프 돌파 스윙 매매법",
+   "category": "RSI/과매도",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 23.8,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(1개)의 유일한 대표 — 격리(QUARANTINE, 점수 23.8) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 25,
+    "wfWinRatePct": 40,
+    "wfProfitFactor": 1.19,
+    "wfExpectancyR": 0.012,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362636037_al6lw",
+   "name": "볼린저 밴드 상단 돌파 역발상 스윙 전략",
+   "category": "RSI/과매도",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 11,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(51개)의 유일한 대표 — 격리(QUARANTINE, 점수 11) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 51,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 24,
+    "wfWinRatePct": 25,
+    "wfProfitFactor": 0.86,
+    "wfExpectancyR": -0.097,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798362582262_gokaw",
+   "name": "150일 거래량 평균선 돌파 전략",
+   "category": "RSI/과매도",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 26.2,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(1개)의 유일한 대표 — 격리(QUARANTINE, 점수 26.2) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 32,
+    "wfWinRatePct": 37.5,
+    "wfProfitFactor": 1.18,
+    "wfExpectancyR": 0.039,
+    "holdoutSwitchTrades": 4
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hq97uui38i",
+   "name": "패트릭 닐 박스권 매매전략",
+   "category": "기타",
+   "status": "HOLD",
+   "grade": "C",
+   "score": 53.8,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(8개)의 대표 — 하드 차단 0·HOLD(점수 53.8·등급 C). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 8,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 30,
+    "wfWinRatePct": 53.3,
+    "wfProfitFactor": 1.62,
+    "wfExpectancyR": 0.101,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_1798222978302_eulhd",
+   "name": "시초가 및 단기 조건검색식 매매전략",
+   "category": "⚡ 단타 매매법",
+   "status": "HOLD",
+   "grade": "A",
+   "score": 84.5,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(2개)의 대표 — 하드 차단 0·HOLD(점수 84.5·등급 A). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 2,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 25,
+    "wfWinRatePct": 44,
+    "wfProfitFactor": 2.11,
+    "wfExpectancyR": 0.548,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_guide_32_58j47",
+   "name": "데이비드 폴 MACD 매매법",
+   "category": "눌림목/스윙",
+   "status": "HOLD",
+   "grade": "A",
+   "score": 97,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(4개)의 대표 — 하드 차단 0·HOLD(점수 97·등급 A). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 4,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 27,
+    "wfWinRatePct": 48.1,
+    "wfProfitFactor": 2.34,
+    "wfExpectancyR": 0.659,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_guide_14_jci6j",
+   "name": "마크 미너비니 VCP 돌파 매매전략",
+   "category": "눌림목/스윙",
+   "status": "QUARANTINE",
+   "grade": "QUARANTINE",
+   "score": 6.3,
+   "reasonCode": "UNIQUE_RULE_QUARANTINE_ARCHIVE",
+   "reason": "고유 거래열 그룹(2개)의 유일한 대표 — 격리(QUARANTINE, 점수 6.3) 상태. 실노출 0, 규칙 자체는 고유하므로 보존용(사용자가 원하면 함께 삭제 가능).",
+   "groupSize": 2,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 11,
+    "wfWinRatePct": 36.4,
+    "wfProfitFactor": 0.47,
+    "wfExpectancyR": -0.241,
+    "holdoutSwitchTrades": 6
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hrihnz9sah",
+   "name": "올리버 켈 이평선 돌파 매매법",
+   "category": "단타/돌파",
+   "status": "HOLD",
+   "grade": "B",
+   "score": 64.6,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(2개)의 대표 — 하드 차단 0·HOLD(점수 64.6·등급 B). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 2,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 31,
+    "wfWinRatePct": 54.8,
+    "wfProfitFactor": 1.59,
+    "wfExpectancyR": 0.139,
+    "holdoutSwitchTrades": 1
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hrft9enl1h",
+   "name": "톰드마크 하이킨아시 단타 매매법",
+   "category": "단타/돌파",
+   "status": "HOLD",
+   "grade": "B",
+   "score": 75.3,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(1개)의 대표 — 하드 차단 0·HOLD(점수 75.3·등급 B). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 25,
+    "wfWinRatePct": 56,
+    "wfProfitFactor": 1.99,
+    "wfExpectancyR": 0.2,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hr1kns3xh0",
+   "name": "임마누엘 200일선 & 22일선 스퀴즈 매매법",
+   "category": "단타/돌파",
+   "status": "HOLD",
+   "grade": "A",
+   "score": 99,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(1개)의 대표 — 하드 차단 0·HOLD(점수 99·등급 A). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 45,
+    "wfWinRatePct": 51.1,
+    "wfProfitFactor": 2.29,
+    "wfExpectancyR": 0.462,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hqpzf5fa04",
+   "name": "제임스 벤틀리 엔벨로프·RSI 평균회귀 매매법",
+   "category": "RSI/과매도",
+   "status": "HOLD",
+   "grade": "A",
+   "score": 97.5,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(1개)의 대표 — 하드 차단 0·HOLD(점수 97.5·등급 A). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 25,
+    "wfWinRatePct": 56,
+    "wfProfitFactor": 2.61,
+    "wfExpectancyR": 0.658,
+    "holdoutSwitchTrades": 2
+   },
+   "exposureWeight": 0
+  },
+  {
+   "id": "st_my1hqee68nt15",
+   "name": "쿨라마기 이평선 매매전략",
+   "category": "단타/돌파",
+   "status": "HOLD",
+   "grade": "B",
+   "score": 72.2,
+   "reasonCode": "HOLD_UNIQUE_GROUP_REPRESENTATIVE",
+   "reason": "고유 거래열 그룹(1개)의 대표 — 하드 차단 0·HOLD(점수 72.2·등급 B). 실노출은 0(보류)이고 관찰·재검증용으로만 유지.",
+   "groupSize": 1,
+   "tradeStreamSignature": null,
+   "metrics": {
+    "wfOosTrades": 32,
+    "wfWinRatePct": 56.3,
+    "wfProfitFactor": 1.87,
+    "wfExpectancyR": 0.15,
+    "holdoutSwitchTrades": 1
+   },
+   "exposureWeight": 0
+  }
+ ],
+ "deleteCandidates": [
+  {
+   "id": "st_1798362783989_81p7l",
+   "name": "OBV 100일 신고치 돌파 스윙 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362745764_qd0na",
+   "name": "원조 CCI 4시간봉 돌파 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362728193_d57o9",
+   "name": "켈트너 채널 150일 돌파 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362651470_upbzl",
+   "name": "200일 스토캐스틱 추세 추종 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362610359_1fphd",
+   "name": "골든크로스 1% 확인 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798227308194_1p3cm",
+   "name": "차트제로 역발상 RSI 강도 추종 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222957639_wdhv4",
+   "name": "세계 1등 스캘퍼 단타 매매전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222938468_tyjz8",
+   "name": "차트슈타인 3가지 단타 매매 공식",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222919910_iddy4",
+   "name": "스퀴즈모멘텀 5분봉 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222898886_hy6w3",
+   "name": "대만 스캘퍼 더블웨이브 3분봉 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222889810_2agrr",
+   "name": "파라볼릭SAR 3분봉 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222881535_tmaar",
+   "name": "미확인 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222877557_gjdn2",
+   "name": "하이킨아시·ADX·EMA 1분봉 단타 매매기법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222769374_pok00",
+   "name": "클로디 RSI 단타매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222487023_0kf7y",
+   "name": "5분봉 FVG 단타 기법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362792144_0rhyf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6,
+   "note": "대표 st_1798362792144_0rhyf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362766373_rk012",
+   "name": "느린 MACD 일봉 스윙 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362755990_0f10t",
+   "name": "100일 DMI 추종 일봉 스윙 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362737951_4d9ls",
+   "name": "피보나치 돌파 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362687674_0ufn6",
+   "name": "일목균형표 구름대 돌파 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362668550_jgtcu",
+   "name": "거꾸로 윌리엄스 %R 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362643324_9gv4p",
+   "name": "넓은 슈퍼트렌드 일봉 백테스트 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222868272_jl3ix",
+   "name": "ICT 노하우 알고리즘 분석 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222857407_y5pcb",
+   "name": "박스권 매매의 기본 개념 원리",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222752148_pvxf1",
+   "name": "RSI 창시자 트레이딩 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_35_qzdoe",
+   "name": "알렉스 RSI 연습용 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_34_9lo4i",
+   "name": "타미 카바즈 뉴 볼린저밴드 전략 (미확인)",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_33_92wob",
+   "name": "셰이황 연속 VWAP 매매전략",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_27_nyax9",
+   "name": "아난드 에너지 이평선 매매전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_26_umkql",
+   "name": "마시 이평선 리본 매매전략",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_25_08x9g",
+   "name": "테스타 정배열 눌림목 매매법",
+   "category": "눌림목/스윙",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_22_vc596",
+   "name": "디아 쿠라나 차크라밴드 매매법",
+   "category": "돌파/모멘텀",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_21_j88xa",
+   "name": "레이너 테오 이동평균선 눌림목 매매 연습 규칙",
+   "category": "눌림목/스윙",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_20_aumcl",
+   "name": "브랜도 스퀴즈 모멘텀 매매법(예시)",
+   "category": "돌파/모멘텀",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_18_h5wns",
+   "name": "하이킨아시 캔들 색상 전환 매매법",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_16_0lv0q",
+   "name": "캐스퍼 돌파 매매법 (연습용 예시)",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_13_6r0ru",
+   "name": "영국 트레이더 CCI 이평선 매매법(학습용 예시)",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_08_q5h8m",
+   "name": "제이드캡 ICT 시장구조 매매법",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_07_9swoa",
+   "name": "터틀 트레이딩 추세추종 매매법",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_06_jp9up",
+   "name": "K 이평선 매매전략(연습용 예시)",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_01_7iztp",
+   "name": "존 볼린저 4가지 매매법 전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362775788_10uqf",
+   "underlyingStatus": "QUARANTINE",
+   "score": 19.2,
+   "note": "대표 st_1798362775788_10uqf와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrr7sym83m",
+   "name": "쉐이 황 패스트 VWAP 매매전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362699393_rwww9",
+   "underlyingStatus": "HOLD",
+   "score": 52.4,
+   "note": "대표 st_1798362699393_rwww9와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798362622271_c26k3",
+   "name": "TRIX 세기 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223076992_h8pbs",
+   "name": "미확인 트레이딩뷰 지표 스캘핑 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223066166_cf4rl",
+   "name": "빅토리아 1분봉 스캘핑 트렌드 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223057934_6vxr9",
+   "name": "일목균형표 1분봉 스캘핑 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223050351_yj7zv",
+   "name": "미래 가격 예측 지표 활용 단타 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223042694_kmfdv",
+   "name": "마하세븐 초단타 스캘핑 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223034200_p3pgw",
+   "name": "하이킨 파워 볼린저 밴드 5분봉 스캘핑",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223028292_aeich",
+   "name": "이동평균선 두개와 스퀴즈 플레이 단타",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223020158_kz1eu",
+   "name": "Marci Silfrain 가짜돌파 단타매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223012641_lsrul",
+   "name": "인도 천재 트레이더 볼린저 밴드 단타매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798223005325_hagd5",
+   "name": "이탈리아 투자천재 이동평균선 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222998543_zappe",
+   "name": "차트슈타인 델타거래량 데이트레이딩 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222988673_oyk4d",
+   "name": "차트 보는 방법 기초 총정리 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222968423_ruk8a",
+   "name": "랜스 브라이스테인 이지밴드 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222948083_76lmn",
+   "name": "캐시 린의 기관 오더플로우 및 프리마켓 체크리스트 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222929173_oka8s",
+   "name": "셀리아 듀퐁 박스권 지지저항 단타매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222909885_a62ol",
+   "name": "타니샤 가르그 5분봉 스캘핑 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222846283_szc70",
+   "name": "ABC 무손실 단타 추세매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222835087_huho2",
+   "name": "일목균형표 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222826434_05dzt",
+   "name": "일목균형표와 가이드 구름 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222817111_j5fmd",
+   "name": "차트슈타인 RSI 및 이동평균 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222806770_kf5ak",
+   "name": "후지모토 시게루 MACD RSI 단타매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222797416_qsvy8",
+   "name": "RSI 다이버전스 볼린저밴드 단타 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222787584_n34f2",
+   "name": "이스라엘 천재의 MACD 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222776541_56oi0",
+   "name": "미국 천재 MACD 5분봉 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222760701_f2pd7",
+   "name": "영국 천재 트레이더 RSI 다이버전스 단타법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222748062_f821s",
+   "name": "뉴 볼린저밴드 5분봉 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222738806_kau75",
+   "name": "볼린저밴드 초단타 매매기법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222730555_puqu0",
+   "name": "볼린저밴드 추세 및 역추세 결합 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222719582_huxxv",
+   "name": "BNF 볼린저밴드 단타 및 돌파 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222709342_0nu7s",
+   "name": "볼린저밴드 3개 활용 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222698794_8o3g5",
+   "name": "마시 리본 5분봉 및 1분봉 이동평균선 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222689053_1y4i4",
+   "name": "21 이동평균선 5분 단타 매매법",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_1798222679616_290fd",
+   "name": "MIT 천재 트레이더 이동평균 단타 전략",
+   "category": "⚡ 단타 매매법",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_36_w02b1",
+   "name": "로스 카메론 RSI + MACD 결합 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_31_btvug",
+   "name": "스티븐 호드 CCI 매매법",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_30_h2fam",
+   "name": "무쿨 VWAP 매매법",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_28_t5yfn",
+   "name": "마르시 돌파 매매법(연습용)",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_24_mjk84",
+   "name": "아담쿠 트리플 이동평균 예시 전략",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_23_fiuqc",
+   "name": "데이브 구조선 단타 매매전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_19_tmg82",
+   "name": "나즈리 칸 VWAP 매매전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_17_ksmer",
+   "name": "프레스턴 DMI 매매전략",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_15_z6z9b",
+   "name": "숀 솔라노 앵커드 VWAP 매매법",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_12_83xxs",
+   "name": "캐시리엔 더블 볼린저 매매법 (연습용 예시)",
+   "category": "추세/이평선",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_11_1x0c6",
+   "name": "하버드 RSI 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_10_45r8f",
+   "name": "앤드류 MACD 매매전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_09_467tu",
+   "name": "임마누엘 2개 이평선 스퀴즈 매매전략",
+   "category": "눌림목/스윙",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_05_xgbzn",
+   "name": "타니샤 5분봉 캔들 및 지지저항 스캘핑",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_04_24wh6",
+   "name": "하이킨아시 5분봉 추세 및 채널 매매법",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_03_olo4x",
+   "name": "라프 슈퍼트렌드 5분봉 단타",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798362636037_al6lw",
+   "underlyingStatus": "QUARANTINE",
+   "score": 11,
+   "note": "대표 st_1798362636037_al6lw와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrqncdi7od",
+   "name": "스티븐 덕스 캔들 지지저항 및 박스 돌파 전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrnph90txw",
+   "name": "캐시 리엔의 20일/50일 이평선 추세 매매법",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hr6wz3xd2o",
+   "name": "아르띠 카운트 이평 매매전략",
+   "category": "눌림목/스윙",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hr5p0306ee",
+   "name": "존 볼린저의 스퀴즈 돌파 및 추세 추종 전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hqxmu69g22",
+   "name": "테스타 3개 이동평균선 추세 매매 전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hqrvx3sjf1",
+   "name": "래리 윌리엄스 고점 돌파 매매법",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hqlbej2xl5",
+   "name": "데이비드폴 MACD 매매법",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hq97uui38i",
+   "underlyingStatus": "HOLD",
+   "score": 53.8,
+   "note": "대표 st_my1hq97uui38i와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_29_8v0cc",
+   "name": "톰드마크 하이킨아시 5분봉 단타 전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_1798222978302_eulhd",
+   "underlyingStatus": "HOLD",
+   "score": 84.5,
+   "note": "대표 st_1798222978302_eulhd와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrv45c68u7",
+   "name": "데이비드 존스 반전 RSI 매매전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_guide_32_58j47",
+   "underlyingStatus": "HOLD",
+   "score": 97,
+   "note": "대표 st_guide_32_58j47와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrnga2e7ra",
+   "name": "제시 리버모어 3대 지표 추세 매매법",
+   "category": "눌림목/스윙",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_guide_32_58j47",
+   "underlyingStatus": "HOLD",
+   "score": 97,
+   "note": "대표 st_guide_32_58j47와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hqb3rajw2a",
+   "name": "가브리엘 RSI 매매전략",
+   "category": "RSI/과매도",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_guide_32_58j47",
+   "underlyingStatus": "HOLD",
+   "score": 97,
+   "note": "대표 st_guide_32_58j47와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_guide_02_s8me5",
+   "name": "래리 윌리엄스 변동성 돌파 전략",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_guide_14_jci6j",
+   "underlyingStatus": "QUARANTINE",
+   "score": 6.3,
+   "note": "대표 st_guide_14_jci6j와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  },
+  {
+   "id": "st_my1hrae9gk555",
+   "name": "제이던 거래량 강도 매매법",
+   "category": "단타/돌파",
+   "reasonCode": "DUPLICATE_EXACT",
+   "duplicateOf": "st_my1hrihnz9sah",
+   "underlyingStatus": "HOLD",
+   "score": 64.6,
+   "note": "대표 st_my1hrihnz9sah와 동일 거래열(같은 신호·같은 체결). 보관함에서 중복 제거 대상."
+  }
+ ],
+ "groupSummary": [
+  {
+   "representativeId": "st_1798362792144_0rhyf",
+   "representativeName": "스토캐스틱 RSI 65 돌파 매매법",
+   "status": "QUARANTINE",
+   "score": 6,
+   "groupSize": 16,
+   "keepCount": 1,
+   "deleteCount": 15,
+   "memberIds": [
+    "st_1798362792144_0rhyf",
+    "st_1798362783989_81p7l",
+    "st_1798362745764_qd0na",
+    "st_1798362728193_d57o9",
+    "st_1798362651470_upbzl",
+    "st_1798362610359_1fphd",
+    "st_1798227308194_1p3cm",
+    "st_1798222957639_wdhv4",
+    "st_1798222938468_tyjz8",
+    "st_1798222919910_iddy4",
+    "st_1798222898886_hy6w3",
+    "st_1798222889810_2agrr",
+    "st_1798222881535_tmaar",
+    "st_1798222877557_gjdn2",
+    "st_1798222769374_pok00",
+    "st_1798222487023_0kf7y"
+   ]
+  },
+  {
+   "representativeId": "st_1798362775788_10uqf",
+   "representativeName": "100일 MFI 돌파 스윙 전략",
+   "status": "QUARANTINE",
+   "score": 19.2,
+   "groupSize": 26,
+   "keepCount": 1,
+   "deleteCount": 25,
+   "memberIds": [
+    "st_1798362775788_10uqf",
+    "st_1798362766373_rk012",
+    "st_1798362755990_0f10t",
+    "st_1798362737951_4d9ls",
+    "st_1798362687674_0ufn6",
+    "st_1798362668550_jgtcu",
+    "st_1798362643324_9gv4p",
+    "st_1798222868272_jl3ix",
+    "st_1798222857407_y5pcb",
+    "st_1798222752148_pvxf1",
+    "st_guide_35_qzdoe",
+    "st_guide_34_9lo4i",
+    "st_guide_33_92wob",
+    "st_guide_27_nyax9",
+    "st_guide_26_umkql",
+    "st_guide_25_08x9g",
+    "st_guide_22_vc596",
+    "st_guide_21_j88xa",
+    "st_guide_20_aumcl",
+    "st_guide_18_h5wns",
+    "st_guide_16_0lv0q",
+    "st_guide_13_6r0ru",
+    "st_guide_08_q5h8m",
+    "st_guide_07_9swoa",
+    "st_guide_06_jp9up",
+    "st_guide_01_7iztp"
+   ]
+  },
+  {
+   "representativeId": "st_1798362699393_rwww9",
+   "representativeName": "200일선 장대양봉 스윙 전략",
+   "status": "HOLD",
+   "score": 52.4,
+   "groupSize": 2,
+   "keepCount": 1,
+   "deleteCount": 1,
+   "memberIds": [
+    "st_1798362699393_rwww9",
+    "st_my1hrr7sym83m"
+   ]
+  },
+  {
+   "representativeId": "st_1798362679579_aiv3l",
+   "representativeName": "거꾸로 이격도 매매법",
+   "status": "HOLD",
+   "score": 75.4,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_1798362679579_aiv3l"
+   ]
+  },
+  {
+   "representativeId": "st_1798362658104_y119q",
+   "representativeName": "200일 엔벨로프 돌파 스윙 매매법",
+   "status": "QUARANTINE",
+   "score": 23.8,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_1798362658104_y119q"
+   ]
+  },
+  {
+   "representativeId": "st_1798362636037_al6lw",
+   "representativeName": "볼린저 밴드 상단 돌파 역발상 스윙 전략",
+   "status": "QUARANTINE",
+   "score": 11,
+   "groupSize": 51,
+   "keepCount": 1,
+   "deleteCount": 50,
+   "memberIds": [
+    "st_1798362636037_al6lw",
+    "st_1798362622271_c26k3",
+    "st_1798223076992_h8pbs",
+    "st_1798223066166_cf4rl",
+    "st_1798223057934_6vxr9",
+    "st_1798223050351_yj7zv",
+    "st_1798223042694_kmfdv",
+    "st_1798223034200_p3pgw",
+    "st_1798223028292_aeich",
+    "st_1798223020158_kz1eu",
+    "st_1798223012641_lsrul",
+    "st_1798223005325_hagd5",
+    "st_1798222998543_zappe",
+    "st_1798222988673_oyk4d",
+    "st_1798222968423_ruk8a",
+    "st_1798222948083_76lmn",
+    "st_1798222929173_oka8s",
+    "st_1798222909885_a62ol",
+    "st_1798222846283_szc70",
+    "st_1798222835087_huho2",
+    "st_1798222826434_05dzt",
+    "st_1798222817111_j5fmd",
+    "st_1798222806770_kf5ak",
+    "st_1798222797416_qsvy8",
+    "st_1798222787584_n34f2",
+    "st_1798222776541_56oi0",
+    "st_1798222760701_f2pd7",
+    "st_1798222748062_f821s",
+    "st_1798222738806_kau75",
+    "st_1798222730555_puqu0",
+    "st_1798222719582_huxxv",
+    "st_1798222709342_0nu7s",
+    "st_1798222698794_8o3g5",
+    "st_1798222689053_1y4i4",
+    "st_1798222679616_290fd",
+    "st_guide_36_w02b1",
+    "st_guide_31_btvug",
+    "st_guide_30_h2fam",
+    "st_guide_28_t5yfn",
+    "st_guide_24_mjk84",
+    "st_guide_23_fiuqc",
+    "st_guide_19_tmg82",
+    "st_guide_17_ksmer",
+    "st_guide_15_z6z9b",
+    "st_guide_12_83xxs",
+    "st_guide_11_1x0c6",
+    "st_guide_10_45r8f",
+    "st_guide_09_467tu",
+    "st_guide_05_xgbzn",
+    "st_guide_04_24wh6",
+    "st_guide_03_olo4x"
+   ]
+  },
+  {
+   "representativeId": "st_1798362582262_gokaw",
+   "representativeName": "150일 거래량 평균선 돌파 전략",
+   "status": "QUARANTINE",
+   "score": 26.2,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_1798362582262_gokaw"
+   ]
+  },
+  {
+   "representativeId": "st_my1hq97uui38i",
+   "representativeName": "패트릭 닐 박스권 매매전략",
+   "status": "HOLD",
+   "score": 53.8,
+   "groupSize": 8,
+   "keepCount": 1,
+   "deleteCount": 7,
+   "memberIds": [
+    "st_my1hq97uui38i",
+    "st_my1hrqncdi7od",
+    "st_my1hrnph90txw",
+    "st_my1hr6wz3xd2o",
+    "st_my1hr5p0306ee",
+    "st_my1hqxmu69g22",
+    "st_my1hqrvx3sjf1",
+    "st_my1hqlbej2xl5"
+   ]
+  },
+  {
+   "representativeId": "st_1798222978302_eulhd",
+   "representativeName": "시초가 및 단기 조건검색식 매매전략",
+   "status": "HOLD",
+   "score": 84.5,
+   "groupSize": 2,
+   "keepCount": 1,
+   "deleteCount": 1,
+   "memberIds": [
+    "st_1798222978302_eulhd",
+    "st_guide_29_8v0cc"
+   ]
+  },
+  {
+   "representativeId": "st_guide_32_58j47",
+   "representativeName": "데이비드 폴 MACD 매매법",
+   "status": "HOLD",
+   "score": 97,
+   "groupSize": 4,
+   "keepCount": 1,
+   "deleteCount": 3,
+   "memberIds": [
+    "st_guide_32_58j47",
+    "st_my1hrv45c68u7",
+    "st_my1hrnga2e7ra",
+    "st_my1hqb3rajw2a"
+   ]
+  },
+  {
+   "representativeId": "st_guide_14_jci6j",
+   "representativeName": "마크 미너비니 VCP 돌파 매매전략",
+   "status": "QUARANTINE",
+   "score": 6.3,
+   "groupSize": 2,
+   "keepCount": 1,
+   "deleteCount": 1,
+   "memberIds": [
+    "st_guide_14_jci6j",
+    "st_guide_02_s8me5"
+   ]
+  },
+  {
+   "representativeId": "st_my1hrihnz9sah",
+   "representativeName": "올리버 켈 이평선 돌파 매매법",
+   "status": "HOLD",
+   "score": 64.6,
+   "groupSize": 2,
+   "keepCount": 1,
+   "deleteCount": 1,
+   "memberIds": [
+    "st_my1hrihnz9sah",
+    "st_my1hrae9gk555"
+   ]
+  },
+  {
+   "representativeId": "st_my1hrft9enl1h",
+   "representativeName": "톰드마크 하이킨아시 단타 매매법",
+   "status": "HOLD",
+   "score": 75.3,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_my1hrft9enl1h"
+   ]
+  },
+  {
+   "representativeId": "st_my1hr1kns3xh0",
+   "representativeName": "임마누엘 200일선 & 22일선 스퀴즈 매매법",
+   "status": "HOLD",
+   "score": 99,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_my1hr1kns3xh0"
+   ]
+  },
+  {
+   "representativeId": "st_my1hqpzf5fa04",
+   "representativeName": "제임스 벤틀리 엔벨로프·RSI 평균회귀 매매법",
+   "status": "HOLD",
+   "score": 97.5,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_my1hqpzf5fa04"
+   ]
+  },
+  {
+   "representativeId": "st_my1hqee68nt15",
+   "representativeName": "쿨라마기 이평선 매매전략",
+   "status": "HOLD",
+   "score": 72.2,
+   "groupSize": 1,
+   "keepCount": 1,
+   "deleteCount": 0,
+   "memberIds": [
+    "st_my1hqee68nt15"
+   ]
+  }
+ ],
+ "safety": {
+  "liveDeleteExecuted": false,
+  "livePostExecuted": false,
+  "kvWrites": 0,
+  "note": "이 매니페스트 생성 과정에서 라이브 서버 쓰기(삭제·추가)는 한 번도 실행하지 않았습니다. 실제 삭제는 사용자가 백업을 확인한 뒤 scripts/cleanup-apply.mjs --apply 로 별도 실행해야 합니다."
+ },
+ "apiSpec": {
+  "list": "GET https://yt-strategy-extractor.luxrank.workers.dev/api/strategies → { ok, strategies[120], storage:{count,bytes} }",
+  "delete": "DELETE https://yt-strategy-extractor.luxrank.workers.dev/api/strategies/:id → { ok, deleted:true, id, count } (id는 [A-Za-z0-9_-]{1,48})",
+  "addOrUpdate": "POST /api/strategies 본문 { strategy:{...}, id?:string, duplicatePolicy?:\"warn\"|\"rejectExact\"|\"allow\" } — 같은 id가 있으면 교체, 없으면 신규 추가(기존 항목은 잘리지 않음: 상한 무제한)",
+  "auth": "GET /api/auth/status — 2026-12-27 20:00 KST 실측 { enabled:false, unlocked:true }. 보안 잠금이 켜지면 비GET 요청은 JWT 인증 필요.",
+  "backup": "먼저 strategy-lab/out/backups/strategies-snapshot-2026-12-27.json(sha256 28561855636d2a7f7925d1e69de83b89eadd6acb6f9f8e52d8b503467cb68be2)와 GET /api/strategies 응답을 저장한 뒤 진행하세요."
+ },
+ "reviewScript": "strategy-lab/scripts/cleanup-apply.mjs (기본 dry-run, --apply 시에만 실제 DELETE)",
+ "recommendedExecutor": "사용자 승인 후 메인 에이전트 또는 사용자가 직접 실행"
+}

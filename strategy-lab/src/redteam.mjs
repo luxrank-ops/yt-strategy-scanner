@@ -14,7 +14,7 @@ export function lookaheadViolations(trades) {
   return bad;
 }
 
-export function redTeamGate({ upgradedOos, upgradedIs, upgradedTrades, wfSummary, mc, stressOos, baselineOos, fdrQ = null, holdoutPolicyTrades = null }) {
+export function redTeamGate({ upgradedOos, upgradedIs, upgradedTrades, wfSummary, mc, stressOos, baselineOos, fdrQ = null, holdoutPolicyTrades = null, holdoutExpectancyR = null, holdoutProfitFactor = null }) {
   const blockers = [];
   const warnings = [];
   const checks = [];
@@ -68,6 +68,14 @@ export function redTeamGate({ upgradedOos, upgradedIs, upgradedTrades, wfSummary
   // 10) 독립 홀드아웃(70/30, 국면 스위치 적용 후) 표본 — soft(보류)
   const hN = holdoutPolicyTrades === null ? 0 : Number(holdoutPolicyTrades);
   push('HOLDOUT_SAMPLE_TOO_SMALL', hN >= GATE.minHoldoutPolicyTrades, `독립 홀드아웃(스위치 후) 거래 ${hN}건 (≥${GATE.minHoldoutPolicyTrades})`, true);
+  // 11) 독립 홀드아웃 수익성 — 2026-12-27 레드팀 지적 반영(표본이 최소치 이상일 때만 하드 차단)
+  if (hN >= GATE.minHoldoutPolicyTrades && holdoutExpectancyR !== null && holdoutExpectancyR !== undefined) {
+    push('HOLDOUT_EXPECTANCY_NONPOSITIVE', Number(holdoutExpectancyR) > GATE.minHoldoutExpectancyR, `독립 홀드아웃(스위치 후) 기대수익 ${holdoutExpectancyR}R (>${GATE.minHoldoutExpectancyR})`);
+  }
+  if (hN >= GATE.minHoldoutPolicyTrades && holdoutProfitFactor !== undefined && (holdoutExpectancyR !== null && holdoutExpectancyR !== undefined)) {
+    const hpf = holdoutProfitFactor === null ? null : Number(holdoutProfitFactor);
+    push('HOLDOUT_PF_LOW', hpf !== null && hpf >= GATE.minHoldoutProfitFactor, `독립 홀드아웃(스위치 후) PF ${hpf === null ? '미정의(무손실 표본)' : hpf} (≥${GATE.minHoldoutProfitFactor})`);
+  }
 
   // 경고
   if ((upgradedOos?.maxSymbolSharePct || 0) > GATE.maxSingleSymbolShare * 100) {

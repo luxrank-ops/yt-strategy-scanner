@@ -45,8 +45,9 @@
 | 수익 왜곡(단일 거래 이익기여) | > 40% | — |
 | 비용 스트레스(슬리피지 2배 PF) | ≤ 1.0 | — |
 | 워크포워드 양(+)폴드 비율 | < 50% | — |
-| 다중검정 BH-FDR q (120개 전략) | — | q > 0.05 |
+| 다중검정 BH-FDR q (진화 루프: **모든 테스트** = IS-WF 탐색 격자·변이 + 정식 후보 누적, 2026-12-27 강화) | — | q > 0.05 |
 | 독립 홀드아웃(국면 스위치 후) 거래 수 | — | < 8건 |
+| 독립 홀드아웃 수익성 (표본≥8일 때) | 기대수익 ≤ 0 또는 PF < 1.15 (HOLDOUT_EXPECTANCY_NONPOSITIVE / HOLDOUT_PF_LOW) | — |
 | 동일 거래열 중복 | — | 중복이면 대표 1개만 채택 후보 |
 
 - 판정: 하드 0·소프트 0 → **ADOPT**, 하드 0·소프트 ≥1 → **HOLD(보류, 실노출 0)**, 하드 ≥1 → **REJECT/격리**.
@@ -81,3 +82,4 @@
 
 ## 11. 변경 기록
 - 2026-12-27 v1.0: 최초 수립. Arena 1차 정적감사·방법론 레드팀 → 하드/소프트 분리, BH-FDR, 워크포워드 IS 내부 제한, 중복 거래열 통합, PF 미정의 처리, 감사 규칙 레지스트리/신규 3규칙 반영 → 2차 검증(양 모델 verdict ok·잔존 blocking 0).
+- 2026-12-27 v1.1 (진화 루프 6차): 4차 교차검증(양 모델 needs_fix) 지적 반영 — (1) 홀드아웃 수익성 하드 게이트 추가(표본≥8일 때), (2) BH-FDR 1차 가족을 **모든 테스트**(IS-WF 탐색 격자 1,480 + 무작위 변이 240 + 정식 후보 누적)로 확대(정식 후보만의 q는 `fdrQFormalOnly` 참고), (3) 몬테카를로를 **클러스터 부트스트랩(진입월)** 으로 교체(`monteCarloGate(..., {clusterBy:'entryMonth'})`), (4) 슬리피지 2배 스트레스를 거래당 +0.20%p로 정정, (5) `computeMetrics` 수익집중도 계산 버그 수정, (6) 확장 유니버스(37종목·5년)와 확장 시그널 DSL(`src/signals-v2.mjs`: TREND_PULLBACK·MACD_CROSS·BB_REVERSION·DONCHIAN_BREAKOUT·RSI_REVERSAL·SQUEEZE_BREAKOUT·MOMENTUM_52W·ENSEMBLE) 도입. 이 기준으로 루프 1~6 재판정 결과 ADOPT 0·HOLD 22·QUARANTINE 65.

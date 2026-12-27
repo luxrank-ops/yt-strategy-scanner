@@ -1,0 +1,127 @@
+{
+ "loop": 0,
+ "label": "baseline-120-strategies-11symbols-3y",
+ "generatedAt": "2026-12-27T10:16:20.808Z",
+ "sourceRunId": "evolve-2026-12-27101513",
+ "data": {
+  "pricesPath": "data/prices/prices-3y.json",
+  "priceRange": "3y",
+  "universeCount": 11,
+  "split": {
+   "isStartDate": "2024-10-24",
+   "isEndDate": "2026-05-04",
+   "oosStartDate": "2026-05-06",
+   "oosEndDate": "2026-12-24",
+   "isBars": 371,
+   "oosBars": 159,
+   "isRatio": 0.7
+  },
+  "snapshotHash": "c50a0a3172eec7e8f0bf89a6d2832a1136330c74a9ae8686f95981cdb15cbe4f"
+ },
+ "arena": {
+  "models": [
+   "claude-opus-5-6",
+   "gpt-6.3-astra"
+  ],
+  "calls": 8,
+  "costUsd": 0.770015,
+  "ledgerCumulativeUsd": 0.770015
+ },
+ "summary": {
+  "total": 120,
+  "counts": {
+   "ADOPT": 0,
+   "HOLD": 23,
+   "QUARANTINE": 97
+  },
+  "verdicts": {
+   "ADOPT": 0,
+   "HOLD": 23,
+   "KEEP_BASELINE": 0,
+   "REJECT": 97
+  },
+  "grades": {
+   "A": 8,
+   "B": 5,
+   "C": 10,
+   "QUARANTINE": 97
+  },
+  "fdrBelow": 0,
+  "mcPass": 7,
+  "duplicateStreams": 104,
+  "hardBlockerCounts": {
+   "OOS_EXPECTANCY_NONPOSITIVE": 69,
+   "OOS_PF_LOW": 95,
+   "MONTE_CARLO_LUCK": 97,
+   "OVERFIT_DEGRADATION": 97,
+   "COST_STRESS_FAIL": 95,
+   "FOLD_CONSISTENCY_LOW": 97
+  },
+  "softBlockerCounts": {
+   "MULTIPLE_TESTING_FDR": 120,
+   "HOLDOUT_SAMPLE_TOO_SMALL": 120,
+   "MONTE_CARLO_LUCK": 16,
+   "OVERFIT_DEGRADATION": 12
+  },
+  "pool": {
+   "holdoutAfterPolicy": {
+    "strategiesWithTrades": 120,
+    "totalTrades": 448,
+    "avgWinRatePct": 32.458,
+    "medianWinRatePct": 25,
+    "avgProfitFactor": 0.654,
+    "medianProfitFactor": 0.39,
+    "avgExpectancyR": -0.247,
+    "medianExpectancyR": -0.475,
+    "avgExpectancyPct": -1.814,
+    "medianExpectancyPct": -3.324,
+    "avgTotalReturnPct": -1.809,
+    "medianTotalReturnPct": -2.67,
+    "avgMddPct": -3.678,
+    "medianMddPct": -4.31,
+    "avgPayoffRatio": 1.231,
+    "positiveExpectancyStrategies": 21,
+    "pfAbove1Strategies": 19
+   },
+   "wfPooled": {
+    "strategiesWithTrades": 120,
+    "totalTrades": 2961,
+    "avgWinRatePct": 31.514,
+    "medianWinRatePct": 25,
+    "avgProfitFactor": 1.092,
+    "medianProfitFactor": 0.86,
+    "avgExpectancyR": 0.008,
+    "medianExpectancyR": -0.097,
+    "avgExpectancyPct": 0.053,
+    "medianExpectancyPct": -0.34,
+    "avgTotalReturnPct": 0.603,
+    "medianTotalReturnPct": -1.75,
+    "avgMddPct": -4.407,
+    "medianMddPct": -4.64,
+    "avgPayoffRatio": 2.372,
+    "positiveExpectancyStrategies": 51,
+    "pfAbove1Strategies": 51
+   },
+   "wfRepairedPolicyPooled": {
+    "strategiesWithTrades": 119,
+    "totalTrades": 5373,
+    "avgWinRatePct": 43.609,
+    "medianWinRatePct": 39,
+    "avgProfitFactor": 1.539,
+    "medianProfitFactor": 1.16,
+    "avgExpectancyR": 0.132,
+    "medianExpectancyR": 0.097,
+    "avgExpectancyPct": 0.936,
+    "medianExpectancyPct": 0.291,
+    "avgTotalReturnPct": 5.661,
+    "medianTotalReturnPct": 2.32,
+    "avgMddPct": -5.511,
+    "medianMddPct": -5.34,
+    "avgPayoffRatio": 1.682,
+    "positiveExpectancyStrategies": 63,
+    "pfAbove1Strategies": 63
+   }
+  }
+ },
+ "note": "기존 120개 매매법·11종목·3년 일봉 기준점(보존). 이번 진화 루프는 37종목·5년 확장 데이터에서 새 후보를 실측한다."
+}

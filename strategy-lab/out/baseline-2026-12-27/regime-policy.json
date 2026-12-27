@@ -1,0 +1,7454 @@
+{
+ "meta": {
+  "generatedAt": "2026-12-27T10:16:20.839Z",
+  "rule": "노출 = min(시장 게이트(상승장 100%·횡보장 75%·하락장 0%·고변동성 0%), 전략 적합성(IS 거래로 판정: SUITABLE 100%·NEUTRAL 50%·UNSUITABLE 0%))",
+  "marketGate": {
+   "BULL": 100,
+   "SIDEWAYS": 75,
+   "BEAR": 0,
+   "HIGH_VOLATILITY": 0
+  }
+ },
+ "policies": {
+  "st_1798362792144_0rhyf": {
+   "name": "스토캐스틱 RSI 65 돌파 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 62,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362783989_81p7l": {
+   "name": "OBV 100일 신고치 돌파 스윙 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 62,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362775788_10uqf": {
+   "name": "100일 MFI 돌파 스윙 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362766373_rk012": {
+   "name": "느린 MACD 일봉 스윙 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362755990_0f10t": {
+   "name": "100일 DMI 추종 일봉 스윙 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362745764_qd0na": {
+   "name": "원조 CCI 4시간봉 돌파 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362737951_4d9ls": {
+   "name": "피보나치 돌파 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362728193_d57o9": {
+   "name": "켈트너 채널 150일 돌파 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 62,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362699393_rwww9": {
+   "name": "200일선 장대양봉 스윙 전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 18,
+     "expectancyR": 0.744
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.544
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.283
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 22,
+     "expectancyR": -0.174,
+     "mddPct": -19.59,
+     "totalReturnPct": -14.53
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": 0.049,
+     "mddPct": -2.85,
+     "totalReturnPct": -0.14
+    },
+    "deltaExpectancyR": 0.223,
+    "deltaMddPct": 16.74
+   },
+   "walkForwardExcludedTrades": 13,
+   "walkForwardScaledTrades": 16
+  },
+  "st_1798362687674_0ufn6": {
+   "name": "일목균형표 구름대 돌파 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362679579_aiv3l": {
+   "name": "거꾸로 이격도 매매법",
+   "grade": "B",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 61,
+   "walkForwardScaledTrades": 19
+  },
+  "st_1798362668550_jgtcu": {
+   "name": "거꾸로 윌리엄스 %R 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362658104_y119q": {
+   "name": "200일 엔벨로프 돌파 스윙 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 51,
+   "walkForwardScaledTrades": 9
+  },
+  "st_1798362651470_upbzl": {
+   "name": "200일 스토캐스틱 추세 추종 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 62,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362643324_9gv4p": {
+   "name": "넓은 슈퍼트렌드 일봉 백테스트 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362636037_al6lw": {
+   "name": "볼린저 밴드 상단 돌파 역발상 스윙 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798362622271_c26k3": {
+   "name": "TRIX 세기 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798362610359_1fphd": {
+   "name": "골든크로스 1% 확인 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798362582262_gokaw": {
+   "name": "150일 거래량 평균선 돌파 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 42,
+   "walkForwardScaledTrades": 16
+  },
+  "st_1798227308194_1p3cm": {
+   "name": "차트제로 역발상 RSI 강도 추종 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_my1hq97uui38i": {
+   "name": "패트릭 닐 박스권 매매전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_1798223076992_h8pbs": {
+   "name": "미확인 트레이딩뷰 지표 스캘핑 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223066166_cf4rl": {
+   "name": "빅토리아 1분봉 스캘핑 트렌드 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223057934_6vxr9": {
+   "name": "일목균형표 1분봉 스캘핑 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223050351_yj7zv": {
+   "name": "미래 가격 예측 지표 활용 단타 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223042694_kmfdv": {
+   "name": "마하세븐 초단타 스캘핑 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223034200_p3pgw": {
+   "name": "하이킨 파워 볼린저 밴드 5분봉 스캘핑",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223028292_aeich": {
+   "name": "이동평균선 두개와 스퀴즈 플레이 단타",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223020158_kz1eu": {
+   "name": "Marci Silfrain 가짜돌파 단타매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223012641_lsrul": {
+   "name": "인도 천재 트레이더 볼린저 밴드 단타매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798223005325_hagd5": {
+   "name": "이탈리아 투자천재 이동평균선 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222998543_zappe": {
+   "name": "차트슈타인 델타거래량 데이트레이딩 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222988673_oyk4d": {
+   "name": "차트 보는 방법 기초 총정리 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222978302_eulhd": {
+   "name": "시초가 및 단기 조건검색식 매매전략",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 48,
+   "walkForwardScaledTrades": 6
+  },
+  "st_1798222968423_ruk8a": {
+   "name": "랜스 브라이스테인 이지밴드 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222957639_wdhv4": {
+   "name": "세계 1등 스캘퍼 단타 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222948083_76lmn": {
+   "name": "캐시 린의 기관 오더플로우 및 프리마켓 체크리스트 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222938468_tyjz8": {
+   "name": "차트슈타인 3가지 단타 매매 공식",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222929173_oka8s": {
+   "name": "셀리아 듀퐁 박스권 지지저항 단타매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222919910_iddy4": {
+   "name": "스퀴즈모멘텀 5분봉 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222909885_a62ol": {
+   "name": "타니샤 가르그 5분봉 스캘핑 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222898886_hy6w3": {
+   "name": "대만 스캘퍼 더블웨이브 3분봉 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222889810_2agrr": {
+   "name": "파라볼릭SAR 3분봉 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222881535_tmaar": {
+   "name": "미확인 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 62,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222877557_gjdn2": {
+   "name": "하이킨아시·ADX·EMA 1분봉 단타 매매기법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222868272_jl3ix": {
+   "name": "ICT 노하우 알고리즘 분석 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222857407_y5pcb": {
+   "name": "박스권 매매의 기본 개념 원리",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222846283_szc70": {
+   "name": "ABC 무손실 단타 추세매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222835087_huho2": {
+   "name": "일목균형표 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222826434_05dzt": {
+   "name": "일목균형표와 가이드 구름 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222817111_j5fmd": {
+   "name": "차트슈타인 RSI 및 이동평균 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222806770_kf5ak": {
+   "name": "후지모토 시게루 MACD RSI 단타매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222797416_qsvy8": {
+   "name": "RSI 다이버전스 볼린저밴드 단타 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222787584_n34f2": {
+   "name": "이스라엘 천재의 MACD 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222776541_56oi0": {
+   "name": "미국 천재 MACD 5분봉 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222769374_pok00": {
+   "name": "클로디 RSI 단타매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 0.468
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 1,
+     "expectancyR": -1.033
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.463
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 1.594
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 15,
+     "expectancyR": -0.078,
+     "mddPct": -8.11,
+     "totalReturnPct": -1.91
+    },
+    "after": {
+     "trades": 5,
+     "expectancyR": -0.236,
+     "mddPct": -2.94,
+     "totalReturnPct": -1.67
+    },
+    "deltaExpectancyR": -0.158,
+    "deltaMddPct": 5.17
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222760701_f2pd7": {
+   "name": "영국 천재 트레이더 RSI 다이버전스 단타법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222752148_pvxf1": {
+   "name": "RSI 창시자 트레이딩 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_1798222748062_f821s": {
+   "name": "뉴 볼린저밴드 5분봉 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222738806_kau75": {
+   "name": "볼린저밴드 초단타 매매기법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222730555_puqu0": {
+   "name": "볼린저밴드 추세 및 역추세 결합 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222719582_huxxv": {
+   "name": "BNF 볼린저밴드 단타 및 돌파 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222709342_0nu7s": {
+   "name": "볼린저밴드 3개 활용 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222698794_8o3g5": {
+   "name": "마시 리본 5분봉 및 1분봉 이동평균선 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222689053_1y4i4": {
+   "name": "21 이동평균선 5분 단타 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222679616_290fd": {
+   "name": "MIT 천재 트레이더 이동평균 단타 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_1798222487023_0kf7y": {
+   "name": "5분봉 FVG 단타 기법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 50,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_36_w02b1": {
+   "name": "로스 카메론 RSI + MACD 결합 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_35_qzdoe": {
+   "name": "알렉스 RSI 연습용 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_34_9lo4i": {
+   "name": "타미 카바즈 뉴 볼린저밴드 전략 (미확인)",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_33_92wob": {
+   "name": "셰이황 연속 VWAP 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_32_58j47": {
+   "name": "데이비드 폴 MACD 매매법",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 52,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_31_btvug": {
+   "name": "스티븐 호드 CCI 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_30_h2fam": {
+   "name": "무쿨 VWAP 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_29_8v0cc": {
+   "name": "톰드마크 하이킨아시 5분봉 단타 전략",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 48,
+   "walkForwardScaledTrades": 6
+  },
+  "st_guide_28_t5yfn": {
+   "name": "마르시 돌파 매매법(연습용)",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_27_nyax9": {
+   "name": "아난드 에너지 이평선 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_26_umkql": {
+   "name": "마시 이평선 리본 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_25_08x9g": {
+   "name": "테스타 정배열 눌림목 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_24_mjk84": {
+   "name": "아담쿠 트리플 이동평균 예시 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_23_fiuqc": {
+   "name": "데이브 구조선 단타 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_22_vc596": {
+   "name": "디아 쿠라나 차크라밴드 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_21_j88xa": {
+   "name": "레이너 테오 이동평균선 눌림목 매매 연습 규칙",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_20_aumcl": {
+   "name": "브랜도 스퀴즈 모멘텀 매매법(예시)",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_19_tmg82": {
+   "name": "나즈리 칸 VWAP 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_18_h5wns": {
+   "name": "하이킨아시 캔들 색상 전환 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_17_ksmer": {
+   "name": "프레스턴 DMI 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_16_0lv0q": {
+   "name": "캐스퍼 돌파 매매법 (연습용 예시)",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_15_z6z9b": {
+   "name": "숀 솔라노 앵커드 VWAP 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_14_jci6j": {
+   "name": "마크 미너비니 VCP 돌파 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 0,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 100,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.331
+    },
+    "SIDEWAYS": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 5,
+     "expectancyR": -0.836
+    },
+    "BEAR": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 3,
+     "expectancyR": 0.5
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 0.45
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 14,
+     "expectancyR": -0.154,
+     "mddPct": -5.34,
+     "totalReturnPct": -2.27
+    },
+    "after": {
+     "trades": 6,
+     "expectancyR": -0.025,
+     "mddPct": -2.59,
+     "totalReturnPct": 0.55
+    },
+    "deltaExpectancyR": 0.129,
+    "deltaMddPct": 2.75
+   },
+   "walkForwardExcludedTrades": 28,
+   "walkForwardScaledTrades": 4
+  },
+  "st_guide_13_6r0ru": {
+   "name": "영국 트레이더 CCI 이평선 매매법(학습용 예시)",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_12_83xxs": {
+   "name": "캐시리엔 더블 볼린저 매매법 (연습용 예시)",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_11_1x0c6": {
+   "name": "하버드 RSI 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_10_45r8f": {
+   "name": "앤드류 MACD 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_09_467tu": {
+   "name": "임마누엘 2개 이평선 스퀴즈 매매전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_08_q5h8m": {
+   "name": "제이드캡 ICT 시장구조 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_07_9swoa": {
+   "name": "터틀 트레이딩 추세추종 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_06_jp9up": {
+   "name": "K 이평선 매매전략(연습용 예시)",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_guide_05_xgbzn": {
+   "name": "타니샤 5분봉 캔들 및 지지저항 스캘핑",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_04_24wh6": {
+   "name": "하이킨아시 5분봉 추세 및 채널 매매법",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_03_olo4x": {
+   "name": "라프 슈퍼트렌드 5분봉 단타",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 44,
+   "walkForwardScaledTrades": 8
+  },
+  "st_guide_02_s8me5": {
+   "name": "래리 윌리엄스 변동성 돌파 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "BASE",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 0,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 100,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.331
+    },
+    "SIDEWAYS": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 5,
+     "expectancyR": -0.836
+    },
+    "BEAR": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 3,
+     "expectancyR": 0.5
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 0.45
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 14,
+     "expectancyR": -0.154,
+     "mddPct": -5.34,
+     "totalReturnPct": -2.27
+    },
+    "after": {
+     "trades": 6,
+     "expectancyR": -0.025,
+     "mddPct": -2.59,
+     "totalReturnPct": 0.55
+    },
+    "deltaExpectancyR": 0.129,
+    "deltaMddPct": 2.75
+   },
+   "walkForwardExcludedTrades": 28,
+   "walkForwardScaledTrades": 4
+  },
+  "st_guide_01_7iztp": {
+   "name": "존 볼린저 4가지 매매법 전략",
+   "grade": "QUARANTINE",
+   "exposureTier": "MID30",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 17,
+     "expectancyR": 1.314
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 11,
+     "expectancyR": -0.157
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 21,
+     "expectancyR": 0.676
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 26,
+     "expectancyR": -0.813,
+     "mddPct": -25.92,
+     "totalReturnPct": -25.92
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": -0.475,
+     "mddPct": -4.31,
+     "totalReturnPct": -2.67
+    },
+    "deltaExpectancyR": 0.338,
+    "deltaMddPct": 21.61
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 2
+  },
+  "st_my1hrqncdi7od": {
+   "name": "스티븐 덕스 캔들 지지저항 및 박스 돌파 전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hrr7sym83m": {
+   "name": "쉐이 황 패스트 VWAP 매매전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 18,
+     "expectancyR": 0.744
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.544
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 10,
+     "expectancyR": 0.283
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 22,
+     "expectancyR": -0.174,
+     "mddPct": -19.59,
+     "totalReturnPct": -14.53
+    },
+    "after": {
+     "trades": 4,
+     "expectancyR": 0.049,
+     "mddPct": -2.85,
+     "totalReturnPct": -0.14
+    },
+    "deltaExpectancyR": 0.223,
+    "deltaMddPct": 16.74
+   },
+   "walkForwardExcludedTrades": 13,
+   "walkForwardScaledTrades": 16
+  },
+  "st_my1hrv45c68u7": {
+   "name": "데이비드 존스 반전 RSI 매매전략",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 52,
+   "walkForwardScaledTrades": 8
+  },
+  "st_my1hrnph90txw": {
+   "name": "캐시 리엔의 20일/50일 이평선 추세 매매법",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hrnga2e7ra": {
+   "name": "제시 리버모어 3대 지표 추세 매매법",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 52,
+   "walkForwardScaledTrades": 8
+  },
+  "st_my1hrihnz9sah": {
+   "name": "올리버 켈 이평선 돌파 매매법",
+   "grade": "B",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.56
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 3,
+     "expectancyR": 0.076
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 0.742
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 5,
+     "expectancyR": 0.371,
+     "mddPct": -1.95,
+     "totalReturnPct": 1.64
+    },
+    "after": {
+     "trades": 1,
+     "expectancyR": 2.547,
+     "mddPct": 0,
+     "totalReturnPct": 2.29
+    },
+    "deltaExpectancyR": 2.176,
+    "deltaMddPct": 1.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hrft9enl1h": {
+   "name": "톰드마크 하이킨아시 단타 매매법",
+   "grade": "B",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 15,
+   "walkForwardScaledTrades": 14
+  },
+  "st_my1hr6wz3xd2o": {
+   "name": "아르띠 카운트 이평 매매전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hrae9gk555": {
+   "name": "제이던 거래량 강도 매매법",
+   "grade": "B",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.56
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 3,
+     "expectancyR": 0.076
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 6,
+     "expectancyR": 0.742
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 5,
+     "expectancyR": 0.371,
+     "mddPct": -1.95,
+     "totalReturnPct": 1.64
+    },
+    "after": {
+     "trades": 1,
+     "expectancyR": 2.547,
+     "mddPct": 0,
+     "totalReturnPct": 2.29
+    },
+    "deltaExpectancyR": 2.176,
+    "deltaMddPct": 1.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hr5p0306ee": {
+   "name": "존 볼린저의 스퀴즈 돌파 및 추세 추종 전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hr1kns3xh0": {
+   "name": "임마누엘 200일선 & 22일선 스퀴즈 매매법",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 49,
+   "walkForwardScaledTrades": 26
+  },
+  "st_my1hqxmu69g22": {
+   "name": "테스타 3개 이동평균선 추세 매매 전략",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hqpzf5fa04": {
+   "name": "제임스 벤틀리 엔벨로프·RSI 평균회귀 매매법",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 51,
+   "walkForwardScaledTrades": 6
+  },
+  "st_my1hqrvx3sjf1": {
+   "name": "래리 윌리엄스 고점 돌파 매매법",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hqlbej2xl5": {
+   "name": "데이비드폴 MACD 매매법",
+   "grade": "C",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 1.406
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.164
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 8,
+     "expectancyR": 0.745
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 21,
+     "expectancyR": -0.247,
+     "mddPct": -13.43,
+     "totalReturnPct": -7.42
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 1.066,
+     "mddPct": -1.48,
+     "totalReturnPct": 2.92
+    },
+    "deltaExpectancyR": 1.313,
+    "deltaMddPct": 11.95
+   },
+   "walkForwardExcludedTrades": 24,
+   "walkForwardScaledTrades": 19
+  },
+  "st_my1hqee68nt15": {
+   "name": "쿨라마기 이평선 매매전략",
+   "grade": "B",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 7,
+     "expectancyR": 0.638
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 9,
+     "expectancyR": 0.654
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 12,
+     "expectancyR": 1.197
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 8,
+     "expectancyR": -0.556,
+     "mddPct": -5.77,
+     "totalReturnPct": -4.81
+    },
+    "after": {
+     "trades": 1,
+     "expectancyR": -1.075,
+     "mddPct": -1.18,
+     "totalReturnPct": -1.18
+    },
+    "deltaExpectancyR": -0.519,
+    "deltaMddPct": 4.59
+   },
+   "walkForwardExcludedTrades": 26,
+   "walkForwardScaledTrades": 28
+  },
+  "st_my1hqb3rajw2a": {
+   "name": "가브리엘 RSI 매매전략",
+   "grade": "A",
+   "exposureTier": "TOP20",
+   "exposureWeight": 0,
+   "holdoutExposureByRegime": {
+    "BULL": 100,
+    "SIDEWAYS": 50,
+    "BEAR": 0,
+    "HIGH_VOLATILITY": 0
+   },
+   "holdoutCashPctByRegime": {
+    "BULL": 0,
+    "SIDEWAYS": 50,
+    "BEAR": 100,
+    "HIGH_VOLATILITY": 100
+   },
+   "holdoutFitness": {
+    "BULL": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 13,
+     "expectancyR": 2.036
+    },
+    "SIDEWAYS": {
+     "status": "NEUTRAL",
+     "exposurePct": 50,
+     "trades": 0,
+     "expectancyR": null
+    },
+    "BEAR": {
+     "status": "UNSUITABLE",
+     "exposurePct": 0,
+     "trades": 9,
+     "expectancyR": -0.254
+    },
+    "HIGH_VOLATILITY": {
+     "status": "SUITABLE",
+     "exposurePct": 100,
+     "trades": 19,
+     "expectancyR": 0.707
+    }
+   },
+   "holdoutOosImpact": {
+    "before": {
+     "trades": 24,
+     "expectancyR": -0.795,
+     "mddPct": -23.73,
+     "totalReturnPct": -23.73
+    },
+    "after": {
+     "trades": 2,
+     "expectancyR": 0.083,
+     "mddPct": -1.48,
+     "totalReturnPct": 0.21
+    },
+    "deltaExpectancyR": 0.878,
+    "deltaMddPct": 22.25
+   },
+   "walkForwardExcludedTrades": 52,
+   "walkForwardScaledTrades": 8
+  }
+ }
+}

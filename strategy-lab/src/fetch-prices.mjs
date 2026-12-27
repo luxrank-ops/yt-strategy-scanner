@@ -29,6 +29,39 @@ export const BENCHMARKS = [
   { symbol: '^GSPC', name: 'S&P 500 지수', market: 'US' },
 ];
 
+/** 확장 유니버스(2026-12-27 진화 루프): 유동성 큰 KOSPI/KOSDAQ 대형주 + 미국 대형주 37종목.
+ *  기존 11종목 기준점(PRICE_UNIVERSE)은 그대로 보존하고, 비교표 재현을 위해 별도 캐시로 받는다. */
+export const EXPANDED_EXTRA_UNIVERSE = [
+  { symbol: '373220.KS', name: 'LG에너지솔루션', market: 'KR' },
+  { symbol: '207940.KS', name: '삼성바이오로직스', market: 'KR' },
+  { symbol: '105560.KS', name: 'KB금융', market: 'KR' },
+  { symbol: '055550.KS', name: '신한지주', market: 'KR' },
+  { symbol: '035720.KS', name: '카카오', market: 'KR' },
+  { symbol: '051910.KS', name: 'LG화학', market: 'KR' },
+  { symbol: '000270.KS', name: '기아', market: 'KR' },
+  { symbol: '015760.KS', name: '한국전력', market: 'KR' },
+  { symbol: '033780.KS', name: 'KT&G', market: 'KR' },
+  { symbol: '034020.KS', name: '두산에너빌리티', market: 'KR' },
+  { symbol: '267260.KS', name: 'HD현대일렉트릭', market: 'KR' },
+  { symbol: '000810.KS', name: '삼성화재', market: 'KR' },
+  { symbol: '010140.KS', name: '삼성중공업', market: 'KR' },
+  { symbol: '066570.KS', name: 'LG전자', market: 'KR' },
+  { symbol: '012330.KS', name: '현대모비스', market: 'KR' },
+  { symbol: '403870.KQ', name: 'HPSP', market: 'KR' },
+  { symbol: '086520.KQ', name: '에코프로', market: 'KR' },
+  { symbol: '095340.KQ', name: 'ISC', market: 'KR' },
+  { symbol: 'MSFT', name: 'Microsoft', market: 'US' },
+  { symbol: 'GOOGL', name: 'Alphabet', market: 'US' },
+  { symbol: 'AMZN', name: 'Amazon', market: 'US' },
+  { symbol: 'META', name: 'Meta', market: 'US' },
+  { symbol: 'TSLA', name: 'Tesla', market: 'US' },
+  { symbol: 'AVGO', name: 'Broadcom', market: 'US' },
+  { symbol: 'AMD', name: 'AMD', market: 'US' },
+  { symbol: 'JPM', name: 'JPMorgan', market: 'US' },
+];
+export const EXPANDED_UNIVERSE = [...PRICE_UNIVERSE, ...EXPANDED_EXTRA_UNIVERSE];
+export const EXPANDED_BENCHMARKS = [...BENCHMARKS, { symbol: '^KQ11', name: 'KOSDAQ 지수', market: 'KR' }];
+
 const YAHOO = 'https://query1.finance.yahoo.com/v8/finance/chart/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
 
@@ -62,9 +95,12 @@ export async function fetchYahooDaily(symbol, range = '3y', interval = '1d') {
   return parseYahooChart(await res.json());
 }
 
-export async function buildPriceCache({ range = '3y', interval = '1d', sleepMs = 350 } = {}) {
+export async function buildPriceCache({ range = '3y', interval = '1d', sleepMs = 350, universe = 'base' } = {}) {
+  const expanded = universe === 'expanded';
+  const stockList = expanded ? EXPANDED_UNIVERSE : PRICE_UNIVERSE;
+  const benchList = expanded ? EXPANDED_BENCHMARKS : BENCHMARKS;
   const series = {};
-  const all = [...PRICE_UNIVERSE, ...BENCHMARKS];
+  const all = [...stockList, ...benchList];
   for (const item of all) {
     const bars = await fetchYahooDaily(item.symbol, range, interval);
     series[item.symbol] = { ...item, bars };
@@ -74,12 +110,12 @@ export async function buildPriceCache({ range = '3y', interval = '1d', sleepMs =
     meta: {
       source: 'Yahoo Finance chart API (query1.finance.yahoo.com/v8/finance/chart)',
       fetchedAt: new Date().toISOString(),
-      range, interval,
+      range, interval, universe,
       barFormat: '[date, open, high, low, close, volume]',
       note: '공개 일봉 시세 스냅샷 — 테스트/백테스트 재현용. 투자 조언 아님.',
     },
-    benchmarks: BENCHMARKS.map((b) => b.symbol),
-    universe: PRICE_UNIVERSE.map((u) => u.symbol),
+    benchmarks: benchList.map((b) => b.symbol),
+    universe: stockList.map((u) => u.symbol),
     series,
   };
 }
@@ -91,8 +127,9 @@ async function main() {
     return i >= 0 && args[i + 1] ? args[i + 1] : def;
   };
   const range = getArg('--range', '3y');
+  const universe = getArg('--universe', 'base');
   const out = path.resolve(ROOT, getArg('--out', `data/prices/prices-${range}.json`));
-  const cache = await buildPriceCache({ range });
+  const cache = await buildPriceCache({ range, universe });
   await writeFile(out, JSON.stringify(cache));
   const summary = Object.fromEntries(Object.entries(cache.series).map(([k, v]) => [k, `${v.bars.length} bars ${v.bars[0]?.[0]}~${v.bars.at(-1)?.[0]}`]));
   console.log(JSON.stringify({ out, summary }, null, 2));

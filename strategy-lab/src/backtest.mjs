@@ -7,6 +7,7 @@
 //  - 1차 목표(sellTargetPct)에서 50% 분할익절, 잔여 50%는 최종 목표(takeProfitPct)·손절·트레일·최대보유·기간종료로 청산.
 import { buildIndicatorSeries } from './indicators.mjs';
 import { roundTripCostPct } from './config.mjs';
+import { evalSignalFamily } from './signals-v2.mjs';
 
 /** 가격 캐시 JSON → 종목별 지표 시리즈 준비(지표는 전체 기간으로 1회 계산 → 구간 창은 인덱스로 자른다) */
 export function preparePriceData(priceJson, { symbols } = {}) {
@@ -29,6 +30,10 @@ export const DEFAULT_FILTERS = Object.freeze({
 /** 신호 판정 — i 시점까지의 정보만 사용 */
 export function signalAt(ind, i, p) {
   if (i < 1 || i >= ind.n) return false;
+  // 확장 시그널 엔진(진화 루프 후보): signalType 이 있으면 화이트리스트 DSL로 위임
+  if (p && p.signalType && String(p.signalType).toUpperCase() !== 'MA_RSI') {
+    return evalSignalFamily(ind, i, p);
+  }
   const c = ind.close[i], o = ind.open[i], prevC = ind.close[i - 1];
   const ma5 = ind.sma5[i], ma20 = ind.sma20[i], ma60 = ind.sma60[i];
   const rsi = ind.rsi14[i];
@@ -205,7 +210,8 @@ export function computeMetrics(trades, opts = {}) {
   const totalReturnPct = (equity - 1) * 100;
   const cagr = years ? ((equity ** (1 / years)) - 1) * 100 : 0;
   const calmar = mdd < 0 ? cagr / Math.abs(mdd * 100) : 0;
-  const grossProfit = wins.reduce((a, t) => a + Math.max(0, t.retPct), 0);
+  // 2026-12-27 수정: wins는 숫자 배열(retPct) — t.retPct 참조 버그로 수익집중도가 항상 0%로 나오던 문제
+  const grossProfit = wins.reduce((a, v) => a + Math.max(0, v), 0);
   const topProfit = wins.length ? Math.max(...wins) : 0;
   const symbolCounts = {};
   for (const t of list) symbolCounts[t.symbol] = (symbolCounts[t.symbol] || 0) + 1;

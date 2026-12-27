@@ -40,6 +40,7 @@ export function buildIndicatorSeries(bars) {
   const sma = (p) => alignResult(SMA.calculate({ period: p, values: close }), n);
   const sma5 = sma(5), sma20 = sma(20), sma50 = sma(50), sma60 = sma(60), sma200 = sma(200);
   const ema20 = alignResult(EMA.calculate({ period: 20, values: close }), n);
+  const ema50 = alignResult(EMA.calculate({ period: 50, values: close }), n);
   const rsi14 = alignResult(RSI.calculate({ period: 14, values: close }), n);
 
   const atrInput = b.map((x) => ({ high: x.high, low: x.low, close: x.close }));
@@ -48,10 +49,73 @@ export function buildIndicatorSeries(bars) {
 
   const adx14 = alignResult(ADX.calculate({ period: 14, high: atrInput.map((x) => x.high), low: atrInput.map((x) => x.low), close: atrInput.map((x) => x.close) }), n, (v) => v.adx);
 
-  const macdHist = alignResult(MACD.calculate({ fastPeriod: 12, slowPeriod: 26, signalPeriod: 9, values: close, SimpleMAOscillator: false, SimpleMASignal: false }), n, (v) => v.histogram);
+  const macdRes = alignResult(MACD.calculate({ fastPeriod: 12, slowPeriod: 26, signalPeriod: 9, values: close, SimpleMAOscillator: false, SimpleMASignal: false }), n);
+  const macdHist = macdRes.map((v) => (v ? v.histogram : null));
+  const macdLine = macdRes.map((v) => (v ? v.MACD : null));
+  const macdSignal = macdRes.map((v) => (v ? v.signal : null));
   const bb = alignResult(BollingerBands.calculate({ period: 20, stdDev: 2, values: close }), n);
   const bbUpper = bb.map((x) => (x ? x.upper : null));
   const bbLower = bb.map((x) => (x ? x.lower : null));
+  // 밴드 폭(%)과 직전 252일 내 백분위(스퀴즈 판정)
+  const bbWidthPct = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    if (bbUpper[i] !== null && bbLower[i] !== null && sma20[i] !== null && sma20[i] > 0) {
+      bbWidthPct[i] = ((bbUpper[i] - bbLower[i]) / sma20[i]) * 100;
+    }
+  }
+  const bbWidthPctile252 = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    if (bbWidthPct[i] === null) continue;
+    let below = 0, total = 0;
+    for (let k = Math.max(0, i - 251); k <= i; k++) {
+      if (bbWidthPct[k] === null) continue;
+      total++;
+      if (bbWidthPct[k] <= bbWidthPct[i]) below++;
+    }
+    if (total >= 60) bbWidthPctile252[i] = (below / total) * 100;
+  }
+  // 돈치안 채널(직전 N봉 고가 최댓값/저가 최솟값, 당일 제외 → 룩어헤드 차단)
+  const rollingMax = (src, N) => {
+    const out = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      if (i < N) continue;
+      let m = -Infinity;
+      for (let k = i - N; k < i; k++) m = Math.max(m, src[k]);
+      out[i] = m;
+    }
+    return out;
+  };
+  const rollingMin = (src, N) => {
+    const out = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      if (i < N) continue;
+      let m = Infinity;
+      for (let k = i - N; k < i; k++) m = Math.min(m, src[k]);
+      out[i] = m;
+    }
+    return out;
+  };
+  const high20Prev = rollingMax(high, 20);
+  const high55Prev = rollingMax(high, 55);
+  const high120Prev = rollingMax(high, 120);
+  const low14 = rollingMin(low, 14);
+  const high14 = rollingMax(high, 14);
+  // 52주 고점(당일 포함 — 당일 종가 시점엔 당일 고가도 알 수 있음)
+  const high252 = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    let m = -Infinity;
+    for (let k = Math.max(0, i - 251); k <= i; k++) m = Math.max(m, high[k]);
+    if (i >= 60) high252[i] = m;
+  }
+  // 스토캐스틱 %K(14) — (종가 − 14일 최저) / (14일 최고 − 14일 최저) × 100
+  const stochK14 = new Array(n).fill(null);
+  for (let i = 0; i < n; i++) {
+    if (low14[i] !== null && high14[i] !== null && high14[i] > low14[i]) {
+      stochK14[i] = ((close[i] - low14[i]) / (high14[i] - low14[i])) * 100;
+    }
+  }
+  const roc = (N) => { const out = new Array(n).fill(null); for (let i = N; i < n; i++) { if (close[i - N] > 0) out[i] = ((close[i] / close[i - N]) - 1) * 100; } return out; };
+  const roc20 = roc(20), roc60 = roc(60);
 
   // 직전 20일 평균 거래량(당일 제외 → 룩어헤드 차단)
   const avgVol20 = new Array(n).fill(null);
@@ -77,7 +141,7 @@ export function buildIndicatorSeries(bars) {
     vol20AnnualPct[i] = sd * Math.sqrt(252) * 100;
   }
 
-  return { n, dates, open, high, low, close, vol, sma5, sma20, sma50, sma60, sma200, ema20, rsi14, atr14, atrPct, adx14, avgVol20, macdHist, bbUpper, bbLower, vol20AnnualPct };
+  return { n, dates, open, high, low, close, vol, sma5, sma20, sma50, sma60, sma200, ema20, ema50, rsi14, atr14, atrPct, adx14, avgVol20, macdHist, macdLine, macdSignal, bbUpper, bbLower, bbWidthPct, bbWidthPctile252, high20Prev, high55Prev, high120Prev, low14, high14, high252, stochK14, roc20, roc60, vol20AnnualPct };
 }
 
 /** 보조 지표(전략 설명 검증용) — StochasticRSI/CCI/MFI/WilliamsR/ROC. 필요 시에만 호출. */
