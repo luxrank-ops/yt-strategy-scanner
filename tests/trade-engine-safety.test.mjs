@@ -43,6 +43,31 @@ async function withFetch(mock, fn) {
   try { return await fn(); } finally { globalThis.fetch = originalFetch; }
 }
 
+// [v22.3] 실주문·민감 거래 API 는 PIN 보안 잠금 활성(enabled===true)과 JWT 인증이 필수다.
+const TEST_AUTH_SECRET = 'unit-test-app-auth-secret-0123456789abcdef';
+let cachedAdminToken = null;
+async function adminToken() {
+  if (cachedAdminToken) return cachedAdminToken;
+  const tmp = kv({});
+  const res = await worker.fetch(req('/api/auth/setup', 'POST', { pin: '1234' }), { LEARNING_KV: tmp, APP_AUTH_SECRET: TEST_AUTH_SECRET });
+  const data = await res.json();
+  if (res.status !== 200 || !data.token) throw new Error('failed to mint admin token');
+  cachedAdminToken = data.token;
+  return cachedAdminToken;
+}
+function enablePin(store) {
+  store.data.set('auth_config_v1', JSON.stringify({ enabled: true, version: 1, updatedAt: '2026-12-27T00:00:00.000Z' }));
+  return store;
+}
+async function authReq(path, method = 'POST', body) {
+  const token = await adminToken();
+  return new Request('https://worker.test' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+}
+
 test('Zero-Overnight 청산: 실제 가상계좌(paper_account_v1)의 단타만 수량·현금·실현손익·이력까지 정산한다', async () => {
   const seed = {
     initialSeedKrw: 5000000, cashKrw: 2000000, realizedPnlKrw: 0, wins: 0, losses: 0, history: [],
@@ -87,8 +112,8 @@ test('안전장치: 킬스위치 KV 조회 실패는 fail-closed(503)로 주문�
 });
 
 test('안전장치: 킬스위치 저장 실패를 성공으로 응답하지 않는다', async () => {
-  const store = kv({}, { putThrows: true });
-  const res = await worker.fetch(req('/api/trade/kill-switch', 'POST', { active: true }), { LEARNING_KV: store });
+  const store = enablePin(kv({}, { putThrows: true }));
+  const res = await worker.fetch(await authReq('/api/trade/kill-switch', 'POST', { active: true }), { LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET });
   const data = await res.json();
   assert.equal(res.status, 503);
   assert.equal(data.error, 'kill_switch_store_failed');
@@ -126,11 +151,11 @@ test('안전장치: 요청에 기준가가 없으면 저장된 규칙의 entryPr
 
 test('주문 POST는 자동 재시도하지 않는다: 응답 불명 시 1회 호출 후 kis_order_unknown', async () => {
   let orderCalls = 0;
-  const store = kv({
+  const store = enablePin(kv({
     kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
     auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
-  });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   const mock = async (input) => {
     const url = String(typeof input === 'string' ? input : input.url);
     if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
@@ -138,7 +163,7 @@ test('주문 POST는 자동 재시도하지 않는다: 응답 불명 시 1회 �
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     const data = await res.json();
     assert.equal(orderCalls, 1, '비멱등 주문 POST를 재전송하지 않는다');
     assert.equal(res.status, 502);
@@ -198,10 +223,10 @@ test('안전장치: 중복 방지 락 저장 실패 시 주문을 진행하지 �
   let orderCalls = 0;
   const { mock, calls } = fxMock();
   const wrapped = async (input, init) => { if (String(input).includes('/trading/order')) orderCalls++; return mock(input, init); };
-  const store = kv({ kis_token_paper: { token: 't', expiresAt: Date.now() + 3600000 } }, { putFailKeys: ['order_lock:005930:1'] });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const store = enablePin(kv({ kis_token_paper: { token: 't', expiresAt: Date.now() + 3600000 } }, { putFailKeys: ['order_lock:005930:1'] }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   await withFetch(wrapped, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     assert.equal(res.status, 503);
     assert.equal((await res.json()).error, 'order_lock_unavailable');
     assert.equal(orderCalls, 0);
@@ -252,8 +277,8 @@ test('가상계좌 평가: 시세가 회복되면 quoteStale 표시가 해제된
 });
 
 test('KIS 키가 있어도 simulation 모드를 선택하면 외부 주문 없이 시뮬레이션으로 처리한다', async () => {
-  const store = kv({ kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const store = enablePin(kv({ kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   let orderCalls = 0;
   const mock = async (input) => {
     const url = String(typeof input === 'string' ? input : input.url);
@@ -262,11 +287,11 @@ test('KIS 키가 있어도 simulation 모드를 선택하면 외부 주문 없�
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const toggle = await worker.fetch(req('/api/trade/mode', 'POST', { mode: 'simulation' }), env);
+    const toggle = await worker.fetch(await authReq('/api/trade/mode', 'POST', { mode: 'simulation' }), env);
     const td = await toggle.json();
     assert.equal(toggle.status, 200);
     assert.equal(td.kis.mode, 'simulation');
-    const exec = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const exec = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     const ed = await exec.json();
     assert.equal(exec.status, 200);
     assert.equal(ed.order.mode, 'simulation');
@@ -354,17 +379,17 @@ test('저장된 규칙의 투자 한도(budgetKrw)가 요청 예산 없이도 �
 });
 
 test('모드 전환: KV 저장 실패를 성공으로 응답하지 않는다(503)', async () => {
-  const store = kv({}, { putFailKeys: ['kis_mode_override'] });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'live', LEARNING_KV: store };
-  const res = await worker.fetch(req('/api/trade/mode', 'POST', { mode: 'simulation' }), env);
+  const store = enablePin(kv({}, { putFailKeys: ['kis_mode_override'] }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'live', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
+  const res = await worker.fetch(await authReq('/api/trade/mode', 'POST', { mode: 'simulation' }), env);
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'mode_store_failed');
   assert.equal(store.data.has('kis_mode_override'), false, '실제 모드는 live로 유지');
 });
 
 test('규칙 저장: KV 조회 실패 시 기존 규칙을 덮어쓰지 않는다(503)', async () => {
-  const store = kv({ auto_trade_rules_v1: [{ id: 'old', code: '005930', enabled: true }] }, { getFailKeys: ['auto_trade_rules_v1'] });
-  const res = await worker.fetch(req('/api/auto-trade/rules', 'POST', { code: '000660', name: 'SK하이닉스' }), { LEARNING_KV: store });
+  const store = enablePin(kv({ auto_trade_rules_v1: [{ id: 'old', code: '005930', enabled: true }] }, { getFailKeys: ['auto_trade_rules_v1'] }));
+  const res = await worker.fetch(await authReq('/api/auto-trade/rules', 'POST', { code: '000660', name: 'SK하이닉스' }), { LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET });
   assert.equal(res.status, 503);
   assert.equal((await res.json()).error, 'rules_unavailable');
   assert.equal(JSON.parse(store.data.get('auto_trade_rules_v1'))[0].id, 'old');
@@ -382,11 +407,11 @@ test('가상계좌 평가: KV 조회 실패 시 기본 계좌로 덮어쓰지 �
 });
 
 test('주문 응답: KIS 5xx(비정상 JSON)는 확정 실패가 아니라 kis_order_unknown으로 분류한다', async () => {
-  const store = kv({
+  const store = enablePin(kv({
     kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
     auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
-  });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   const mock = async (input) => {
     const url = String(typeof input === 'string' ? input : input.url);
     if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
@@ -394,7 +419,7 @@ test('주문 응답: KIS 5xx(비정상 JSON)는 확정 실패가 아니라 kis_o
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     const data = await res.json();
     assert.equal(res.status, 502);
     assert.equal(data.error, 'kis_order_unknown');
@@ -404,8 +429,8 @@ test('주문 응답: KIS 5xx(비정상 JSON)는 확정 실패가 아니라 kis_o
 });
 
 test('미국 주문: 요청 exchange(NYSE)를 OVRS_EXCG_CD로 전달한다', async () => {
-  const store = kv({ kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  const store = enablePin(kv({ kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   let sent = null;
   const mock = async (input, init = {}) => {
     const url = String(typeof input === 'string' ? input : input.url);
@@ -414,7 +439,7 @@ test('미국 주문: 요청 exchange(NYSE)를 OVRS_EXCG_CD로 전달한다', asy
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: 'ko', name: 'Coca-Cola', market: 'US', price: 100.129, quantity: 1, exchange: 'NYSE' }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: 'ko', name: 'Coca-Cola', market: 'US', price: 100.129, quantity: 1, exchange: 'NYSE' }), env);
     const data = await res.json();
     assert.equal(res.status, 200, JSON.stringify(data));
     assert.equal(sent.OVRS_EXCG_CD, 'NYSE');
@@ -469,11 +494,11 @@ test('안전장치(v22.2): code가 빈 규칙은 symbol이 정규화 code와 일
 });
 
 test('주문 응답(v22.2): 2xx인데 rt_cd가 없는 응답은 확정 실패가 아니라 kis_order_unknown', async () => {
-  const store = kv({
+  const store = enablePin(kv({
     kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
     auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
-  });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   const mock = async (input) => {
     const url = String(typeof input === 'string' ? input : input.url);
     if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
@@ -481,18 +506,18 @@ test('주문 응답(v22.2): 2xx인데 rt_cd가 없는 응답은 확정 실패가
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     assert.equal(res.status, 502);
     assert.equal((await res.json()).error, 'kis_order_unknown');
   });
 });
 
 test('주문 응답(v22.2): rt_cd가 명시된 4xx 거절은 kis_order_failed로 구분한다', async () => {
-  const store = kv({
+  const store = enablePin(kv({
     kis_token_paper: { token: 'fixture-token', expiresAt: Date.now() + 3600000 },
     auto_trade_rules_v1: [{ id: 'r1', code: '005930', enabled: true, maxOrderKrw: 5000000, entryPrice: 10000 }],
-  });
-  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store };
+  }));
+  const env = { KIS_APP_KEY: 'k', KIS_APP_SECRET: 's', KIS_ACCOUNT_NO: '12345678-01', KIS_MODE: 'paper', LEARNING_KV: store, APP_AUTH_SECRET: TEST_AUTH_SECRET };
   const mock = async (input) => {
     const url = String(typeof input === 'string' ? input : input.url);
     if (url.includes('KRW=X')) return json({ chart: { result: [{ meta: { regularMarketPrice: 1450 } }] } });
@@ -500,7 +525,7 @@ test('주문 응답(v22.2): rt_cd가 명시된 4xx 거절은 kis_order_failed로
     return new Response('', { status: 404 });
   };
   await withFetch(mock, async () => {
-    const res = await worker.fetch(req('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
+    const res = await worker.fetch(await authReq('/api/auto-trade/execute', 'POST', { code: '005930', name: '삼성전자', price: 10000, quantity: 1 }), env);
     assert.equal(res.status, 502);
     assert.equal((await res.json()).error, 'kis_order_failed');
   });

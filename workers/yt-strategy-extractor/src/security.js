@@ -171,6 +171,83 @@ export async function verifyRequestToken(request, env, expectedPinVersion) {
   }
 }
 
+/**
+ * [v22.3] PIN 보안 잠금이 실제로 활성(enabled === true) 상태인지 검사한다.
+ * 실전 전환 전 안전장치: 실주문·민감 거래 API 는 PIN 미설정 시 fail-closed 로 차단한다.
+ *  - KV 조회 실패 → 503 auth_config_unavailable
+ *  - 형식 손상 → 503 auth_config_invalid
+ *  - PIN 미설정(enabled !== true) → 428 pin_setup_required (명확한 안내 + setup 경로)
+ *  - request 가 주어졌고 PIN 이 활성 상태면, 같은 설정의 PIN 버전으로 JWT 도 반드시 검증한다.
+ *    (라우터의 requireAuthIfEnabled 와 이 핸들러 가드가 서로 다른 KV 조회를 보고 판단하는
+ *     이중 조회 경쟁에서 JWT 없이 통과하는 틈을 막는다.)
+ */
+export async function checkPinEnabled(env, request = null) {
+  const cfgRes = await kvGetStrict(env, AUTH_CONFIG_KEY, null);
+  if (!cfgRes.ok) {
+    return {
+      ok: false,
+      status: 503,
+      body: { ok: false, error: 'auth_config_unavailable', message: '🔐 보안 설정을 확인할 수 없어 요청을 차단했습니다. 잠시 후 다시 시도해 주세요.' },
+    };
+  }
+  const cfg = cfgRes.value;
+  if (cfg === null) {
+    return {
+      ok: false,
+      status: 428,
+      body: {
+        ok: false,
+        error: 'pin_setup_required',
+        message: '🔐 실주문·민감 거래 기능은 개인 PIN 보안 잠금을 설정한 뒤에만 사용할 수 있습니다. 먼저 PIN을 등록해 주세요.',
+        setupEndpoint: '/api/auth/setup',
+        setupMethod: 'POST',
+      },
+    };
+  }
+  if (typeof cfg !== 'object' || Array.isArray(cfg) || (cfg.enabled !== undefined && typeof cfg.enabled !== 'boolean')) {
+    return {
+      ok: false,
+      status: 503,
+      body: { ok: false, error: 'auth_config_invalid', message: '🔐 보안 설정 형식이 손상되어 요청을 차단했습니다. 보안 설정을 다시 저장해 주세요.' },
+    };
+  }
+  if (cfg.enabled !== true) {
+    return {
+      ok: false,
+      status: 428,
+      body: {
+        ok: false,
+        error: 'pin_setup_required',
+        message: '🔐 실주문·민감 거래 기능은 개인 PIN 보안 잠금을 설정한 뒤에만 사용할 수 있습니다. 먼저 PIN을 등록해 주세요.',
+        setupEndpoint: '/api/auth/setup',
+        setupMethod: 'POST',
+      },
+    };
+  }
+  if (request) {
+    const check = await verifyRequestToken(request, env, cfg.version || 1);
+    if (!check.valid) {
+      return {
+        ok: false,
+        status: 401,
+        body: {
+          ok: false,
+          error: 'auth_required',
+          reason: check.reason,
+          message: '🔐 개인 보안 잠금이 활성화되어 있습니다. PIN을 입력해 잠금을 해제해 주세요.',
+        },
+      };
+    }
+  }
+  return { ok: true };
+}
+
+/** 라우터/핸들러용 래퍼 — 통과면 null, 차단이면 jsonResponse 를 반환한다. */
+export async function requirePinEnabled(env, jsonResponse, request = null) {
+  const res = await checkPinEnabled(env, request);
+  return res.ok ? null : jsonResponse(res.body, res.status);
+}
+
 /** 보호 API 인증 가드 — 잠금이 켜져 있을 때만 JWT 강제 검증 */
 export async function requireAuthIfEnabled(request, env, jsonResponse) {
   const cfgRes = await kvGetStrict(env, AUTH_CONFIG_KEY, { enabled: false });

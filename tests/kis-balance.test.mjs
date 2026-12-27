@@ -15,11 +15,31 @@ function kv(initial = {}) {
 function env(mode = 'paper', initial = {}) {
   return { KIS_APP_KEY: fakeKey, KIS_APP_SECRET: fakeSecret, KIS_ACCOUNT_NO: account, KIS_MODE: mode, LEARNING_KV: kv({ ['kis_token_' + mode]: { token: 'fixture-token', expiresAt: Date.now() + 3600000 }, ...initial }) };
 }
-function request(path, method = 'GET', body) {
-  return new Request('https://worker.test' + path, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+// [v22.3] 실주문·민감 거래 API 는 PIN 보안 잠금 활성 + JWT 인증이 필수다.
+const TEST_AUTH_SECRET = 'unit-test-app-auth-secret-0123456789abcdef';
+let cachedAdminToken = null;
+async function adminToken() {
+  if (cachedAdminToken) return cachedAdminToken;
+  const tmp = kv({});
+  const res = await worker.fetch(request('/api/auth/setup', 'POST', { pin: '1234' }), { LEARNING_KV: tmp, APP_AUTH_SECRET: TEST_AUTH_SECRET });
+  const data = await res.json();
+  if (res.status !== 200 || !data.token) throw new Error('failed to mint admin token');
+  cachedAdminToken = data.token;
+  return cachedAdminToken;
 }
-async function call(path = '/api/auto-trade/balance', environment = env(), method = 'GET', body) {
-  const response = await worker.fetch(request(path, method, body), environment);
+function pinnedEnv(mode = 'paper', initial = {}) {
+  const e = env(mode, { auth_config_v1: { enabled: true, version: 1, updatedAt: '2026-12-27T00:00:00.000Z' }, ...initial });
+  e.APP_AUTH_SECRET = TEST_AUTH_SECRET;
+  return e;
+}
+function request(path, method = 'GET', body, headers = {}) {
+  return new Request('https://worker.test' + path, { method, ...(body || headers.Authorization ? { headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) } : {}) });
+}
+async function call(path = '/api/auto-trade/balance', environment = pinnedEnv(), method = 'GET', body) {
+  const headers = environment && environment.APP_AUTH_SECRET === TEST_AUTH_SECRET
+    ? { Authorization: 'Bearer ' + (await adminToken()) }
+    : {};
+  const response = await worker.fetch(request(path, method, body, headers), environment);
   return { response, data: await response.json() };
 }
 async function withFetch(mock, fn) {
@@ -73,7 +93,7 @@ test('live domestic balance uses official KIS endpoints and returns only safe ac
     assert.equal(url.searchParams.get('CMA_EVLU_AMT_ICLD_YN'), 'N');
     return json({ rt_cd: '0', output: { nrcvb_buy_amt: '900,000', ord_psbl_cash: '950,000' } });
   }, async () => {
-    const { response, data } = await call('/api/auto-trade/balance?market=KR&code=066570.KS&price=177600', env('live'));
+    const { response, data } = await call('/api/auto-trade/balance?market=KR&code=066570.KS&price=177600', pinnedEnv('live'));
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('Cache-Control'), 'no-store');
     assert.equal(data.ok, true);
@@ -104,14 +124,14 @@ test('paper balance preserves zero and distinguishes cash from unavailable buyin
     assert.equal(init.headers.tr_id, 'VTTC8908R');
     return buyingFails ? json({ rt_cd: '1', msg1: 'not available' }) : json({ rt_cd: '0', output: { nrcvb_buy_amt: '0', ord_psbl_cash: '123456' } });
   }, async () => {
-    const zero = await call('/api/auto-trade/balance', env());
+    const zero = await call('/api/auto-trade/balance', pinnedEnv());
     assert.equal(zero.response.status, 200);
     assert.equal(zero.data.balance.mode, 'paper');
     assert.equal(zero.data.balance.available, 0);
     assert.equal(zero.data.balance.availableKrw, 0);
     assert.equal(zero.data.balance.cash, 123456);
     buyingFails = true;
-    const partial = await call('/api/auto-trade/balance', env());
+    const partial = await call('/api/auto-trade/balance', pinnedEnv());
     assert.equal(partial.response.status, 200);
     assert.equal(partial.data.balance.available, null);
     assert.equal(partial.data.balance.availableKrw, null);
@@ -120,7 +140,7 @@ test('paper balance preserves zero and distinguishes cash from unavailable buyin
 });
 
 test('KIS balance and rule mode follow the persisted paper/live toggle', async () => {
-  const environment = env('paper', { kis_token_live: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
+  const environment = pinnedEnv('paper', { kis_token_live: { token: 'fixture-token', expiresAt: Date.now() + 3600000 } });
   const hosts = [];
   await withFetch(async (input, init) => {
     const url = new URL(input);
