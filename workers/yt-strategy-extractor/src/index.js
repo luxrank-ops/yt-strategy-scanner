@@ -4,6 +4,7 @@
 // KV Binding: LEARNING_KV
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
+import { withStateMutation } from './kv-concurrency.js';
 import { fetchArenaSafe, arenaModel, hasArenaKey } from './arena-provider.js';
 import '../../../js/strategy-inputs.js';
 import '../../../js/strategy-duplicates.js';
@@ -2260,33 +2261,34 @@ async function handleSaveStrategy(request, env) {
     });
   }
 
-  // [v22.2] KV 락은 키당 쓰기 제한(초당 1회)·비원자성 때문에 제거했다. strict read로 조회 실패 시 덮어쓰기만 차단한다.
-  const result = await (async () => {
+  // [v22.3] KV 비원자성 방어 — DO 락(가능 시) + strict read + 쓰기 직전 revision 재검증(낙관적 CAS).
+  //  · 동시 저장 경쟁으로 한쪽 저장이 유실되는 문제(lost update)를 막는다.
+  //  · 키당 초당 1회 쓰기 제한과 충돌하는 KV 락은 쓰지 않는다.
+  const duplicatePolicy = String(body?.duplicatePolicy || 'warn').toLowerCase();
+  const guarded = await withStateMutation(env, 'saved_strategies', [], async ({ value: stored, exists }) => {
     // [v22.1] 조회 실패·손상된 값을 빈 보관함으로 오인해 기존 데이터를 덮어쓰지 않는다.
-    const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
-    if (!allRes.ok) {
-      return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    if (exists && stored !== null && !Array.isArray(stored)) {
+      return { write: false, status: 503, body: { ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).', persisted: false } };
     }
-    if (allRes.value !== null && !Array.isArray(allRes.value)) {
-      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
-    }
-    const list = Array.isArray(allRes.value) ? allRes.value.slice() : [];
+    const list = Array.isArray(stored) ? stored.slice() : [];
     const storedCount = list.length;
     const storedBytes = savedStrategiesByteSize(list);
     // [v22.0] 저장 시 중복 후보를 경고한다. duplicatePolicy: 'warn'(기본) | 'rejectExact' | 'allow'
-    const duplicatePolicy = String(body?.duplicatePolicy || 'warn').toLowerCase();
     const duplicateCandidates = duplicatePolicy === 'allow' ? [] : findDuplicateCandidates(item, list.filter((x) => x && x.id !== item.id)).slice(0, 5);
     if (duplicatePolicy === 'rejectexact') {
       const exact = duplicateCandidates.find((c) => c.sameSource && c.kind === 'strong');
       if (exact) {
-        return jsonResponse({
-          ok: false,
-          error: 'duplicate_detected',
-          message: `같은 영상에서 추출된 유사 전략이 이미 보관함에 있습니다(${exact.name}). 기존 항목을 갱신하거나 중복을 확인해 주세요.`,
-          duplicate: exact,
-          duplicateCandidates,
-          count: storedCount,
-        }, 409);
+        return {
+          write: false, status: 409,
+          body: {
+            ok: false,
+            error: 'duplicate_detected',
+            message: `같은 영상에서 추출된 유사 전략이 이미 보관함에 있습니다(${exact.name}). 기존 항목을 갱신하거나 중복을 확인해 주세요.`,
+            duplicate: exact,
+            duplicateCandidates,
+            count: storedCount,
+          },
+        };
       }
     }
     const idx = list.findIndex((x) => x && x.id === item.id);
@@ -2302,39 +2304,49 @@ async function handleSaveStrategy(request, env) {
     const serialized = JSON.stringify(next);
     const nextBytes = new TextEncoder().encode(serialized).length;
     if (nextBytes > SAVED_STRATEGIES_KV_HARD_GUARD_BYTES) {
-      return jsonResponse({
-        ok: false,
-        error: 'storage_limit_reached',
-        message: `보관함 저장 용량이 Cloudflare KV 단일 값 한도(25MiB)에 근접해(약 ${(nextBytes / (1024 * 1024)).toFixed(1)}MB) 이번 저장을 거부했습니다. 기존 보관함 ${storedCount}건은 그대로 보존됩니다. JSON 백업 후 오래된 항목을 정리하면 다시 저장할 수 있습니다.`,
-        count: storedCount,
-        storage: buildSavedStorageMeta(storedBytes, storedCount),
-      }, 507);
+      return {
+        write: false, status: 507,
+        body: {
+          ok: false,
+          error: 'storage_limit_reached',
+          message: `보관함 저장 용량이 Cloudflare KV 단일 값 한도(25MiB)에 근접해(약 ${(nextBytes / (1024 * 1024)).toFixed(1)}MB) 이번 저장을 거부했습니다. 기존 보관함 ${storedCount}건은 그대로 보존됩니다. JSON 백업 후 오래된 항목을 정리하면 다시 저장할 수 있습니다.`,
+          count: storedCount,
+          storage: buildSavedStorageMeta(storedBytes, storedCount),
+        },
+      };
     }
-    try {
-      await env.LEARNING_KV.put('saved_strategies', serialized);
-    } catch (e) {
-      return jsonResponse({
-        ok: false,
-        error: 'storage_write_failed',
-        message: `보관함 저장에 실패했습니다(기존 ${storedCount}건은 그대로 보존): ${String(e?.message || e).slice(0, 200)}`,
-        count: storedCount,
-        storage: buildSavedStorageMeta(storedBytes, storedCount),
-      }, 503);
+    return {
+      write: true, value: next, serialized, status: 200,
+      body: {
+        ok: true,
+        hasLearningKv: true,
+        persisted: true,
+        unlimited: true,
+        item: decorateLibraryItem(item),
+        duplicateCandidates,
+        duplicatePolicy,
+        categories: buildCategoriesSummary(next),
+        count: next.length,
+        storage: buildSavedStorageMeta(nextBytes, next.length),
+      },
+    };
+  });
+  if (guarded.error) {
+    if (guarded.error === 'state_conflict' || guarded.error === 'state_busy' || guarded.error === 'state_lock_lost') {
+      return jsonResponse({ ok: false, error: 'library_conflict', message: guarded.message || '보관함을 다른 요청이 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.', persisted: false }, 409);
     }
-    return jsonResponse({
-      ok: true,
-      hasLearningKv: true,
-      persisted: true,
-      unlimited: true,
-      item: decorateLibraryItem(item),
-      duplicateCandidates,
-      duplicatePolicy,
-      categories: buildCategoriesSummary(next),
-      count: next.length,
-      storage: buildSavedStorageMeta(nextBytes, next.length),
-    });
-  })();
-  return result;
+    if (guarded.error === 'state_write_failed') {
+      return jsonResponse({ ok: false, error: 'storage_write_failed', message: `보관함 저장에 실패했습니다(기존 데이터는 그대로 보존): ${String(guarded.detail || '').slice(0, 200)}`.trim(), persisted: false }, 503);
+    }
+    if (guarded.error === 'state_corrupt') {
+      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    if (guarded.error === 'state_coordinator_unavailable') {
+      return jsonResponse({ ok: false, error: 'library_guard_unavailable', message: '보관함 저장 직렬화 장치를 확인하지 못해 저장을 중단했습니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
+    }
+    return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+  }
+  return jsonResponse({ ...guarded.body, guard: guarded.guard }, guarded.status || 200);
 }
 
 /** POST /api/strategies/duplicates/preview — 중복 그룹 미리보기(읽기 전용·KV 미변경) */
@@ -2421,36 +2433,46 @@ async function handleDeleteStrategy(id, env) {
       message: 'LEARNING_KV가 미바인딩 상태여서 브라우저 보관함에서만 삭제됩니다.',
     });
   }
-  const result = await (async () => {
-    const allRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
-    if (!allRes.ok) {
-      return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+  // [v22.3] KV 비원자성 방어 — DO 락(가능 시) + strict read + 쓰기 직전 revision 재검증.
+  const guarded = await withStateMutation(env, 'saved_strategies', [], async ({ value: stored, exists }) => {
+    if (exists && stored !== null && !Array.isArray(stored)) {
+      return { write: false, status: 503, body: { ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 삭제를 중단했습니다(기존 데이터 보존).', persisted: false } };
     }
-    if (allRes.value !== null && !Array.isArray(allRes.value)) {
-      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
-    }
-    const list = Array.isArray(allRes.value) ? allRes.value : [];
+    const list = Array.isArray(stored) ? stored : [];
     const next = list.filter((x) => x && x.id !== cleanId);
     const deleted = next.length !== list.length;
     if (!deleted) {
-      return jsonResponse({ ok: true, hasLearningKv: true, persisted: true, deleted: false, id: cleanId, categories: buildCategoriesSummary(list), count: list.length });
+      return { write: false, status: 200, body: { ok: true, hasLearningKv: true, persisted: true, deleted: false, id: cleanId, categories: buildCategoriesSummary(list), count: list.length } };
     }
-    // [v22.1] 삭제 쓰기 실패를 성공으로 응답하지 않는다.
-    const saved = await kvPutJson(env.LEARNING_KV, 'saved_strategies', next);
-    if (!saved) {
+    return {
+      write: true, value: next, status: 200,
+      body: {
+        ok: true,
+        hasLearningKv: true,
+        persisted: true,
+        deleted: true,
+        id: cleanId,
+        categories: buildCategoriesSummary(next),
+        count: next.length,
+      },
+    };
+  });
+  if (guarded.error) {
+    if (guarded.error === 'state_conflict' || guarded.error === 'state_busy' || guarded.error === 'state_lock_lost') {
+      return jsonResponse({ ok: false, error: 'library_conflict', message: guarded.message || '보관함을 다른 요청이 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.', persisted: false }, 409);
+    }
+    if (guarded.error === 'state_write_failed') {
       return jsonResponse({ ok: false, hasLearningKv: true, persisted: false, error: 'storage_write_failed', message: '보관함 삭제를 저장하지 못했습니다(기존 데이터 보존).' }, 503);
     }
-    return jsonResponse({
-      ok: true,
-      hasLearningKv: true,
-      persisted: true,
-      deleted: true,
-      id: cleanId,
-      categories: buildCategoriesSummary(next),
-      count: next.length,
-    });
-  })();
-  return result;
+    if (guarded.error === 'state_corrupt') {
+      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+    }
+    if (guarded.error === 'state_coordinator_unavailable') {
+      return jsonResponse({ ok: false, error: 'library_guard_unavailable', message: '보관함 저장 직렬화 장치를 확인하지 못해 삭제를 중단했습니다. 잠시 후 다시 시도해 주세요.', persisted: false }, 503);
+    }
+    return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 삭제를 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+  }
+  return jsonResponse({ ...guarded.body, guard: guarded.guard }, guarded.status || 200);
 }
 
 async function handleGetEvolution(env) {
@@ -2673,22 +2695,45 @@ async function handleSavePortfolio(request, env) {
   if (!hasKv(env)) {
     return jsonResponse({ ok: true, hasLearningKv: false, persisted: false, holding: item });
   }
-  const prev = await kvGetJson(env.LEARNING_KV, 'portfolio_holdings', []);
-  const list = Array.isArray(prev) ? prev.filter((x) => x && x.id !== item.id) : [];
-  list.unshift(item);
-  const trimmed = list.slice(0, MAX_PORTFOLIO_HOLDINGS);
-  await kvPutJson(env.LEARNING_KV, 'portfolio_holdings', trimmed);
-  return jsonResponse({ ok: true, hasLearningKv: true, persisted: true, holding: item, count: trimmed.length });
+  // [v22.3] KV 비원자성 방어 — DO 락(가능 시) + strict read + 쓰기 직전 revision 재검증.
+  const guarded = await withStateMutation(env, 'portfolio_holdings', [], async ({ value: prev, exists }) => {
+    if (exists && !Array.isArray(prev)) {
+      return { write: false, status: 503, body: { error: 'portfolio_corrupt', message: '보유 종목 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).' } };
+    }
+    const list = Array.isArray(prev) ? prev.filter((x) => x && x.id !== item.id) : [];
+    list.unshift(item);
+    const trimmed = list.slice(0, MAX_PORTFOLIO_HOLDINGS);
+    return { write: true, value: trimmed, count: trimmed.length };
+  });
+  if (guarded.error) {
+    if (guarded.error === 'state_conflict' || guarded.error === 'state_busy' || guarded.error === 'state_lock_lost') {
+      return jsonResponse({ error: 'portfolio_conflict', message: guarded.message || '보유 종목을 다른 요청이 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.' }, 409);
+    }
+    return jsonResponse({ error: 'portfolio_store_failed', message: '보유 종목을 저장하지 못했습니다.' }, 503);
+  }
+  if (guarded.write !== true) return jsonResponse(guarded.body, guarded.status || 503);
+  return jsonResponse({ ok: true, hasLearningKv: true, persisted: true, holding: item, count: guarded.count, guard: guarded.guard });
 }
 
 async function handleDeletePortfolio(holdingId, env) {
   const cleanId = String(holdingId || '').replace(/[^A-Za-z0-9_-]/g, '');
   if (!cleanId) return jsonResponse({ error: 'missing_id' }, 400);
   if (!hasKv(env)) return jsonResponse({ ok: true, persisted: false });
-  const prev = await kvGetJson(env.LEARNING_KV, 'portfolio_holdings', []);
-  const next = Array.isArray(prev) ? prev.filter((x) => x && x.id !== cleanId) : [];
-  await kvPutJson(env.LEARNING_KV, 'portfolio_holdings', next);
-  return jsonResponse({ ok: true, persisted: true, count: next.length });
+  const guarded = await withStateMutation(env, 'portfolio_holdings', [], async ({ value: prev, exists }) => {
+    if (exists && !Array.isArray(prev)) {
+      return { write: false, status: 503, body: { error: 'portfolio_corrupt', message: '보유 종목 데이터 형식이 올바르지 않아 삭제를 중단했습니다(기존 데이터 보존).' } };
+    }
+    const next = Array.isArray(prev) ? prev.filter((x) => x && x.id !== cleanId) : [];
+    return { write: true, value: next, count: next.length };
+  });
+  if (guarded.error) {
+    if (guarded.error === 'state_conflict' || guarded.error === 'state_busy' || guarded.error === 'state_lock_lost') {
+      return jsonResponse({ error: 'portfolio_conflict', message: guarded.message || '보유 종목을 다른 요청이 먼저 수정했습니다. 새로고침 후 다시 시도해 주세요.' }, 409);
+    }
+    return jsonResponse({ error: 'portfolio_store_failed', message: '보유 종목 삭제를 저장하지 못했습니다.' }, 503);
+  }
+  if (guarded.write !== true) return jsonResponse(guarded.body, guarded.status || 503);
+  return jsonResponse({ ok: true, persisted: true, count: guarded.count, guard: guarded.guard });
 }
 
 async function handleUpgradeStrategy(request, env) {
@@ -2938,7 +2983,7 @@ export default {
     }
     if (url.pathname === '/api/auto-trade/rules') {
       try {
-        if (method === 'GET') return await handleGetAutoTradeRules(env, jsonResponse);
+        if (method === 'GET') return await handleGetAutoTradeRules(request, env, jsonResponse);
         if (method === 'POST') return await handleSaveAutoTradeRule(request, env, jsonResponse);
         return jsonResponse({ error: 'method_not_allowed' }, 405);
       } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
@@ -2947,7 +2992,7 @@ export default {
       try {
         const rid = url.pathname.slice('/api/auto-trade/rules/'.length);
         if (method === 'PATCH') return await handleToggleAutoTradeRule(rid, request, env, jsonResponse);
-        if (method === 'DELETE') return await handleDeleteAutoTradeRule(rid, env, jsonResponse);
+        if (method === 'DELETE') return await handleDeleteAutoTradeRule(rid, request, env, jsonResponse);
         return jsonResponse({ error: 'method_not_allowed' }, 405);
       } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
