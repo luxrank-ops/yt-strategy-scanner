@@ -25,6 +25,10 @@ import {
   buildMergePreview,
 } from './strategy-guard.js';
 import {
+  autoUpgradeAndValidate,
+  INTAKE_COST_MODEL,
+} from './intake-gate.js';
+import {
   generateAndStoreFvgDailyReport,
   handleGetFvgReportLatest,
   handleGetFvgReportByDate,
@@ -77,7 +81,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '22.0.0';
+const VERSION = '22.4.0';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2251,12 +2255,78 @@ async function handleSaveStrategy(request, env) {
     }
   }
   const item = sanitizeSavedItem(body);
+  // ── [v22.4] 매매법 등록 입구 게이트 (0토큰 결정론) ────────────────────────
+  //  · 기본 ON: 중복/죽은 신호 감지 → 안전 복원 루프(최대 3라운드) → 복원 불가·중복이면 409 intake_blocked
+  //  · skipIntakeGate: true → 기존 클라이언트 호환(우회, 메타 없음)
+  //  · forceRegister: true → 경고 확인 후 강제 등록(qualityReport·intakeGate 에 기록)
+  const skipIntakeGate = body?.skipIntakeGate === true;
+  const forceRegister = body?.forceRegister === true;
+  const applyUpgrade = body?.applyUpgrade !== false;
+  let intake = null;
+  if (!skipIntakeGate) {
+    let existing = [];
+    if (hasKv(env)) {
+      const storedRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+      if (!storedRes.ok) {
+        return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+      }
+      if (storedRes.value !== null && storedRes.value !== undefined && !Array.isArray(storedRes.value)) {
+        return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
+      }
+      existing = Array.isArray(storedRes.value) ? storedRes.value : [];
+    }
+    intake = autoUpgradeAndValidate(item, { existingStrategies: existing, market: item.strategy?.market });
+    if (intake.blocked && !forceRegister) {
+      const isDup = intake.duplicates.length > 0;
+      const dupNames = intake.duplicates.slice(0, 3).map((d) => d.name).join(', ');
+      const deadCodes = intake.remainingIssues.filter((i) => i.deadSignal).map((i) => i.code).join(', ');
+      return jsonResponse({
+        ok: false,
+        error: 'intake_blocked',
+        reason: intake.reason || (isDup ? 'duplicate' : 'dead_signal'),
+        message: isDup
+          ? `기존 보관함과 중복되는 매매법입니다(${dupNames}${intake.duplicates.length > 3 ? ` 외 ${intake.duplicates.length - 3}건` : ''}). 기존 중복 건을 삭제하거나 강제 등록(forceRegister:true)해 주세요.`
+          : `죽은 신호(자동 복원 불가) 매매법입니다: ${deadCodes || 'DEAD_SIGNAL'}. 원문 규칙을 보완하거나 강제 등록(forceRegister:true)해 주세요.`,
+        blocked: true,
+        recommendedAction: intake.recommendedAction,
+        duplicates: intake.duplicates,
+        issues: intake.remainingIssues,
+        originalIssues: intake.issues,
+        upgradeSuggestion: intake.upgradeSuggestion,
+        qualityReport: intake.qualityReport,
+        persisted: false,
+      }, 409);
+    }
+    // 자동 복원(업그레이드) 반영 — 원본은 qualityReport.originalParams 에 보존
+    if (applyUpgrade && intake.repaired) {
+      item.strategy = intake.strategy;
+      item.autoUpgraded = true;
+    }
+    item.qualityReport = intake.qualityReport;
+    item.intakeGate = {
+      action: intake.recommendedAction,
+      blocked: intake.blocked,
+      forced: Boolean(intake.blocked && forceRegister),
+      repaired: intake.repaired,
+      grade: intake.grade,
+      score: intake.score,
+      validationStatus: intake.validationStatus,
+      duplicateCount: intake.duplicates.length,
+      duplicateIds: intake.duplicates.map((d) => d.id).filter(Boolean),
+      costModel: INTAKE_COST_MODEL.label,
+      checkedAt: intake.qualityReport.checkedAt,
+    };
+  }
   if (!hasKv(env)) {
     return jsonResponse({
       ok: true,
       hasLearningKv: false,
       persisted: false,
       item,
+      intakeGate: intake ? item.intakeGate : null,
+      qualityReport: intake ? intake.qualityReport : null,
+      autoUpgraded: Boolean(intake && intake.repaired && applyUpgrade),
+      upgradeSuggestion: intake ? intake.upgradeSuggestion : null,
       message: 'LEARNING_KV가 미바인딩 상태여서 서버 대신 브라우저 보관함에 저장됩니다.',
     });
   }
@@ -2325,6 +2395,10 @@ async function handleSaveStrategy(request, env) {
         item: decorateLibraryItem(item),
         duplicateCandidates,
         duplicatePolicy,
+        intakeGate: intake ? item.intakeGate : null,
+        qualityReport: intake ? intake.qualityReport : null,
+        autoUpgraded: Boolean(intake && intake.repaired && applyUpgrade),
+        upgradeSuggestion: intake ? intake.upgradeSuggestion : null,
         categories: buildCategoriesSummary(next),
         count: next.length,
         storage: buildSavedStorageMeta(nextBytes, next.length),
@@ -2347,6 +2421,62 @@ async function handleSaveStrategy(request, env) {
     return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 저장을 중단했습니다(기존 데이터 보존).', persisted: false }, 503);
   }
   return jsonResponse({ ...guarded.body, guard: guarded.guard }, guarded.status || 200);
+}
+
+/**
+ * POST /api/strategies/preflight — 저장 전 0토큰 입구 게이트 점검 (읽기 전용·KV 쓰기 0건).
+ *  요청: { strategy, name?, category?, memo?, video?, id?, analysis_status? } 또는 { candidate: {...} } 또는 전략 객체 자체
+ *  응답: 200 { ok:true, dryRun:true, kvWrites:0, recommendedAction, blocked, reason, duplicates, issues,
+ *              remainingIssues, upgradeSuggestion:{ before, after, repairs, rounds, grade, validationStatus, costValidation },
+ *              qualityReport, grade, score, validationStatus, costValidation, strategy }
+ */
+async function handlePreflightStrategy(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 64 * 1024); } catch (e) {
+    return jsonResponse({ error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 64KB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonResponse({ error: 'missing_strategy', message: '점검할 전략 데이터가 없습니다.' }, 400);
+  }
+  const raw = (body.candidate && typeof body.candidate === 'object' && !Array.isArray(body.candidate)) ? body.candidate : body;
+  const looksLikeStrategy = ['entryConditions', 'exitConditions', 'coreLogic', 'rsiMin', 'rsiMax', 'stopLossPct', 'sellTargetPct', 'takeProfitPct', 'maRule', 'volumeRatio', 'buyBandPct', 'market', 'summary', 'sourceUrl', 'timeframe']
+    .some((k) => raw[k] !== undefined);
+  const candidate = (raw.strategy && typeof raw.strategy === 'object' && !Array.isArray(raw.strategy))
+    ? raw
+    : { id: raw.id, name: raw.name, strategy: looksLikeStrategy ? raw : null };
+  const strategy = candidate.strategy;
+  if (!strategy || typeof strategy !== 'object' || Array.isArray(strategy) || !Object.keys(strategy).length) {
+    return jsonResponse({ error: 'missing_strategy', message: '점검할 전략(strategy) 데이터가 없습니다.' }, 400);
+  }
+  if (candidate.id !== undefined && candidate.id !== null && candidate.id !== '') {
+    if (!/^[A-Za-z0-9_-]{1,48}$/.test(String(candidate.id))) {
+      return jsonResponse({ error: 'invalid_id', message: '전략 ID는 영문·숫자·밑줄(_)·하이픈(-) 조합 1~48자만 허용합니다.' }, 400);
+    }
+  }
+
+  let existing = [];
+  const hasLearningKv = hasKv(env);
+  if (hasLearningKv) {
+    const storedRes = await kvGetJsonStrict(env.LEARNING_KV, 'saved_strategies', []);
+    if (!storedRes.ok) {
+      return jsonResponse({ ok: false, error: 'library_read_failed', message: '보관함을 읽지 못해 등록 전 점검을 계산할 수 없습니다.' }, 503);
+    }
+    if (storedRes.value !== null && storedRes.value !== undefined && !Array.isArray(storedRes.value)) {
+      return jsonResponse({ ok: false, error: 'library_corrupt', message: '보관함 데이터 형식이 올바르지 않아 등록 전 점검을 할 수 없습니다.' }, 503);
+    }
+    existing = Array.isArray(storedRes.value) ? storedRes.value : [];
+  }
+
+  const result = autoUpgradeAndValidate(candidate, { existingStrategies: existing, market: strategy.market });
+  return jsonResponse({
+    ok: true,
+    dryRun: true,
+    persisted: false,
+    kvWrites: 0,
+    hasLearningKv,
+    existingCount: existing.length,
+    ...result,
+  });
 }
 
 /** POST /api/strategies/duplicates/preview — 중복 그룹 미리보기(읽기 전용·KV 미변경) */
@@ -2418,6 +2548,8 @@ async function handleMergeStrategiesPreview(request, env) {
   });
 }
 
+// DELETE /api/strategies/:id — 입구 게이트의 [기존 중복 건 삭제]·보관함 삭제 버튼이 재사용하는 정본 라우트.
+// 응답 정규화: 모든 성공 응답이 { ok, deleted, removed, id, count?, categories?, persisted, hasLearningKv } 형태를 갖는다.
 async function handleDeleteStrategy(id, env) {
   let decodedId = '';
   try { decodedId = decodeURIComponent(String(id || '')); } catch { return jsonResponse({ error: 'invalid_id', message: '잘못된 전략 ID 형식입니다.' }, 400); }
@@ -2429,6 +2561,7 @@ async function handleDeleteStrategy(id, env) {
       hasLearningKv: false,
       persisted: false,
       deleted: false,
+      removed: null,
       id: cleanId,
       message: 'LEARNING_KV가 미바인딩 상태여서 브라우저 보관함에서만 삭제됩니다.',
     });
@@ -2442,7 +2575,7 @@ async function handleDeleteStrategy(id, env) {
     const next = list.filter((x) => x && x.id !== cleanId);
     const deleted = next.length !== list.length;
     if (!deleted) {
-      return { write: false, status: 200, body: { ok: true, hasLearningKv: true, persisted: true, deleted: false, id: cleanId, categories: buildCategoriesSummary(list), count: list.length } };
+      return { write: false, status: 200, body: { ok: true, hasLearningKv: true, persisted: true, deleted: false, removed: null, id: cleanId, categories: buildCategoriesSummary(list), count: list.length } };
     }
     return {
       write: true, value: next, status: 200,
@@ -2451,6 +2584,7 @@ async function handleDeleteStrategy(id, env) {
         hasLearningKv: true,
         persisted: true,
         deleted: true,
+        removed: cleanId,
         id: cleanId,
         categories: buildCategoriesSummary(next),
         count: next.length,
@@ -2838,7 +2972,7 @@ export default {
         fallbackModels: MODELS.slice(1),
         endpoints: [
           'GET /', 'POST /api/extract-strategy', 'POST /api/extract-strategy-arena', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
-          'GET /api/strategies', 'POST /api/strategies', 'DELETE /api/strategies/:id', 'POST /api/strategies/duplicates/preview', 'POST /api/strategies/merge',
+          'GET /api/strategies', 'POST /api/strategies', 'POST /api/strategies/preflight', 'DELETE /api/strategies/:id', 'POST /api/strategies/duplicates/preview', 'POST /api/strategies/merge',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
@@ -3081,6 +3215,11 @@ export default {
       } catch (e) {
         return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500);
       }
+    }
+
+    if (url.pathname === '/api/strategies/preflight') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePreflightStrategy(request, env); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname === '/api/strategies/duplicates/preview') {

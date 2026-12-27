@@ -34,6 +34,8 @@ function makeItem(i) {
       takeProfitPct: 16,
     },
     createdAt: '2026-12-26T00:00:00.000Z',
+    // v22.4 입구 게이트 도입 후에도 이 테스트는 보관함 상한 해제(무제한 누적)만 검증하므로 게이트를 우회한다.
+    skipIntakeGate: true,
   };
 }
 

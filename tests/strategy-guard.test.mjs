@@ -350,7 +350,8 @@ test('POST /api/strategies: duplicatePolicy rejectExact는 같은 영상 중복�
   const seed = [{ id: 'old', name: '기존 전략', category: '기타', strategy: { ...base, sourceUrl: `https://youtu.be/${A}` }, createdAt: '2026-12-26T00:00:00.000Z' }];
   const store = kv({ saved_strategies: seed });
   const env = { LEARNING_KV: store };
-  const dup = { id: 'new', name: '새 전략', category: '기타', strategy: { ...base, sourceUrl: `https://www.youtube.com/watch?v=${A}` } };
+  // v22.4 입구 게이트 도입 후에도 이 테스트는 기존 duplicatePolicy(warn/rejectExact) 동작을 검증하므로 게이트를 우회한다.
+  const dup = { id: 'new', name: '새 전략', category: '기타', skipIntakeGate: true, strategy: { ...base, sourceUrl: `https://www.youtube.com/watch?v=${A}` } };
 
   const warn = await worker.fetch(req('/api/strategies', 'POST', dup), env);
   const warnData = await warn.json();
