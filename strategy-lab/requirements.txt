@@ -1,0 +1,5 @@
+# strategy-lab 파이썬 선택 의존성 (없어도 Node 엔진·테스트는 동작; 해당 브리지 테스트는 자동 skip)
+# 교차검증(성과지표): QuantStats 0.0.86 — Apache-2.0
+quantstats==0.0.86
+# 심층 파라미터 탐색(선택): Optuna 5.x — MIT
+optuna>=5.1.0
