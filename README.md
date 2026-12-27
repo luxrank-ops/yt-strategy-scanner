@@ -53,5 +53,24 @@ npx wrangler deploy
 - **UI**: 저장/등록 클릭(및 분석 후 자동 등록) 시 먼저 `preflight`를 호출하고, 중복·죽은 신호가 감지되면 커스텀 모달(`#intakeGateBackdrop`, `confirm()/prompt()` 미사용)에 중복 목록·죽은 신호 원인(1줄씩)·`before → after` 복원 제안을 보여주고 `[자동 복원 후 재검증·등록]` / `[이 전략 삭제/취소]` / `[기존 중복 건 삭제]` / `[그래도 등록(강제)]` 버튼을 제공합니다. 목록 카드에는 `검증 완료` / `규칙 복원됨` / `OOS 검증 필요` 배지가 표시됩니다.
 - **테스트**: `tests/intake-gate.test.mjs`(단위·API 30개), `tests/strategy-intake-gate-ui.spec.mjs`(Playwright 390px 4개). 실행: `npm test --prefix workers/yt-strategy-extractor` · `node --test tests/strategy-intake-gate-ui.spec.mjs`
 
+## (v22.5) 🧪 매매법 메이커 v1 — 0토큰 결정론 토너먼트 + 자가 성장 스킬 + 선택 Arena 모드
+한 줄 자연어 입력(예: `RSI 매매법 만들어줘`, `MACD 돌파`, `볼린저 역추세`, `모멘텀 추세`, `변동성 돌파`)으로 **구조가 다른 후보 5종**을 설계·검증하고 Before/After로 비교하는 엔진입니다. 핵심 모듈은 `workers/yt-strategy-extractor/src/strategy-maker.js`(엔진) · `src/maker-evolve.js`(자가 성장 스킬 원장)입니다.
+
+- **정직성 원칙**: Worker 에 실측 시세가 없으므로 승률·수익률을 만들지 않으며 모든 결과를 `STATIC_VALID_NEEDS_OOS`(OOS 검증 필요)로 표기합니다. 손익분기 승률은 ① 전량 1차 청산 기준(참고) ② 분할익절(50% 1차·잔여 50%) 보수 `q=0` / 낙관 `q=1` 범위로 분리하고 점수에는 보수 기준만 씁니다. 비용은 KR 왕복 0.41% · US 왕복 0.23% 를 반영합니다.
+- **후보 5종**: `baseline`(단순 원형·Before 기준) · `variant_trend`(SMA200/60일선 추세 필터) · `variant_reversion`(평균회귀 다중 조건) · `variant_atr`(ATR 동적 손절·트레일링 + 손익비 ≥1.7R) · `variant_regime`(하락장·고변동성 휴식 스위치 + 거래량 필터). 사용자 토글(`하락장 휴식`·`ATR 손절`·`거래량 필터`·`KR/US`)과 자가 성장 학습 가중치(±3점 상한)에 따라 승자가 실제로 바뀝니다(1·2위 3점 미만이면 ‘동급’ 표시).
+- **안전 가드**: 1% 손절(`STOP_LOSS_EQ_1`)·목표=손절(`TARGET_EQ_STOP`)·RSI 불가 밴드(`RSI_BAND_IMPOSSIBLE/INVERTED`)와 하드 차단 패턴(`tight_stop_1pct`·`target_eq_stop`·`rsi_impossible`)은 점수 0·`QUARANTINE`·저장 불가. 선호 기각은 하드 차단이 아니라 감점이며 반복 기각(4회·저장 0) 시에만 학습 억제(soft mute)되고 저장하면 해제됩니다.
+- **자가 성장 스킬(`maker_skill_state_v1` 키 전용 · `saved_strategies` 무손상)**
+  - `generate`/`validate`(엔진 자동 선택)는 노출·xp만 기록하고 가중치를 올리지 않습니다(자기강화 편향 차단).
+  - 사용자 `[보관함에 저장]` → weight +0.25·saves+1·xp+10 / `[기각]` → weight −0.2·rejects+1.
+  - 저장 3회 이상·가중치 ≥0.45·저장 > 기각이면 템플릿 승격(`promotedTemplates`). xp 기준 `[0,30,80,160,280,450,700]` 으로 Lv 상승.
+  - `eventId`/`operationId` 멱등으로 재전송 중복 반영을 막고, `withStateMutation`(DO 락 + 낙관적 CAS)으로 직렬화합니다.
+- **API**
+  - `POST /api/maker/generate` — 요청 `{ prompt, market?, toggles?: { regimeSwitch, atrStop, volumeFilter }, mode?: "fast" | "arena", recordSkill?: boolean, operationId?, arenaModel? }` → 응답 `{ ok, intent, candidates(점수순), winner, baseline, comparison, explanation, pipelineSteps, arena, arenaFallbackReason, skillState, honest }`
+  - `GET /api/maker/skill-state` — `{ level, runs, promotedTemplates, blockedPatterns, topPatterns, ... }` (읽기 전용, KV 쓰기 없음)
+  - `POST /api/maker/feedback` — `{ action: "save" | "reject", candidateId?, patterns?, eventId? }` → 스킬 원장만 갱신(`libraryUntouched: true`)
+- **✨ Arena 모드(선택 버튼을 명시적으로 누를 때만 호출)**: `ARENA_API_KEY` 로 Arena 상위모델(기본 `claude-opus-5-6`, `MAKER_ARENA_MODEL`/`arenaModel` 로 설정)을 호출해 고급 가설 1~2종을 생성, 서버가 실행 필드에서 패턴을 재도출하고 안전 가드·비용 검증·토너먼트에 합류시킵니다. 모델 출력은 비신뢰로 취급해 타입·범위 위반은 클램프 없이 거부하고 `max_tokens 1500` 을 강제합니다. 키 없음/402/타임아웃/JSON·스키마 실패 시 **0원 fast 결과로 안전 폴백**하고 `arenaFallbackReason`·`billingStatus`(`not_called`·`not_charged_402`·`charged`·`reported_zero_cost`·`unknown`)를 정직하게 표시합니다.
+- **UI**: `06 매매법 메이커` 탭(모바일 하단 탭 포함) — 한 줄 입력 + 예시 칩, 노코드 토글 칩, `[⚡ 0원 빠른 설계 (생성·검증)]` / `[✨ Arena 상위모델 정밀 설계]`, 4단계 진행바, Before/After 카드, 후보 5종 랭킹(`[📁 보관함에 저장]` → 기존 v22.4 `preflight` 입구 게이트 자동 연동 / `[🚫 기각(스킬 피드백)]`), 자가 성장 스킬 대시보드. `confirm()`/`prompt()` 미사용 · 외부 CDN/URL 없음(미니앱 빌드 호환).
+- **테스트**: `tests/strategy-maker.test.mjs`(단위·API 47개), `tests/strategy-maker-ui.spec.mjs`(Playwright 390px 3개). 실행: `npm test --prefix workers/yt-strategy-extractor` · `node --test tests/strategy-maker-ui.spec.mjs`
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
