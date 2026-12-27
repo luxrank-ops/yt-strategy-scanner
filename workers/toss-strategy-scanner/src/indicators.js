@@ -51,7 +51,8 @@ export function emaSeries(values, period) {
 
 /** RSI(14) 순수 JS 폴백 계산 */
 export function calcRSIFallback(closes, period = 14) {
-  if (closes.length < period + 1) return 50;
+  if (!Array.isArray(closes) || closes.length < period + 1) return 50;
+  if (!closes.slice(-(period + 1)).every((v) => Number.isFinite(v))) return 50;
   let gainSum = 0, lossSum = 0;
   for (let i = 1; i <= period; i++) {
     const d = closes[i] - closes[i - 1];
@@ -65,7 +66,10 @@ export function calcRSIFallback(closes, period = 14) {
     avgGain = (avgGain * (period - 1) + g) / period;
     avgLoss = (avgLoss * (period - 1) + l) / period;
   }
+  // [v22.0] 평탄한 시계열(상승·하락 모두 0)은 과매수 100이 아니라 중립 50이 맞다.
+  if (avgGain === 0 && avgLoss === 0) return 50;
   if (avgLoss === 0) return 100;
+  if (avgGain === 0) return 0;
   return 100 - 100 / (1 + avgGain / avgLoss);
 }
 
@@ -153,7 +157,7 @@ export function calcADXFallback(bars, period = 14) {
       dxs.push(denom > 0 ? (Math.abs(pdi - mdi) / denom) * 100 : 0);
     }
   }
-  if (dxs.length < period) return dxs.length ? dxs[dxs.length - 1] : null;
+  if (dxs.length < period) return null; // [v22.0] DX 표본이 모자라면 ADX로 오표기하지 않고 null
   let adx = dxs.slice(0, period).reduce((a, b) => a + b, 0) / period;
   for (let i = period; i < dxs.length; i++) {
     adx = (adx * (period - 1) + dxs[i]) / period;
@@ -242,12 +246,12 @@ export function detectCandlePatterns(bars, volRatio = 1) {
   if (prevBull && !isBull && cur.open >= prev.close && cur.close <= prev.open && body > Math.abs(prev.close - prev.open) * 0.9) {
     patterns.push('하락 장악형(단기 매도 압력)');
   }
-  // 3. 망치형 / 아래꼬리 지지
-  if (lowerWick >= body * 1.8 && upperWick <= range * 0.25) {
+  // 3. 망치형 / 아래꼬리 지지 (v22.0: 몸통 0인 도지가 망치형으로 오판되지 않도록 body>0 조건 추가)
+  if (body > 0 && lowerWick >= body * 1.8 && upperWick <= range * 0.25) {
     patterns.push('아래꼬리 지지(저가 매수 유입)');
   }
   // 4. 윗꼬리 매물 저항
-  if (upperWick >= body * 1.8 && lowerWick <= range * 0.25) {
+  if (body > 0 && upperWick >= body * 1.8 && lowerWick <= range * 0.25) {
     patterns.push('윗꼬리 저항(고점 차익 매물)');
   }
   // 5. 거래량 동반 장대양봉 돌파

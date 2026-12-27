@@ -1,5 +1,7 @@
 import { computeIndicators, smaAt, detectCandlePatterns } from './src/indicators.js';
 import { getTossStatus, fetchBarsViaToss } from './src/toss-adapter.js';
+import { validateIndicatorOutputs, ENGINE_GUARD_VERSION } from './src/engine-guard.js';
+import { evaluateQuantFilters } from './src/strategy-filters.js';
 import {
   analyzeMacroSensitivity,
   fetchKoreaSupplyDemand,
@@ -342,11 +344,18 @@ function normalizeStrategy(raw) {
 }
 
 function roundPrice(val, market) {
-  if (market === 'US') return Math.round(val * 100) / 100;
-  if (val >= 500000) return Math.round(val / 1000) * 1000;
-  if (val >= 100000) return Math.round(val / 500) * 500;
-  if (val >= 10000) return Math.round(val / 100) * 100;
-  return Math.round(val / 10) * 10;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (market === 'US') return Math.round(n * 100) / 100;
+  // [v22.0] KRX 호가단위(2023 개편) 정확 적용: <2,000원 1원 / 2,000~5,000 5원 / 5,000~20,000 10원 /
+  // 20,000~50,000 50원 / 50,000~200,000 100원 / 200,000~500,000 500원 / ≥500,000 1,000원
+  if (n >= 500000) return Math.round(n / 1000) * 1000;
+  if (n >= 200000) return Math.round(n / 500) * 500;
+  if (n >= 50000) return Math.round(n / 100) * 100;
+  if (n >= 20000) return Math.round(n / 50) * 50;
+  if (n >= 5000) return Math.round(n / 10) * 10;
+  if (n >= 2000) return Math.round(n / 5) * 5;
+  return Math.round(n);
 }
 
 async function fetchWithTimeout(url, opts = {}, ms = 9000) {
@@ -839,6 +848,7 @@ async function buildStockSnapshot(item, bars, meta) {
       price, rsi, volRatio, macdInfo, ma5, ma20, ma60, ma120, ma20Prev,
       hasMA, goldenCross, distMa20, distVwap20, distHigh60, aboveMa5Ma20,
       alignedBull, alignedBear, bbPctB, indRes, adxVal, cciVal, stochK, stochD, atrPct, atrStopRef,
+      lastOpen: lastBar.open, lastClose: lastBar.close, prevClose,
     },
     indicators: {
       rsi,
@@ -872,6 +882,8 @@ async function buildStockSnapshot(item, bars, meta) {
       low60: fmtP(indRes.low60),
       distHigh60,
       indicatorEngine: indRes.engine,
+      diagnostics: validateIndicatorOutputs(indRes),
+      guardVersion: ENGINE_GUARD_VERSION,
     },
     chart,
   };
@@ -973,6 +985,7 @@ async function analyzeStock(item, bars, meta, st) {
     macd,
     maState,
     maRuleMatch: maFit >= 18,
+    filterEvaluation: evaluateQuantFilters(st, snap),
     score,
     grade,
     buyLow,
@@ -1136,6 +1149,7 @@ function evaluateStrategyFit(snap, savedItem) {
     fitScore,
     grade,
     actionVerdict,
+    filterEvaluation: evaluateQuantFilters(st, snap),
     matchedReasons: matchedReasons.slice(0, 6),
     cautionReasons: cautionReasons.slice(0, 4),
     plan: {
