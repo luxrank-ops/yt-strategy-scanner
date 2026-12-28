@@ -2759,6 +2759,90 @@
     html[data-theme="light"] .alert-nav-dest.is-recommended { background: #ecfdf5; }
     html[data-theme="light"] .alert-nav-dest-label { color: #0f172a; }
     html[data-theme="light"] .alert-nav-toast { background: #0f172a; color: #f8fafc; }
+    /* ── v22.7 📊 보유종목 정밀 재분석 ‘결과보기’ 버튼(반짝임)·결과 모달 ── */
+    .pf-result-btn { position: relative; transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease; }
+    .pf-result-btn.is-empty { opacity: 0.62; border-style: dashed; color: var(--text-2); }
+    .pf-result-btn.is-ready { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; background: rgba(16, 185, 129, 0.1); font-weight: 800; }
+    .pf-result-btn.is-new {
+      border-color: #34d399; color: #ecfdf5; font-weight: 850;
+      background: linear-gradient(120deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.24), rgba(16, 185, 129, 0.34));
+      background-size: 220% 100%;
+      animation: resultSparkle 1.4s ease-in-out infinite, resultShimmer 2.2s linear infinite;
+    }
+    @keyframes resultSparkle {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55), 0 0 10px rgba(52, 211, 153, 0.4); filter: brightness(1); }
+      50% { box-shadow: 0 0 0 5px rgba(52, 211, 153, 0.06), 0 0 22px rgba(52, 211, 153, 0.78); filter: brightness(1.14); }
+    }
+    @keyframes resultShimmer { 0% { background-position: 0% 0; } 100% { background-position: 220% 0; } }
+    @media (prefers-reduced-motion: reduce) {
+      .pf-result-btn.is-new { animation: none !important; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55); }
+    }
+    .pf-result-btn.is-error { border-color: rgba(248, 113, 113, 0.7); color: #fecaca; background: rgba(248, 113, 113, 0.12); font-weight: 800; }
+    .pf-re-badge { font-size: 9.5px; font-weight: 900; line-height: 1.2; padding: 1px 5px; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap; }
+    .pf-re-new-badge { background: #10b981; color: #03130c; }
+    .pf-re-err-badge { background: #ef4444; color: #fff; }
+    .pf-re-run-btn.is-running { opacity: 1 !important; border-color: rgba(56, 189, 248, 0.8); color: #bae6fd; background: rgba(56, 189, 248, 0.14); cursor: progress; }
+    .pf-item.is-result-new { border-color: rgba(52, 211, 153, 0.65); box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 0 18px rgba(16, 185, 129, 0.16); }
+    .pf-item.is-reanalyzing { border-color: rgba(56, 189, 248, 0.6); }
+    #pfReToastHost {
+      position: fixed; left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      z-index: 10100; display: flex; justify-content: center; pointer-events: none;
+    }
+    .pf-re-toast {
+      max-width: 92vw; padding: 10px 14px; border-radius: 12px;
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(52, 211, 153, 0.6);
+      font-size: 12.5px; font-weight: 700; line-height: 1.4; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      overflow-wrap: anywhere;
+    }
+    .pf-re-toast.is-error { border-color: rgba(248, 113, 113, 0.7); }
+    .pf-re-backdrop {
+      position: fixed; inset: 0; z-index: 10090;
+      display: flex; align-items: flex-end; justify-content: center;
+      background: rgba(2, 6, 23, 0.64); backdrop-filter: blur(3px); padding: 0;
+    }
+    .pf-re-backdrop.hidden { display: none !important; }
+    .pf-re-sheet {
+      width: 100%; max-width: 520px; max-height: 86vh; overflow-y: auto;
+      background: var(--bg-1); color: var(--text-0);
+      border: 1px solid var(--line-strong); border-bottom: none;
+      border-radius: 20px 20px 0 0;
+      padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.6);
+      animation: alertNavSheetIn 0.18s ease-out;
+    }
+    @media (min-width: 560px) {
+      .pf-re-backdrop { align-items: center; padding: 16px; }
+      .pf-re-sheet { border-radius: 20px; border-bottom: 1px solid var(--line-strong); padding-bottom: 16px; }
+    }
+    .pf-re-grip { width: 40px; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.5); margin: 0 auto 10px; }
+    .pf-re-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .pf-re-head > div { min-width: 0; }
+    .pf-re-head > .btn { flex: 0 0 auto; white-space: nowrap; }
+    .pf-re-head .install-modal-title { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+    .pf-re-badge-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pf-re-body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .pf-re-sec { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(15, 23, 42, 0.55); min-width: 0; }
+    .pf-re-sec-title { margin: 0 0 6px; font-size: 12.5px; font-weight: 850; color: var(--text-0); overflow-wrap: anywhere; }
+    .pf-re-kv-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .pf-re-kv { padding: 7px 9px; border-radius: 9px; border: 1px solid var(--line); background: rgba(7, 11, 20, 0.6); min-width: 0; }
+    .pf-re-k { font-size: 10.5px; color: var(--text-2); font-weight: 700; overflow-wrap: anywhere; }
+    .pf-re-v { font-size: 12.5px; font-weight: 800; color: var(--text-0); overflow-wrap: anywhere; line-height: 1.35; margin-top: 2px; }
+    .pf-re-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+    .pf-re-match-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pf-re-match-name { font-size: 13px; font-weight: 850; color: var(--text-0); overflow-wrap: anywhere; }
+    .pf-re-list { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-1); overflow-wrap: anywhere; }
+    .pf-re-subhead { margin: 8px 0 0; font-size: 11.5px; font-weight: 800; color: var(--text-1); }
+    .pf-re-other { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+    .pf-re-other-row { font-size: 11.5px; color: var(--text-1); font-weight: 700; overflow-wrap: anywhere; }
+    .pf-re-error-msg { margin: 0; padding: 8px 10px; border-radius: 9px; background: rgba(248, 113, 113, 0.12); border: 1px solid rgba(248, 113, 113, 0.45); color: #fecaca; font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+    .pf-re-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .pf-re-actions .btn { flex: 1 1 auto; }
+    html[data-theme="light"] .pf-re-sheet { background: #ffffff; color: #0f172a; }
+    html[data-theme="light"] .pf-re-sec,
+    html[data-theme="light"] .pf-re-kv { background: #f8fafc; border-color: rgba(15, 23, 42, 0.14); }
+    html[data-theme="light"] .pf-result-btn.is-ready { color: #065f46; background: #ecfdf5; }
+    html[data-theme="light"] .pf-result-btn.is-new { color: #03130c; }
+    html[data-theme="light"] .pf-result-btn.is-error { color: #991b1b; background: #fef2f2; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3848,6 +3932,27 @@
       </div>
       <div id="alertNavDestList" class="alert-nav-dest-list" role="group" aria-label="이동할 기능 선택"></div>
       <button type="button" class="btn btn-ghost btn-block alert-nav-close-row" id="btnCloseAlertNavBottom">닫기</button>
+    </div>
+  </div>
+
+  <!-- v22.7 📊 보유종목 정밀 재분석 결과 모달 -->
+  <div id="pfReBackdrop" class="pf-re-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pfReTitle">
+    <div class="pf-re-sheet">
+      <div class="pf-re-grip" aria-hidden="true"></div>
+      <div class="pf-re-head">
+        <div>
+          <div id="pfReBadgeRow" class="pf-re-badge-row"></div>
+          <h3 class="install-modal-title" id="pfReTitle" style="margin-top:5px;">📊 정밀 재분석 결과</h3>
+          <p class="field-hint" id="pfReSubtitle" style="margin-top:3px;"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnClosePfRe">✕ 닫기</button>
+      </div>
+      <div id="pfReBody" class="pf-re-body"></div>
+      <div class="pf-re-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="btnPfReRunAgain">🔄 다시 분석</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnPfReGoAnalyze">🎯 정밀진단 섹션으로 이동</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnPfReCloseBottom">닫기</button>
+      </div>
     </div>
   </div>
 
@@ -8182,12 +8287,16 @@
       }
 
       function runSingleStockAnalysis(overrideQuery) {
+        var reCtx = arguments.length > 1 && arguments[1] ? arguments[1] : null;
+        var reKey = reCtx && reCtx.holdingKey ? String(reCtx.holdingKey) : '';
+        var reToken = reCtx && reCtx.holdingToken ? reCtx.holdingToken : null;
         var inp = $('saQueryInput');
         var btn = $('saAnalyzeBtn');
         var q = String(overrideQuery != null ? overrideQuery : (inp ? inp.value : '')).trim();
         if (overrideQuery != null && inp) inp.value = q;
         if (!q) {
           setNotice('saStatus', 'warn', '분석할 종목명(예: 삼성전자, 한화에어로스페이스), 6자리 코드, 또는 미국 티커(예: NVDA, PLTR)를 입력해 주세요.');
+          if (reKey) { delete pfReRunning[reKey]; updatePfHoldingCard(reKey); }
           return;
         }
         if (btn) btn.disabled = true;
@@ -8213,12 +8322,29 @@
           .then(function (data) {
             setNotice('saStatus', 'ok', '‘' + data.stock.name + ' (' + data.stock.code + ')’ 정밀 분석 완료! 최적 매매법: ' + (data.bestMatch ? (data.bestMatch.name + ' (' + data.bestMatch.fitScore + '점)') : '확인 완료'));
             renderSingleStockResult(data, 0);
+            /* [v22.7] 보유 카드에서 실행한 경우 해당 보유종목 결과를 저장하고 카드 버튼을 반짝임 상태로 전환 */
+            if (reKey && (reToken == null || pfReRunning[reKey] === reToken)) {
+              savePfReSuccess(reKey, q, data);
+              delete pfReRunning[reKey];
+              updatePfHoldingCard(reKey);
+            }
           })
           .catch(function (err) {
-            setNotice('saStatus', 'err', (err && err.message) ? err.message : friendlyNetErr(err, true));
+            var errMsg = (err && err.message) ? err.message : friendlyNetErr(err, true);
+            setNotice('saStatus', 'err', errMsg);
+            /* [v22.7] 실패해도 성공으로 속이지 않고 보유종목 오류 상태를 저장·표시 */
+            if (reKey && (reToken == null || pfReRunning[reKey] === reToken)) {
+              savePfReError(reKey, q, errMsg);
+              delete pfReRunning[reKey];
+              updatePfHoldingCard(reKey);
+            }
           })
           .finally(function () {
             if (btn) btn.disabled = false;
+            if (reKey && (reToken == null || pfReRunning[reKey] === reToken)) {
+              delete pfReRunning[reKey];
+              updatePfHoldingCard(reKey);
+            }
           });
       }
 
@@ -8272,9 +8398,14 @@
 
         portfolioHoldings.forEach(function (item) {
           var mkt = item.market || (/^\d{6}/.test(String(item.code || '')) ? 'KR' : 'US');
+          var key = pfReHoldingKey(item);
           var card = h('div', 'pf-item');
+          card.setAttribute('data-holding-key', key);
           var top = h('div', 'lib-item-top');
-          top.appendChild(h('span', 'lib-item-name', (item.name || item.code) + ' (' + (item.code || item.symbol) + ')'));
+          /* [v22.7] 티커·코드가 비어 있으면 빈 괄호 `()` 를 표시하지 않는다 */
+          var nameLabel = String(item.name || item.code || item.symbol || '종목').trim();
+          var codeLabel = String(item.code || item.symbol || '').trim();
+          top.appendChild(h('span', 'lib-item-name', nameLabel + (codeLabel ? ' (' + codeLabel + ')' : '')));
           top.appendChild(h('span', 'lib-cat-badge', item.strategyName || '매매법'));
           card.appendChild(top);
 
@@ -8287,20 +8418,33 @@
 
           if (item.memo) card.appendChild(h('p', 'lib-item-memo', item.memo));
 
+          /* [v22.7] 버튼 순서: [🔍 정밀 재분석] [📊 결과보기] [삭제] — 카드에서 바로 분석 후 결과보기 */
           var acts = h('div', 'lib-item-actions');
-          var analyzeBtn = h('button', 'btn btn-ghost btn-sm', '🔍 정밀 재분석');
+          var analyzeBtn = h('button', 'btn btn-ghost btn-sm pf-re-run-btn', '🔍 정밀 재분석');
           analyzeBtn.type = 'button';
-          analyzeBtn.addEventListener('click', function () {
-            runSingleStockAnalysis(item.symbol || item.code || item.name);
-            var sa = $('saTitle');
-            if (sa && sa.scrollIntoView) sa.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          });
+          analyzeBtn.setAttribute('data-pf-action', 'reanalyze');
+          analyzeBtn.setAttribute('data-holding-key', key);
+          analyzeBtn.addEventListener('click', function () { startHoldingReanalysis(item); });
+          applyPfReRunButton(analyzeBtn, item);
+
+          var resultBtn = h('button', 'btn btn-ghost btn-sm pf-result-btn', '📊 결과보기');
+          resultBtn.type = 'button';
+          resultBtn.setAttribute('data-pf-action', 'result');
+          resultBtn.setAttribute('data-holding-key', key);
+          resultBtn.addEventListener('click', function () { handlePfReResultClick(item); });
+          applyPfReResultButton(resultBtn, item);
+
           var delBtn = h('button', 'btn btn-ghost btn-sm', '삭제');
           delBtn.type = 'button';
           delBtn.addEventListener('click', function () { deletePortfolioHolding(item.id); });
           acts.appendChild(analyzeBtn);
+          acts.appendChild(resultBtn);
           acts.appendChild(delBtn);
           card.appendChild(acts);
+          var recNow = getPfReResult(item);
+          card.setAttribute('data-re-state', recNow ? (recNow.status === 'done' ? (recNow.isNew ? 'new' : 'ready') : 'error') : (pfReRunning[key] ? 'running' : 'empty'));
+          if (pfReRunning[key]) card.classList.add('is-reanalyzing');
+          if (recNow && recNow.status === 'done' && recNow.isNew) card.classList.add('is-result-new');
           wrap.appendChild(card);
         });
       }
@@ -8375,11 +8519,563 @@
       }
 
       function deletePortfolioHolding(id) {
+        /* [v22.7] 삭제되는 보유종목의 정밀 재분석 결과·진행 상태도 함께 정리 */
+        portfolioHoldings.forEach(function (x) {
+          if (x && x.id === id) {
+            var delKey = pfReHoldingKey(x);
+            if (delKey) {
+              var map = loadPfReResults();
+              if (map && map[delKey]) { delete map[delKey]; persistPfReResults(); }
+              delete pfReRunning[delKey];
+              delete pfReFullData[delKey];
+              if (pfReModalKey === delKey) closePfReModal();
+            }
+          }
+        });
         portfolioHoldings = portfolioHoldings.filter(function (x) { return x && x.id !== id; });
         persistPortfolioLocal();
         renderPortfolioList();
         safeFetch(EXTRACTOR_URL + '/api/portfolio/' + encodeURIComponent(String(id)), { method: 'DELETE' }).catch(function () {});
         setNotice('pfStatus', 'ok', '매수 종목을 삭제했습니다.');
+      }
+
+      /* ======================================================================
+         v22.7 📊 보유종목 ‘결과보기’ — 정밀 재분석 결과 저장(localStorage)·반짝임 버튼·결과 모달
+         - 카드의 [🔍 정밀 재분석] 실행 중 ⏳ 분석 중… (중복 탭 차단), 완료 시 [📊 결과보기]가 ✨ NEW 반짝임
+         - 결과는 보유 ID 기준 localStorage에 저장되어 앱을 새로 열어도 유지
+         - 모든 텍스트는 textContent/DOM API로만 렌더링(XSS 차단), confirm/prompt 미사용
+         ====================================================================== */
+      var PF_RE_LS_KEY = 'yt_portfolio_reanalyze_results_v1';
+      var pfReResults = null;
+      var pfReRunning = {};
+      var pfReFullData = {};
+      var pfReModalKey = '';
+      var pfReRunSeq = 0;
+
+      function pfReHoldingKey(item) {
+        if (!item) return '';
+        return String(item.id || item.code || item.symbol || item.name || '').trim();
+      }
+
+      function loadPfReResults() {
+        if (pfReResults && typeof pfReResults === 'object') return pfReResults;
+        pfReResults = {};
+        try {
+          var raw = localStorage.getItem(PF_RE_LS_KEY);
+          var parsed = raw ? JSON.parse(raw) : {};
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) pfReResults = parsed;
+        } catch (e) { pfReResults = {}; }
+        return pfReResults;
+      }
+
+      function persistPfReResults() {
+        try { localStorage.setItem(PF_RE_LS_KEY, JSON.stringify(loadPfReResults())); } catch (e) {}
+      }
+
+      function getPfReResult(item) {
+        var key = pfReHoldingKey(item);
+        if (!key) return null;
+        var map = loadPfReResults();
+        return map[key] && typeof map[key] === 'object' ? map[key] : null;
+      }
+
+      function setPfReResult(key, rec) {
+        if (!key) return;
+        var map = loadPfReResults();
+        map[key] = rec;
+        persistPfReResults();
+      }
+
+      function pfReTrimText(v, max) {
+        var s = String(v == null ? '' : v);
+        var m = max || 300;
+        return s.length > m ? s.slice(0, m) : s;
+      }
+
+      function pfReTrimList(arr, maxItems, maxLen) {
+        if (!Array.isArray(arr)) return [];
+        return arr.slice(0, maxItems || 6).map(function (x) { return pfReTrimText(x, maxLen || 200); }).filter(function (x) { return !!x; });
+      }
+
+      function pfReFiniteOrNull(v) {
+        if (v === null || v === undefined || v === '') return null;
+        var n = Number(v);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function pfReHasNum(v) {
+        return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+      }
+
+      function pfRePrice(v, mkt) {
+        return pfReHasNum(v) ? fmtPrice(v, mkt) : '-';
+      }
+
+      function pfRePct(v, digits) {
+        return pfReHasNum(v) ? fmtPct(v, digits === undefined ? 2 : digits) : '-';
+      }
+
+      function buildPfReSnapshot(data) {
+        var st = (data && data.stock) || {};
+        var ind = st.indicators || {};
+        var sd = st.supplyDemand || null;
+        var matches = Array.isArray(data && data.topMatches) ? data.topMatches.slice(0, 3) : [];
+        var mc = data && data.macroAnalysis ? data.macroAnalysis : null;
+        return {
+          stock: {
+            name: pfReTrimText(st.name, 80),
+            code: pfReTrimText(st.code, 24),
+            symbol: pfReTrimText(st.symbol, 24),
+            market: st.market === 'US' ? 'US' : 'KR',
+            exchange: pfReTrimText(st.exchange, 40),
+            sector: pfReTrimText(st.sector, 60),
+            price: pfReFiniteOrNull(st.price),
+            changePct: pfReFiniteOrNull(st.changePct),
+            regime: pfReTrimText(st.regime, 80),
+            regimeTone: pfReTrimText(st.regimeTone, 20),
+            tossUrl: pfReTrimText(st.tossUrl, 300),
+            diagnosticNotes: pfReTrimList(st.diagnosticNotes, 8, 220)
+          },
+          indicators: {
+            sma5: pfReFiniteOrNull(ind.sma5), sma20: pfReFiniteOrNull(ind.sma20), sma60: pfReFiniteOrNull(ind.sma60), sma120: pfReFiniteOrNull(ind.sma120),
+            distMa20: pfReFiniteOrNull(ind.distMa20), rsi: pfReFiniteOrNull(ind.rsi), stochK: pfReFiniteOrNull(ind.stochK), stochD: pfReFiniteOrNull(ind.stochD),
+            macd: pfReTrimText(ind.macd, 30), adx: pfReFiniteOrNull(ind.adx), cci: pfReFiniteOrNull(ind.cci),
+            bbPctB: pfReFiniteOrNull(ind.bbPctB), bbLower: pfReFiniteOrNull(ind.bbLower), bbUpper: pfReFiniteOrNull(ind.bbUpper),
+            volumeRatio: pfReFiniteOrNull(ind.volumeRatio), distVwap20: pfReFiniteOrNull(ind.distVwap20), obvTrend: pfReTrimText(ind.obvTrend, 30),
+            support20: pfReFiniteOrNull(ind.support20), resistance20: pfReFiniteOrNull(ind.resistance20), atr: pfReFiniteOrNull(ind.atr), atrPct: pfReFiniteOrNull(ind.atrPct),
+            indicatorEngine: pfReTrimText(ind.indicatorEngine, 40)
+          },
+          supplyDemand: sd ? {
+            verdict: pfReTrimText(sd.verdict, 120),
+            foreign5d: pfReFiniteOrNull(sd.foreign5d), institution5d: pfReFiniteOrNull(sd.institution5d), individual5d: pfReFiniteOrNull(sd.individual5d)
+          } : null,
+          matches: matches.map(function (m) {
+            m = m || {};
+            var p = m.plan || {};
+            var mp = m.macroAdjustedPlan || null;
+            var strat = m.strategy || {};
+            return {
+              name: pfReTrimText(m.name, 120),
+              category: pfReTrimText(m.category, 100),
+              fitScore: pfReFiniteOrNull(m.fitScore) || 0,
+              grade: pfReTrimText(m.grade, 10),
+              actionVerdict: pfReTrimText(m.actionVerdict, 160),
+              matchedReasons: pfReTrimList(m.matchedReasons, 6, 240),
+              cautionReasons: pfReTrimList(m.cautionReasons, 5, 240),
+              plan: {
+                buyLow: pfReFiniteOrNull(p.buyLow), buyHigh: pfReFiniteOrNull(p.buyHigh),
+                sellTarget: pfReFiniteOrNull(p.sellTarget), sellTargetPct: pfReFiniteOrNull(p.sellTargetPct),
+                takeProfit: pfReFiniteOrNull(p.takeProfit), takeProfitPct: pfReFiniteOrNull(p.takeProfitPct),
+                stopLoss: pfReFiniteOrNull(p.stopLoss), stopLossPct: pfReFiniteOrNull(p.stopLossPct),
+                atrStopRef: pfReFiniteOrNull(p.atrStopRef), rr: pfReFiniteOrNull(p.rr)
+              },
+              strategy: {
+                summary: pfReTrimText(strat.summary, 500),
+                entryConditions: pfReTrimList(strat.entryConditions, 6, 200),
+                exitConditions: pfReTrimList(strat.exitConditions, 6, 200),
+                avoidConditions: pfReTrimList(strat.avoidConditions, 5, 200)
+              },
+              macroAdjustedPlan: mp ? {
+                eventLabel: pfReTrimText(mp.eventLabel, 120), positionScalePct: pfReFiniteOrNull(mp.positionScalePct), summary: pfReTrimText(mp.summary, 300),
+                buyLow: pfReFiniteOrNull(mp.buyLow), buyHigh: pfReFiniteOrNull(mp.buyHigh), sellTarget: pfReFiniteOrNull(mp.sellTarget),
+                takeProfit: pfReFiniteOrNull(mp.takeProfit), stopLoss: pfReFiniteOrNull(mp.stopLoss)
+              } : null
+            };
+          }),
+          evaluatedCount: pfReFiniteOrNull(data && data.evaluatedCount) || 0,
+          usedFallbackStrategies: !!(data && data.usedFallbackStrategies),
+          macroAnalysis: mc ? {
+            eventLabel: pfReTrimText((mc.event || {}).label, 120),
+            outcomeLabel: pfReTrimText((mc.outcome || {}).label, 120),
+            impactLevel: pfReTrimText(mc.impactLevel, 40),
+            sensitivityScore: pfReFiniteOrNull(mc.sensitivityScore),
+            expectedDirection: pfReTrimText(mc.expectedDirection, 80),
+            expectedRange: pfReTrimText(mc.expectedRange, 80),
+            shockMovePct: pfReFiniteOrNull(mc.shockMovePct),
+            tacticalNotes: pfReTrimList(mc.tacticalNotes, 5, 200)
+          } : null,
+          note: pfReTrimText(data && data.note, 240)
+        };
+      }
+
+      function applyPfReRunButton(btn, item) {
+        if (!btn) return;
+        var key = pfReHoldingKey(item);
+        var running = !!pfReRunning[key];
+        btn.disabled = running;
+        btn.classList.toggle('is-running', running);
+        btn.classList.toggle('is-busy', running);
+        btn.setAttribute('aria-busy', running ? 'true' : 'false');
+        btn.textContent = running ? '⏳ 분석 중…' : '🔍 정밀 재분석';
+      }
+
+      function applyPfReResultButton(btn, item) {
+        if (!btn) return;
+        var key = pfReHoldingKey(item);
+        var rec = getPfReResult(item);
+        var running = !!pfReRunning[key];
+        var labelName = String(item.name || item.code || item.symbol || '종목');
+        btn.innerHTML = '';
+        btn.className = 'btn btn-ghost btn-sm pf-result-btn';
+        btn.removeAttribute('aria-disabled');
+        btn.removeAttribute('title');
+        btn.removeAttribute('data-running');
+        var state;
+        if (rec && rec.status === 'error') {
+          state = 'error';
+          btn.classList.add('is-error');
+          btn.appendChild(h('span', 'pf-re-label', '⚠️ 결과보기'));
+          btn.appendChild(h('span', 'pf-re-badge pf-re-err-badge', '오류'));
+          btn.setAttribute('aria-label', labelName + ' 정밀 재분석 오류 내용 보기');
+          btn.title = '정밀 재분석이 실패했습니다 — 눌러서 사유 확인';
+        } else if (rec && rec.status === 'done' && rec.isNew) {
+          state = 'new';
+          btn.classList.add('is-new');
+          btn.appendChild(h('span', 'pf-re-label', '✨ 결과보기'));
+          btn.appendChild(h('span', 'pf-re-badge pf-re-new-badge', 'NEW'));
+          btn.setAttribute('aria-label', labelName + ' 새 정밀 재분석 결과 보기');
+          btn.title = '새 정밀 재분석 결과가 도착했습니다 — 눌러서 확인';
+        } else if (rec && rec.status === 'done') {
+          state = 'ready';
+          btn.classList.add('is-ready');
+          btn.appendChild(h('span', 'pf-re-label', '📊 결과보기'));
+          btn.setAttribute('aria-label', labelName + ' 정밀 재분석 결과 다시 보기');
+          btn.title = '저장된 정밀 재분석 결과를 다시 봅니다';
+        } else {
+          state = 'empty';
+          btn.classList.add('is-empty');
+          btn.appendChild(h('span', 'pf-re-label', '📊 결과보기'));
+          btn.setAttribute('aria-disabled', 'true');
+          btn.title = '먼저 ‘정밀 재분석’을 실행해 주세요';
+          btn.setAttribute('aria-label', labelName + ' 결과보기 — 아직 분석 결과가 없습니다');
+          if (running) btn.setAttribute('data-running', '1');
+        }
+        btn.setAttribute('data-re-state', state);
+      }
+
+      function findPfHoldingByKey(key) {
+        for (var i = 0; i < portfolioHoldings.length; i++) {
+          if (portfolioHoldings[i] && pfReHoldingKey(portfolioHoldings[i]) === key) return portfolioHoldings[i];
+        }
+        return null;
+      }
+
+      function findPfCardEl(key) {
+        var nodes = document.querySelectorAll('#pfHoldingsList .pf-item');
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].getAttribute('data-holding-key') === key) return nodes[i];
+        }
+        return null;
+      }
+
+      function updatePfHoldingCard(key) {
+        if (!key) return;
+        var card = findPfCardEl(key);
+        var item = findPfHoldingByKey(key);
+        if (!card || !item) return;
+        var runBtn = card.querySelector('.pf-re-run-btn');
+        var resBtn = card.querySelector('.pf-result-btn');
+        applyPfReRunButton(runBtn, item);
+        applyPfReResultButton(resBtn, item);
+        var rec = getPfReResult(item);
+        var state = rec ? (rec.status === 'done' ? (rec.isNew ? 'new' : 'ready') : 'error') : (pfReRunning[key] ? 'running' : 'empty');
+        card.setAttribute('data-re-state', state);
+        card.classList.toggle('is-reanalyzing', !!pfReRunning[key]);
+        card.classList.toggle('is-result-new', !!(rec && rec.status === 'done' && rec.isNew));
+      }
+
+      function showPfReToast(message, type) {
+        var text = String(message || '').trim();
+        if (!text) return;
+        try {
+          var host = document.getElementById('pfReToastHost');
+          if (!host) {
+            host = document.createElement('div');
+            host.id = 'pfReToastHost';
+            host.setAttribute('aria-live', 'polite');
+            host.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(host);
+          }
+          while (host.firstChild) host.removeChild(host.firstChild);
+          var el = document.createElement('div');
+          el.className = 'pf-re-toast' + (type === 'error' ? ' is-error' : '');
+          el.setAttribute('role', 'status');
+          el.textContent = text;
+          host.appendChild(el);
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+        } catch (e) {}
+      }
+
+      function startHoldingReanalysis(item) {
+        if (!item) return;
+        var key = pfReHoldingKey(item);
+        if (!key) { showPfReToast('보유 종목을 찾을 수 없습니다. 목록을 새로고침해 주세요.', 'error'); return; }
+        if (pfReRunning[key]) { showPfReToast('⏳ 이미 정밀 재분석이 진행 중입니다…'); return; }
+        var query = String(item.symbol || item.code || item.name || '').trim();
+        if (!query) { showPfReToast('종목명·코드가 비어 있어 분석할 수 없습니다.', 'error'); return; }
+        var token = ++pfReRunSeq;
+        pfReRunning[key] = token;
+        updatePfHoldingCard(key);
+        /* 카드에서 실행할 때는 정밀진단 섹션으로 강제 스크롤하지 않고 그 자리에서 진행 상태·결과를 보여준다 */
+        runSingleStockAnalysis(query, { holdingKey: key, holdingToken: token, fromHolding: true });
+      }
+
+      function savePfReSuccess(key, query, data) {
+        var holding = findPfHoldingByKey(key) || {};
+        var rec = {
+          v: 1,
+          holdingKey: key,
+          holdingId: String(holding.id || ''),
+          query: pfReTrimText(query, 80),
+          status: 'done',
+          analyzedAt: pfReTrimText((data && data.analyzedAt) || new Date().toISOString(), 40),
+          savedAt: new Date().toISOString(),
+          isNew: true,
+          error: '',
+          snapshot: buildPfReSnapshot(data || {})
+        };
+        pfReFullData[key] = data;
+        setPfReResult(key, rec);
+        return rec;
+      }
+
+      function savePfReError(key, query, message) {
+        var rec = {
+          v: 1,
+          holdingKey: key,
+          holdingId: String((findPfHoldingByKey(key) || {}).id || ''),
+          query: pfReTrimText(query, 80),
+          status: 'error',
+          analyzedAt: new Date().toISOString(),
+          savedAt: new Date().toISOString(),
+          isNew: true,
+          error: pfReTrimText(message || '정밀 재분석 중 오류가 발생했습니다.', 400),
+          snapshot: null
+        };
+        setPfReResult(key, rec);
+        return rec;
+      }
+
+      function handlePfReResultClick(item) {
+        var key = pfReHoldingKey(item);
+        var rec = getPfReResult(item);
+        if (!rec) {
+          if (pfReRunning[key]) { showPfReToast('⏳ 정밀 재분석이 진행 중입니다. 잠시만 기다려 주세요'); return; }
+          showPfReToast('먼저 ‘정밀 재분석’을 실행해 주세요');
+          return;
+        }
+        openPfReResultModal(item, rec);
+      }
+
+      function closePfReModal() {
+        var bd = $('pfReBackdrop');
+        if (bd) bd.classList.add('hidden');
+        pfReModalKey = '';
+      }
+
+      function openPfReResultModal(item, rec) {
+        var bd = $('pfReBackdrop');
+        if (!bd || !item || !rec) return;
+        var key = pfReHoldingKey(item);
+        pfReModalKey = key;
+        /* 결과 열람 → NEW 반짝임 해제(버튼은 계속 활성·재열람 가능) */
+        if (rec.isNew) {
+          rec.isNew = false;
+          setPfReResult(key, rec);
+        }
+        renderPfReResultModal(item, rec);
+        bd.classList.remove('hidden');
+        try { var cb = $('btnClosePfRe'); if (cb && cb.focus) cb.focus(); } catch (e) {}
+        updatePfHoldingCard(key);
+      }
+
+      function pfReKVGrid(pairs, cls) {
+        var grid = h('div', cls || 'pf-re-kv-grid');
+        (pairs || []).forEach(function (pr) {
+          var box = h('div', 'pf-re-kv');
+          box.appendChild(h('div', 'pf-re-k', pr[0]));
+          var val = h('div', 'pf-re-v', pr[1]);
+          if (pr[2]) val.style.color = pr[2];
+          box.appendChild(val);
+          grid.appendChild(box);
+        });
+        return grid;
+      }
+
+      function pfReUL(lines) {
+        var ul = document.createElement('ul');
+        ul.className = 'pf-re-list';
+        (lines || []).forEach(function (line) { ul.appendChild(h('li', '', String(line))); });
+        return ul;
+      }
+
+      function renderPfReResultModal(item, rec) {
+        var snap = rec.snapshot || {};
+        var stock = snap.stock || {};
+        var mkt = stock.market === 'US' ? 'US' : ((item && item.market) || 'KR');
+        var nameStr = String(stock.name || (item && item.name) || (item && item.code) || rec.query || '종목').trim();
+        var codeStr = String(stock.code || '').trim();
+        var kstLabel = rec.analyzedAt ? (fmtKstFull(rec.analyzedAt) + ' KST') : '시각 정보 없음';
+        var titleEl = $('pfReTitle');
+        if (titleEl) titleEl.textContent = '📊 ' + nameStr + (codeStr ? ' (' + codeStr + ')' : '') + ' 정밀 재분석 결과';
+        var subEl = $('pfReSubtitle');
+        if (subEl) {
+          subEl.textContent = '🕒 분석 시각 ' + kstLabel + ' · 평단 ' + pfRePrice(item && item.avgPrice, mkt) + ' · ' + ((item && Number(item.quantity)) || 0) + '주' + (item && item.strategyName ? ' · 적용 매매법 ' + item.strategyName : '');
+        }
+        var badgeRow = $('pfReBadgeRow');
+        if (badgeRow) {
+          badgeRow.innerHTML = '';
+          badgeRow.appendChild(h('span', 'conf-pill', rec.status === 'done' ? '✅ 분석 완료' : '⚠️ 분석 실패'));
+          if (rec.query) badgeRow.appendChild(h('span', 'sc-chip', '조회 ' + rec.query));
+          if (rec.status === 'error') badgeRow.appendChild(h('span', 'pf-re-badge pf-re-err-badge', '오류'));
+        }
+        var body = $('pfReBody');
+        if (!body) return;
+        body.innerHTML = '';
+        body.setAttribute('data-status', rec.status === 'done' ? 'done' : 'error');
+
+        /* 1) 보유 정보 · 분석 시점 평가손익 */
+        var holdSec = h('section', 'pf-re-sec');
+        holdSec.appendChild(h('h4', 'pf-re-sec-title', '💼 보유 정보 · 분석 시점 평가손익'));
+        var pairs = [];
+        pairs.push(['평단가', pfRePrice(item && item.avgPrice, mkt)]);
+        pairs.push(['보유 수량', ((item && Number(item.quantity)) || 0) + '주']);
+        var price = pfReHasNum(stock.price) ? Number(stock.price) : NaN;
+        if (Number.isFinite(price)) {
+          pairs.push(['분석 현재가', pfRePrice(price, mkt) + (pfReHasNum(stock.changePct) ? ' (' + pfRePct(stock.changePct) + ')' : '')]);
+        }
+        if (Number.isFinite(price) && item && pfReHasNum(item.avgPrice) && Number(item.avgPrice) > 0) {
+          var pnlPct = (price - Number(item.avgPrice)) / Number(item.avgPrice) * 100;
+          var pnlAmt = (price - Number(item.avgPrice)) * (Number(item.quantity) || 0);
+          var amtStr = mkt === 'US'
+            ? '$' + pnlAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+            : Math.round(pnlAmt).toLocaleString('ko-KR') + '원';
+          pairs.push(['평가손익(평단 대비)', pfRePct(pnlPct) + ' · ' + amtStr, pnlAmt >= 0 ? '#f87171' : '#60a5fa']);
+        }
+        if (item && pfReHasNum(item.targetPrice) && Number(item.targetPrice) > 0) pairs.push(['등록 목표가', pfRePrice(item.targetPrice, mkt)]);
+        if (item && pfReHasNum(item.stopLoss) && Number(item.stopLoss) > 0) pairs.push(['등록 손절가', pfRePrice(item.stopLoss, mkt)]);
+        holdSec.appendChild(pfReKVGrid(pairs));
+        if (item && item.memo) {
+          var memoP = h('p', 'field-hint', '📝 ' + item.memo);
+          memoP.style.marginTop = '6px';
+          holdSec.appendChild(memoP);
+        }
+        body.appendChild(holdSec);
+
+        if (rec.status === 'error') {
+          var errSec = h('section', 'pf-re-sec');
+          errSec.appendChild(h('h4', 'pf-re-sec-title', '⚠️ 정밀 재분석 오류 사유'));
+          errSec.appendChild(h('p', 'pf-re-error-msg', rec.error || '정밀 재분석 중 알 수 없는 오류가 발생했습니다.'));
+          var errHint = h('p', 'field-hint', '🕒 ' + kstLabel + ' · 아래 [🔄 다시 분석]으로 재시도해 주세요.');
+          errHint.style.marginTop = '6px';
+          errSec.appendChild(errHint);
+          body.appendChild(errSec);
+          return;
+        }
+
+        var ind = snap.indicators || {};
+        var matches = Array.isArray(snap.matches) ? snap.matches : [];
+        var best = matches[0] || null;
+
+        /* 2) 최적 매매법 매칭 결과 */
+        if (best) {
+          var mSec = h('section', 'pf-re-sec');
+          mSec.appendChild(h('h4', 'pf-re-sec-title', '🏆 최적 매매법 매칭 결과'));
+          var mHead = h('div', 'pf-re-match-head');
+          mHead.appendChild(h('strong', 'pf-re-match-name', best.name + ' · ' + best.fitScore + '점 (' + best.grade + '등급)'));
+          if (best.actionVerdict) mHead.appendChild(h('span', 'conf-pill', best.actionVerdict));
+          mSec.appendChild(mHead);
+          if (best.category) {
+            var catP = h('p', 'field-hint', '분류: ' + best.category);
+            catP.style.marginTop = '3px';
+            mSec.appendChild(catP);
+          }
+          var p = best.plan || {};
+          mSec.appendChild(pfReKVGrid([
+            ['권장 매수 밴드', pfRePrice(p.buyLow, mkt) + ' ~ ' + pfRePrice(p.buyHigh, mkt), '#34d399'],
+            ['1차 목표 매도' + (pfReHasNum(p.sellTargetPct) ? ' (+' + p.sellTargetPct + '%)' : ''), pfRePrice(p.sellTarget, mkt), '#fb923c'],
+            ['최종 익절' + (pfReHasNum(p.takeProfitPct) ? ' (+' + p.takeProfitPct + '%)' : ''), pfRePrice(p.takeProfit, mkt), '#38bdf8'],
+            ['손절 기준' + (pfReHasNum(p.stopLossPct) ? ' (-' + p.stopLossPct + '%)' : ''), pfRePrice(p.stopLoss, mkt) + (pfReHasNum(p.atrStopRef) ? ' (ATR ' + pfRePrice(p.atrStopRef, mkt) + ')' : ''), '#f87171'],
+            ['예상 손익비 (R:R)', pfReHasNum(p.rr) ? ('1 : ' + p.rr) : '-', '#fde68a']
+          ], 'pf-re-plan-grid'));
+          if (best.matchedReasons && best.matchedReasons.length) {
+            mSec.appendChild(h('h5', 'pf-re-subhead', '✅ 충족 조건'));
+            mSec.appendChild(pfReUL(best.matchedReasons));
+          }
+          if (best.cautionReasons && best.cautionReasons.length) {
+            mSec.appendChild(h('h5', 'pf-re-subhead', '⚠️ 진입 전 확인·주의 리스크'));
+            mSec.appendChild(pfReUL(best.cautionReasons));
+          }
+          if (best.strategy && best.strategy.summary) {
+            var sumP = h('p', 'field-hint', '📖 전략 요약: ' + best.strategy.summary);
+            sumP.style.marginTop = '6px';
+            mSec.appendChild(sumP);
+          }
+          if (best.macroAdjustedPlan) {
+            var mp = best.macroAdjustedPlan;
+            var mpP = h('p', 'field-hint', '🇺🇸 이벤트 보정(' + (mp.eventLabel || '-') + ' · 권장 비중 ' + (pfReHasNum(mp.positionScalePct) ? mp.positionScalePct + '%' : '-') + '): ' + (mp.summary || '') + ' / 매수 ' + pfRePrice(mp.buyLow, mkt) + '~' + pfRePrice(mp.buyHigh, mkt) + ' · 손절 ' + pfRePrice(mp.stopLoss, mkt));
+            mpP.style.marginTop = '6px';
+            mSec.appendChild(mpP);
+          }
+          if (matches.length > 1) {
+            var otherWrap = h('div', 'pf-re-other');
+            otherWrap.appendChild(h('h5', 'pf-re-subhead', '🥈 다른 추천 매매법'));
+            matches.slice(1).forEach(function (m, i) {
+              otherWrap.appendChild(h('div', 'pf-re-other-row', (i === 0 ? '2위' : '3위') + '. ' + m.name + ' · ' + m.fitScore + '점 (' + m.grade + '등급) — ' + (m.actionVerdict || '-')));
+            });
+            mSec.appendChild(otherWrap);
+          }
+          body.appendChild(mSec);
+        } else {
+          var noMSec = h('section', 'pf-re-sec');
+          noMSec.appendChild(h('h4', 'pf-re-sec-title', '🏆 최적 매매법 매칭 결과'));
+          noMSec.appendChild(h('p', 'field-hint', '매칭된 매매법이 없습니다. 보관함에 매매법을 등록한 뒤 다시 분석해 보세요.'));
+          body.appendChild(noMSec);
+        }
+
+        /* 3) 기술적 지표 · 추세 요약 */
+        var iSec = h('section', 'pf-re-sec');
+        iSec.appendChild(h('h4', 'pf-re-sec-title', '📈 기술적 지표 요약'));
+        iSec.appendChild(pfReKVGrid([
+          ['추세 국면', stock.regime || '-'],
+          ['이동평균 (5 / 20일)', pfRePrice(ind.sma5, mkt) + ' / ' + pfRePrice(ind.sma20, mkt) + (pfReHasNum(ind.distMa20) ? ' (' + pfRePct(ind.distMa20) + ')' : '')],
+          ['RSI(14) · Stoch', 'RSI ' + (pfReHasNum(ind.rsi) ? ind.rsi : '-') + ' · %K ' + (pfReHasNum(ind.stochK) ? ind.stochK : '-')],
+          ['MACD · ADX(14)', (ind.macd || '-') + ' · ADX ' + (pfReHasNum(ind.adx) ? ind.adx : '-')],
+          ['볼린저밴드 %B', pfReHasNum(ind.bbPctB) ? (Math.round(Number(ind.bbPctB) * 100) + '%') : '-'],
+          ['거래량 · VWAP(20)', (pfReHasNum(ind.volumeRatio) ? ind.volumeRatio + '배' : '-') + ' · ' + pfRePct(ind.distVwap20)],
+          ['지지 ~ 저항선', pfRePrice(ind.support20, mkt) + ' ~ ' + pfRePrice(ind.resistance20, mkt)],
+          ['ATR(14)', pfRePrice(ind.atr, mkt) + (pfReHasNum(ind.atrPct) ? ' (' + ind.atrPct + '%)' : '')]
+        ]));
+        if (snap.supplyDemand && snap.supplyDemand.verdict) {
+          var sd = snap.supplyDemand;
+          var sdP = h('p', 'field-hint', '🏛️ 수급: ' + sd.verdict + ' (외국인 ' + (pfReHasNum(sd.foreign5d) ? Number(sd.foreign5d).toLocaleString('ko-KR') : '-') + ' · 기관 ' + (pfReHasNum(sd.institution5d) ? Number(sd.institution5d).toLocaleString('ko-KR') : '-') + ' · 개인 ' + (pfReHasNum(sd.individual5d) ? Number(sd.individual5d).toLocaleString('ko-KR') : '-') + '주, 5일)');
+          sdP.style.marginTop = '6px';
+          iSec.appendChild(sdP);
+        }
+        if (stock.diagnosticNotes && stock.diagnosticNotes.length) {
+          iSec.appendChild(h('h5', 'pf-re-subhead', '🔬 종목 디테일 진단'));
+          iSec.appendChild(pfReUL(stock.diagnosticNotes.slice(0, 4)));
+        }
+        body.appendChild(iSec);
+
+        /* 4) 미국 금융 이벤트 민감도 (있을 때만) */
+        if (snap.macroAnalysis) {
+          var mc = snap.macroAnalysis;
+          var xSec = h('section', 'pf-re-sec');
+          xSec.appendChild(h('h4', 'pf-re-sec-title', '🇺🇸 미국 금융 이벤트 민감도'));
+          xSec.appendChild(pfReKVGrid([
+            ['이벤트 · 결과', (mc.eventLabel || '-') + ' · ' + (mc.outcomeLabel || '-')],
+            ['민감도', (mc.impactLevel || '-') + (pfReHasNum(mc.sensitivityScore) ? ' (' + mc.sensitivityScore + '점)' : '')],
+            ['예상 방향', mc.expectedDirection || '-'],
+            ['예상 변동폭', (mc.expectedRange || '-') + (pfReHasNum(mc.shockMovePct) ? ' · 역대 ±' + mc.shockMovePct + '%' : '')]
+          ]));
+          if (mc.tacticalNotes && mc.tacticalNotes.length) xSec.appendChild(pfReUL(mc.tacticalNotes.slice(0, 3)));
+          body.appendChild(xSec);
+        }
+
+        if (snap.note) {
+          body.appendChild(h('p', 'field-hint', '※ ' + snap.note));
+        }
       }
 
       function renderEodReport(eodData, aiBriefing, aiEngine) {
@@ -9344,6 +10040,16 @@
         syncLibrary: function () { syncLibraryFromServer(); }
       };
 
+      /* [v22.7] 보유종목 정밀 재분석 ‘결과보기’ 상태·결과 읽기용 브릿지 (읽기 위주) */
+      window.__ytPortfolioReanalyzeBridge = {
+        holdingKey: pfReHoldingKey,
+        getResults: function () { return loadPfReResults(); },
+        getResult: function (key) { return loadPfReResults()[key] || null; },
+        isRunning: function (key) { return !!pfReRunning[key]; },
+        startHoldingReanalysis: function (key) { var it = findPfHoldingByKey(key); if (it) startHoldingReanalysis(it); },
+        openResult: function (key) { var it = findPfHoldingByKey(key); var rec = it ? getPfReResult(it) : null; if (it && rec) openPfReResultModal(it, rec); }
+      };
+
       function updateTradeExecutionStyleUI() {
         var isDay = tradeState.executionStyle === 'DAY_TRADING';
         var btnDay = $('btnThStyleDay'), btnSwing = $('btnThStyleSwing');
@@ -9657,6 +10363,30 @@
         syncPortfolioFromServer();
 
         if ($('pfAddBtn')) $('pfAddBtn').addEventListener('click', addPortfolioHolding);
+        /* [v22.7] 보유종목 정밀 재분석 결과 모달 제어 */
+        if ($('btnClosePfRe')) $('btnClosePfRe').addEventListener('click', closePfReModal);
+        if ($('btnPfReCloseBottom')) $('btnPfReCloseBottom').addEventListener('click', closePfReModal);
+        if ($('pfReBackdrop')) $('pfReBackdrop').addEventListener('click', function (ev) { if (ev && ev.target === $('pfReBackdrop')) closePfReModal(); });
+        if ($('btnPfReRunAgain')) $('btnPfReRunAgain').addEventListener('click', function () {
+          var againKey = pfReModalKey;
+          var againItem = findPfHoldingByKey(againKey);
+          closePfReModal();
+          if (againItem) startHoldingReanalysis(againItem);
+        });
+        if ($('btnPfReGoAnalyze')) $('btnPfReGoAnalyze').addEventListener('click', function () {
+          var goKey = pfReModalKey;
+          var goItem = findPfHoldingByKey(goKey);
+          var goRec = goItem ? getPfReResult(goItem) : null;
+          closePfReModal();
+          if (typeof window.__applyAppTab === 'function') window.__applyAppTab('analyze', false);
+          var full = pfReFullData[goKey];
+          if (full && full.stock) renderSingleStockResult(full, 0);
+          if ($('saQueryInput') && goRec && goRec.query) $('saQueryInput').value = goRec.query;
+          setTimeout(function () {
+            var target = $('saCard') || $('saTitle');
+            if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 60);
+        });
         if ($('btnRunEodReview')) $('btnRunEodReview').addEventListener('click', runEodReviewFlow);
         if ($('btnDownloadEodPdf')) $('btnDownloadEodPdf').addEventListener('click', downloadEodPdfReport);
 
@@ -9706,6 +10436,10 @@
         }
         document.addEventListener('keydown', function (ev) {
           if (ev && ev.key === 'Escape') {
+            if ($('pfReBackdrop') && !$('pfReBackdrop').classList.contains('hidden')) {
+              closePfReModal();
+              return;
+            }
             if ($('intakeGateBackdrop') && !$('intakeGateBackdrop').classList.contains('hidden')) {
               intakeCancelPending();
               return;
