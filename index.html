@@ -2895,6 +2895,53 @@
     html[data-theme="light"] .lib-jump-count { color: #065f46; }
     html[data-theme="light"] .lib-jump-btn.is-new .lib-jump-count { color: #03130c; }
     html[data-theme="light"] .lib-jump-zero { color: #92400e; }
+    /* ── v22.8 🧭 통합 ‘결과보기’ 버튼(ResultJump) — 모든 비동기 결과 트리거 공용 ── */
+    .rj-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .rj-row .rj-btn { flex: 1 1 auto; }
+    .rj-btn {
+      position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      min-height: 44px; max-width: 100%; white-space: normal; line-height: 1.25;
+      font-weight: 800; transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+    .rj-btn .rj-label { display: inline; }
+    .rj-btn.is-idle { opacity: 0.62; border-style: dashed; color: var(--text-2); }
+    .rj-btn.is-running { opacity: 1 !important; border-color: rgba(56, 189, 248, 0.8); color: #bae6fd; background: rgba(56, 189, 248, 0.14); cursor: progress; }
+    .rj-btn.is-ready { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; background: rgba(16, 185, 129, 0.1); font-weight: 800; }
+    .rj-btn.is-new {
+      border-color: #34d399; color: #ecfdf5; font-weight: 850;
+      background: linear-gradient(120deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.24), rgba(16, 185, 129, 0.34));
+      background-size: 220% 100%;
+      animation: resultSparkle 1.4s ease-in-out 5, resultShimmer 2.2s linear 4;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rj-btn.is-new { animation: none !important; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55); }
+    }
+    .rj-btn.is-error { border-color: rgba(248, 113, 113, 0.7); color: #fecaca; background: rgba(248, 113, 113, 0.12); font-weight: 800; }
+    .rj-badge { font-size: 9.5px; font-weight: 900; line-height: 1.2; padding: 1px 5px; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap; }
+    .rj-badge.hidden { display: none !important; }
+    .rj-new-badge { background: #10b981; color: #03130c; }
+    .rj-err-badge { background: #ef4444; color: #fff; }
+    .rj-flash { outline: 2px solid rgba(52, 211, 153, 0.85); outline-offset: 2px; animation: rjFlash 1.8s ease-out 1; }
+    @keyframes rjFlash {
+      0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
+      35% { box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.18), 0 0 28px rgba(52, 211, 153, 0.5); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+    @media (prefers-reduced-motion: reduce) { .rj-flash { animation: none !important; } }
+    #rjToastHost {
+      position: fixed; left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      z-index: 10200; display: flex; justify-content: center; pointer-events: none;
+    }
+    .rj-toast {
+      max-width: 92vw; padding: 10px 14px; border-radius: 12px;
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(52, 211, 153, 0.6);
+      font-size: 12.5px; font-weight: 700; line-height: 1.4; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      overflow-wrap: anywhere;
+    }
+    .rj-toast.is-error { border-color: rgba(248, 113, 113, 0.7); }
+    html[data-theme="light"] .rj-btn.is-ready { color: #065f46; background: #ecfdf5; }
+    html[data-theme="light"] .rj-btn.is-new { color: #03130c; }
+    html[data-theme="light"] .rj-btn.is-error { color: #991b1b; background: #fef2f2; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3067,6 +3114,7 @@
         <button type="button" class="btn btn-primary maker-btn-fast" id="makerGenerateBtn">⚡ 0원 빠른 설계 (생성·검증)</button>
         <button type="button" class="btn btn-ghost maker-btn-arena" id="makerArenaBtn">✨ Arena 상위모델 정밀 설계</button>
       </div>
+      <div class="rj-row" id="rjMakerRow"></div>
       <p class="field-hint" id="makerArenaHint">✨ Arena 정밀 설계는 누를 때만 상위모델(claude-opus-5-6)을 호출합니다 — 소액 크레딧이 차감되며, 키 미설정·실패·타임아웃 시 0원 빠른 설계로 안전 폴백합니다.</p>
       <div id="makerStatus" class="notice hidden" role="status" aria-live="polite"></div>
 
@@ -3149,6 +3197,7 @@
           <option value="">16시 자동 리포트 아카이브 불러오는 중…</option>
         </select>
       </div>
+      <div class="rj-row" id="rjFvgRow"></div>
 
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
         <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-1);cursor:pointer;">
@@ -3223,6 +3272,7 @@
         <input id="saQueryInput" class="input" type="text" autocomplete="off" spellcheck="false" placeholder="종목명·6자리 코드·미국 티커 입력 (예: 삼성전자, 한화에어로스페이스, 012450, NVDA, PLTR)" />
         <button type="button" class="btn btn-primary" id="saAnalyzeBtn">🔍 정밀 분석 &amp; 최적 매매법 찾기</button>
       </div>
+      <div class="rj-row" id="rjSaRow"></div>
 
       <!-- v10.0 미국 금융 이벤트 시나리오 선택 바 -->
       <div class="macro-bar" aria-label="미국 금융 이벤트 시나리오 대입">
@@ -3326,6 +3376,7 @@
         <button type="button" class="btn btn-primary" id="btnRunEodReview">📊 정규장 마감 수급·시황 분석 &amp; 매매전략 업그레이드</button>
         <button type="button" class="btn btn-ghost hidden" id="btnDownloadEodPdf">📄 업그레이드 매매전략 PDF 다운로드</button>
       </div>
+      <div class="rj-row" id="rjEodRow"></div>
 
       <div id="eodStatus" class="notice hidden" role="status" aria-live="polite"></div>
       <div id="eodReportArea" class="sa-result hidden"></div>
@@ -3359,6 +3410,7 @@
               <strong style="font-size:13px;color:#7dd3fc;">🧪 B안: 가상 시드 자동매매 계좌</strong>
               <button type="button" class="btn btn-primary btn-sm" id="btnPaperEval">🔄 시세 평가 · 자동 익절/손절</button>
             </div>
+            <div class="rj-row" id="rjPaperEvalRow"></div>
             <div id="paperSummaryLine" class="field-hint">가상 계좌 불러오는 중…</div>
             <div class="sa-search-row" style="margin-top:2px;">
               <input id="paperResetSeedInput" class="input" type="number" value="10000000" step="1000000" style="min-height:34px;font-size:12px;" placeholder="가상 초기 시드(원)" />
@@ -3439,6 +3491,7 @@
           <div id="pdfStatus" class="notice hidden" role="status" aria-live="polite"></div>
 
           <button id="analyzeBtn" class="btn btn-primary btn-block mt-12" type="button">유튜브 / PDF·문서·이미지 전략 분석하기</button>
+          <div class="rj-row" id="rjExtractRow"></div>
           <div id="analyzeStatus" class="notice hidden" role="status" aria-live="polite"></div>
           <div id="extractionJobs" class="extraction-list hidden" aria-label="영상별 추출 상태" aria-live="polite"></div>
           <div id="extractionUnmatched" class="hidden" aria-label="매칭되지 않은 메모" aria-live="polite"></div>
@@ -3497,6 +3550,7 @@
           <p class="field-hint">거래량 배율은 20일 평균 대비, %는 현재가 기준입니다. 바꾼 값은 이 기기에 자동 저장돼요.</p>
 
           <button id="scanBtn" class="btn btn-primary btn-block mt-12" type="button">조건으로 스캔하기</button>
+          <div class="rj-row" id="rjScanRow"></div>
           <button id="btnOpenBacktest" class="btn btn-ghost btn-block mt-10" type="button" style="border-color:rgba(56,189,248,0.55);color:var(--blue);">📈 이 매매법 1년 과거 수익률 백테스트 검증</button>
           <button id="openSaveBtn" class="btn btn-ghost btn-block mt-10" type="button">현재 조건을 카테고리에 저장</button>
           <div id="savePanel" class="save-panel hidden">
@@ -3703,6 +3757,7 @@
           <input id="thPaperQty" class="input" type="number" min="1" value="1" placeholder="가상 매수 주수" />
           <button type="button" class="btn btn-primary" id="thPaperBuyBtn">🧪 가상 시드로 즉시 매수 체결 (원금 0원)</button>
         </div>
+        <div class="rj-row" id="rjThPaperRow"></div>
         <p class="field-hint">가상 계좌에 체결된 종목은 [안전 관제센터 → 시세 평가] 버튼으로 실시간 목표가 자동 익절·손절가 자동 손절을 시뮬레이션할 수 있습니다.</p>
       </div>
 
@@ -3849,6 +3904,7 @@
           <button type="button" class="btn btn-ghost" id="thKisSaveRuleBtn">📌 자동매매 규칙 예약</button>
           <button type="button" class="btn btn-primary" id="thKisExecBtn">🛡️ 6중 안전 검증 &amp; 주문 실행</button>
         </div>
+        <div class="rj-row" id="rjThKisRow"></div>
         <details style="margin-top:4px;">
           <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#fde68a;">📘 추후 한국투자증권 계좌 개설 &amp; 무료 API 연동 방법 (1분 가이드)</summary>
           <div class="install-steps" style="margin-top:6px;">
@@ -3968,6 +4024,7 @@
         <button type="button" class="btn btn-ghost" id="btnSendTestAlert">📨 테스트 알림 보내기</button>
         <button type="button" class="btn btn-ghost" id="btnRunCronNow">🛰️ 지금 즉시 감시 실행</button>
       </div>
+      <div class="rj-row" id="rjAlertJumpRow"></div>
 
       <details style="margin-top:10px;">
         <summary style="cursor:pointer;font-size:12px;font-weight:800;color:#7dd3fc;">📘 텔레그램 봇 1분 무료 발급 방법</summary>
@@ -4036,6 +4093,7 @@
         <input id="btQueryInput" class="input" type="text" placeholder="비워두면 대표 주도주 8종목 종합 검증 / 특정 종목 입력 가능 (예: 삼성전자, NVDA)" />
         <button type="button" class="btn btn-primary" id="btnRunBacktestExec">📈 1년 백테스트 실행</button>
       </div>
+      <div class="rj-row" id="rjBtRow" style="margin-top:8px;"></div>
 
       <div id="btStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
 
@@ -4070,6 +4128,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="btnRunWinRateOpt">🧬 승률 50%+ 자동 업그레이드 연구</button>
             </div>
           </div>
+          <div class="rj-row" id="rjBtOptRow"></div>
           <div id="btOptStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:8px;"></div>
           <div id="btOptWrap" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
             <div id="btOptDiagBox" class="d-v3-box" style="margin:0;border-color:rgba(248,113,113,0.45);"></div>
@@ -4186,6 +4245,7 @@
   </div>
 
   <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
+  <script src="./js/result-jump.js"></script>
   <script src="./js/strategy-inputs.js"></script>
   <script src="./js/strategy-duplicates.js"></script>
   <script src="./js/strategy-documents.js"></script>
@@ -4342,6 +4402,36 @@
         if (cls) el.className = cls;
         if (text !== undefined && text !== null) el.textContent = text;
         return el;
+      }
+
+      /* [v22.8] 🧭 통합 ‘결과보기’ 버튼(ResultJump) 안전 래퍼 — 헬퍼가 없거나 예외가 나도 본 로직에 영향 없음 */
+      function rjStart(id) { try { return (window.YTResultJump && typeof window.YTResultJump.start === 'function') ? window.YTResultJump.start(id) : null; } catch (e) { return null; } }
+      function rjFinish(id, token) { try { if (window.YTResultJump && typeof window.YTResultJump.finish === 'function') return window.YTResultJump.finish(id, token); } catch (e) {} return false; }
+      function rjFail(id, token, msg) { try { if (window.YTResultJump && typeof window.YTResultJump.fail === 'function') return window.YTResultJump.fail(id, token, msg); } catch (e) {} return false; }
+      function rjReset(id) { try { if (window.YTResultJump && typeof window.YTResultJump.reset === 'function') return window.YTResultJump.reset(id); } catch (e) {} return false; }
+      function rjIsCurrent(id, token) { try { return Boolean(window.YTResultJump && typeof window.YTResultJump.isCurrent === 'function' && window.YTResultJump.isCurrent(id, token)); } catch (e) { return false; } }
+      function rjSettleExtract(tok) {
+        try {
+          var jobs = Array.isArray(state.extractionJobs) ? state.extractionJobs : [];
+          if (jobs.some(function (entry) { return entry && entry.status === 'success'; })) { rjFinish('extract', tok); return; }
+          var errJob = null;
+          for (var i = 0; i < jobs.length; i++) { if (jobs[i] && jobs[i].status === 'error') { errJob = jobs[i]; break; } }
+          var stEl = $('analyzeStatus');
+          var txt = stEl && stEl.textContent ? String(stEl.textContent).trim() : '';
+          rjFail('extract', tok, (errJob && errJob.error) || txt || '전략을 추출하지 못했습니다.');
+        } catch (e) { rjFinish('extract', tok); }
+      }
+      /* [v22.8] 재시도(retryExtractionJob)는 해당 job 하나의 성공/실패만으로 판정 — 과거 성공 job이 있어도 재시도 대상이 실패하면 error */
+      function rjSettleExtractJob(job, tok) {
+        try {
+          if (job && job.status === 'success') { rjFinish('extract', tok); return; }
+          rjFail('extract', tok, (job && job.error) || '전략을 추출하지 못했습니다.');
+        } catch (e) { rjFinish('extract', tok); }
+      }
+      /* [v22.8] 같은 상태줄을 공유하는 형제 작업이 시작되면 이전 작업 결과보기 버튼을 idle 로 무효화(다른 작업 메시지로 오이동 방지) */
+      function rjStartExclusive(id, group) {
+        try { (group || []).forEach(function (x) { if (x !== id) rjReset(x); }); } catch (e) {}
+        return rjStart(id);
       }
 
       function readLS(key) {
@@ -4796,6 +4886,7 @@
         parsed.invalid.forEach(function (entry, index) { state.extractionJobs.push({ id: 'invalid-' + index, inputUrl: entry.input, url: entry.input, title: '', status: 'error', error: entry.message, notes: [] }); });
         if (!validExtractionJobs().length) { state.busyAnalyze = false; renderExtractionJobs(); extractionSummary(true); return; }
         state.busyAnalyze = true;
+        var rjExtractTok = rjStart('extract');
         setBusy($('analyzeBtn'), true, '분석 중…');
         $('strategyCard').classList.add('hidden');
         renderExtractionJobs();
@@ -4835,6 +4926,7 @@
           setBusy($('analyzeBtn'), false, '유튜브 / PDF·문서·이미지 전략 분석하기');
           renderExtractionJobs();
           extractionSummary(true);
+          rjSettleExtract(rjExtractTok);
         }
       }
 
@@ -4843,6 +4935,7 @@
         var job = state.extractionJobs.find(function (entry) { return entry.id === id; });
         if (!job || (!job.videoId && !job.standalone)) return;
         state.busyAnalyze = true;
+        var rjRetryTok = rjStart('extract');
         setBusy($('analyzeBtn'), true, '분석 중…');
         try {
           await processExtractionJob(job);
@@ -4853,6 +4946,7 @@
           setBusy($('analyzeBtn'), false, '유튜브 / PDF·문서·이미지 전략 분석하기');
           renderExtractionJobs();
           extractionSummary(true);
+          rjSettleExtractJob(job, rjRetryTok);
         }
       }
 
@@ -5159,6 +5253,7 @@
         if (save) persistStrategy();
 
         state.busyScan = true;
+        var rjScanTok = libItemId ? null : rjStart('scan');
         var scanLibName = '';
         if (libItemId) {
           var runningItem = findLibraryItemById(libItemId);
@@ -5202,6 +5297,7 @@
             };
             setNotice('scanStatus', '', '');
             renderResults();
+            if (!libItemId) rjFinish('scan', rjScanTok);
             if (libItemId) {
               var scannedItem = findLibraryItemById(libItemId);
               if (scannedItem) {
@@ -5234,6 +5330,7 @@
           .catch(function (err) {
             var msg = friendlyNetErr(err, USE_DIRECT_WORKER);
             setNotice('scanStatus', 'err', msg);
+            if (!libItemId) rjFail('scan', rjScanTok, msg);
             if (libItemId) {
               var failedItem = findLibraryItemById(libItemId);
               if (failedItem) {
@@ -8738,6 +8835,7 @@
           return;
         }
         if (btn) btn.disabled = true;
+        var rjSaTok = reKey ? null : rjStart('sa');
         var macroEv = $('saMacroEvent') ? $('saMacroEvent').value : '';
         var macroOut = $('saMacroOutcome') ? $('saMacroOutcome').value : 'inline';
         setNotice('saStatus', 'wait', '‘' + q + '’ 실시간 일봉·10대 지표' + (macroEv ? ' + 미국 금융 이벤트 민감도' : '') + ' 분석 및 보관함 매매법(' + state.savedStrategies.length + '건) 매칭 중…');
@@ -8758,8 +8856,10 @@
             });
           })
           .then(function (data) {
+            if (!reKey && !rjIsCurrent('sa', rjSaTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
             setNotice('saStatus', 'ok', '‘' + data.stock.name + ' (' + data.stock.code + ')’ 정밀 분석 완료! 최적 매매법: ' + (data.bestMatch ? (data.bestMatch.name + ' (' + data.bestMatch.fitScore + '점)') : '확인 완료'));
             renderSingleStockResult(data, 0);
+            if (!reKey) rjFinish('sa', rjSaTok);
             /* [v22.7] 보유 카드에서 실행한 경우 해당 보유종목 결과를 저장하고 카드 버튼을 반짝임 상태로 전환 */
             if (reKey && (reToken == null || pfReRunning[reKey] === reToken)) {
               savePfReSuccess(reKey, q, data);
@@ -8769,7 +8869,9 @@
           })
           .catch(function (err) {
             var errMsg = (err && err.message) ? err.message : friendlyNetErr(err, true);
+            if (!reKey && !rjIsCurrent('sa', rjSaTok)) return; /* [v22.8] 늦은 오류 응답도 무시 */
             setNotice('saStatus', 'err', errMsg);
+            if (!reKey) rjFail('sa', rjSaTok, errMsg);
             /* [v22.7] 실패해도 성공으로 속이지 않고 보유종목 오류 상태를 저장·표시 */
             if (reKey && (reToken == null || pfReRunning[reKey] === reToken)) {
               savePfReError(reKey, q, errMsg);
@@ -9639,6 +9741,7 @@
         }
         var btn = $('btnRunEodReview');
         if (btn) btn.disabled = true;
+        var rjEodTok = rjStart('eod');
         var macroEv = $('saMacroEvent') ? $('saMacroEvent').value : '';
         var macroOut = $('saMacroOutcome') ? $('saMacroOutcome').value : 'inline';
         setNotice('eodStatus', 'wait', '글로벌 8대 시황 · 보유 종목(' + portfolioHoldings.length + '건) 외국인/기관 수급 · 기술적 지표 및 AI 전략 업그레이드 분석 중…');
@@ -9670,10 +9773,13 @@
               .then(function (aiRes) {
                 renderEodReport(eodData, aiRes && aiRes.aiBriefing ? aiRes.aiBriefing : '', aiRes && aiRes.engine ? aiRes.engine : 'quant');
                 setNotice('eodStatus', 'ok', '정규장 마감 수급·시황 분석 및 익일 매매전략 업그레이드가 완료되었습니다! [📄 PDF 다운로드]로 저장해 보세요.');
+                rjFinish('eod', rjEodTok);
               });
           })
           .catch(function (err) {
-            setNotice('eodStatus', 'err', (err && err.message) ? err.message : friendlyNetErr(err, true));
+            var rjEodMsg = (err && err.message) ? err.message : friendlyNetErr(err, true);
+            setNotice('eodStatus', 'err', rjEodMsg);
+            rjFail('eod', rjEodTok, rjEodMsg);
           })
           .finally(function () {
             if (btn) btn.disabled = false;
@@ -10536,6 +10642,7 @@
         if ($('thStockTitle')) $('thStockTitle').textContent = (stock.name || stock.code) + ' (' + (stock.code || stock.symbol) + ') · ' + fmtPrice(stock.price, stock.market);
         if ($('thSeedInput')) $('thSeedInput').value = getTradeSeedForTab(tab || 'A');
         setNotice('thStatus', '', '');
+        rjReset('thPaper'); rjReset('thKisRule'); rjReset('thKisExec');
         bd.classList.remove('hidden');
         if (stock) {
           if (stock.strategyType === 'DAY_TRADING' || stock.isDayTrading || (stock.category && stock.category.indexOf('단타') !== -1) || (stock.timeframe && stock.timeframe.indexOf('m') !== -1)) {
@@ -10641,6 +10748,7 @@
             var c = tradeState.calc, st = tradeState.activeStock;
             if (!c || !st) return;
             var qty = Math.max(1, Math.floor(Number($('thPaperQty') ? $('thPaperQty').value : 1) || 1));
+            var rjThPaperTok = rjStartExclusive('thPaper', ['thPaper', 'thKisRule', 'thKisExec']);
             setNotice('thStatus', 'wait', '🧪 가상 시드 계좌에서 매수 체결 중…');
             safeFetch(EXTRACTOR_URL + '/api/paper-trade/buy', {
               method: 'POST',
@@ -10653,11 +10761,24 @@
             })
               .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
               .then(function (d) {
+                if (!rjIsCurrent('thPaper', rjThPaperTok)) {
+                  /* [v22.8] 상태줄 갱신은 건너뛰지만 처리 사실은 종목명 토스트로 반드시 알린다 */
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] 가상 매수 요청이 처리되었습니다 — 가상 포지션을 확인해 주세요.', false);
+                  return;
+                }
                 if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
                 recalcTradeHub();
                 setNotice('thStatus', 'ok', '✅ [B안 가상 매수 완료] ' + st.name + ' ' + qty + '주가 가상 계좌에 체결되었습니다! 목표가/손절가 도달 시 자동 평가됩니다.');
+                rjFinish('thPaper', rjThPaperTok);
               })
-              .catch(function (err) { setNotice('thStatus', 'err', err.message || '가상 매수 실패'); });
+              .catch(function (err) {
+                if (!rjIsCurrent('thPaper', rjThPaperTok)) {
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] 가상 매수 오류: ' + (err.message || '가상 매수 실패'), true);
+                  return;
+                }
+                setNotice('thStatus', 'err', err.message || '가상 매수 실패');
+                rjFail('thPaper', rjThPaperTok, err.message || '가상 매수 실패');
+              });
           });
         }
 
@@ -10695,6 +10816,7 @@
             var zeroOvernight = $('thChkZeroOvernight') ? $('thChkZeroOvernight').checked : true;
             var usExRule = selectedUsExchange(c.mkt);
             if (c.mkt === 'US' && !usExRule) { setNotice('thStatus', 'warn', '🇺🇸 미국 종목 규칙은 거래소(NASDAQ/NYSE/AMEX)를 먼저 선택해야 합니다.'); return; }
+            var rjThKisRuleTok = rjStartExclusive('thKisRule', ['thPaper', 'thKisRule', 'thKisExec']);
             setNotice('thStatus', 'wait', '🤖 C안 자동매매 규칙을 클라우드에 예약 중…');
             safeFetch(EXTRACTOR_URL + '/api/auto-trade/rules', {
               method: 'POST',
@@ -10714,10 +10836,22 @@
             })
               .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error((d && (d.message || d.error)) || '규칙 저장 실패'); return d; }); })
               .then(function () {
+                if (!rjIsCurrent('thKisRule', rjThKisRuleTok)) {
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] C안 자동매매 규칙 예약 요청이 처리되었습니다 — 관제센터를 확인해 주세요.', false);
+                  return;
+                }
                 refreshTradeControlCenter();
                 setNotice('thStatus', 'ok', '📌 [C안 예약 완료] ' + st.name + ' 자동매매 규칙이 안전 관제센터에 등록되었습니다!');
+                rjFinish('thKisRule', rjThKisRuleTok);
               })
-              .catch(function (err) { setNotice('thStatus', 'err', (err && err.message) || '규칙 저장 실패'); });
+              .catch(function (err) {
+                if (!rjIsCurrent('thKisRule', rjThKisRuleTok)) {
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] C안 규칙 예약 오류: ' + ((err && err.message) || '규칙 저장 실패'), true);
+                  return;
+                }
+                setNotice('thStatus', 'err', (err && err.message) || '규칙 저장 실패');
+                rjFail('thKisRule', rjThKisRuleTok, (err && err.message) || '규칙 저장 실패');
+              });
           });
         }
 
@@ -10743,6 +10877,7 @@
               if (ans !== '실전주문') { setNotice('thStatus', 'warn', '실전 주문이 취소되었습니다.'); return; }
               confirmLive = 'LIVE_ORDER_CONFIRMED';
             }
+            var rjThKisExecTok = rjStartExclusive('thKisExec', ['thPaper', 'thKisRule', 'thKisExec']);
             setNotice('thStatus', 'wait', '🛡️ 6중 안전장치 검증 및 주문 처리 중…');
             safeFetch(EXTRACTOR_URL + '/api/auto-trade/execute', {
               method: 'POST',
@@ -10754,10 +10889,24 @@
             })
               .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
               .then(function (d) {
+                if (!rjIsCurrent('thKisExec', rjThKisExecTok)) {
+                  /* [v22.8] 주문은 상태줄을 건너뛰더라도 결과를 종목명 포함 토스트로 반드시 알려 중복 주문을 막는다 */
+                  var rjLateOrd = (d && d.order && d.order.message) ? String(d.order.message) : '주문 요청이 처리되었습니다. 주문 내역을 확인해 주세요.';
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] 주문 결과: ' + rjLateOrd, false);
+                  return;
+                }
                 refreshTradeControlCenter(); refreshKisBalance(true);
                 setNotice('thStatus', 'ok', (d.order && d.order.message) || '주문 검증 및 처리가 완료되었습니다!');
+                rjFinish('thKisExec', rjThKisExecTok);
               })
-              .catch(function (err) { setNotice('thStatus', 'err', err.message || '주문 차단/실패'); });
+              .catch(function (err) {
+                if (!rjIsCurrent('thKisExec', rjThKisExecTok)) {
+                  if (window.YTResultJump && typeof window.YTResultJump.toast === 'function') window.YTResultJump.toast('[' + st.name + '] 주문 오류/차단: ' + (err.message || '주문 차단/실패'), true);
+                  return;
+                }
+                setNotice('thStatus', 'err', err.message || '주문 차단/실패');
+                rjFail('thKisExec', rjThKisExecTok, err.message || '주문 차단/실패');
+              });
           });
         }
 
@@ -10783,15 +10932,22 @@
 
         if ($('btnPaperEval')) {
           $('btnPaperEval').addEventListener('click', function () {
+            var rjPaperEvalTok = rjStart('paperEval');
             setNotice('tradeCenterStatus', 'wait', '가상 보유 종목 실시간 시세 조회 및 자동 익절/손절 평가 중…');
             safeFetch(EXTRACTOR_URL + '/api/paper-trade/evaluate', { method: 'POST' })
               .then(function (r) { return r.json(); })
               .then(function (d) {
+                if (!rjIsCurrent('paperEval', rjPaperEvalTok)) return;
                 if (d && d.account) { tradeState.paperAccount = d.account; renderPaperAccountPanel(); }
                 var evs = Array.isArray(d.autoExecutedEvents) && d.autoExecutedEvents.length ? (' | ' + d.autoExecutedEvents.join(' / ')) : '';
                 setNotice('tradeCenterStatus', 'ok', '총 가상 평가자산: ' + Math.round(d.totalEquityKrw || 0).toLocaleString('ko-KR') + '원 (' + (d.totalReturnPct >= 0 ? '+' : '') + (d.totalReturnPct || 0) + '%)' + evs);
+                rjFinish('paperEval', rjPaperEvalTok);
               })
-              .catch(function () { setNotice('tradeCenterStatus', 'err', '가상 계좌 평가 실패'); });
+              .catch(function () {
+                if (!rjIsCurrent('paperEval', rjPaperEvalTok)) return;
+                setNotice('tradeCenterStatus', 'err', '가상 계좌 평가 실패');
+                rjFail('paperEval', rjPaperEvalTok, '가상 계좌 평가 실패');
+              });
           });
         }
 
@@ -11379,6 +11535,7 @@
           return;
         }
         var useArena = mode === 'arena';
+        var rjMakerTok = rjStart('maker');
         makerState.busy = true;
         makerClearTimers();
         makerNotice('makerStatus', '', '');
@@ -11421,6 +11578,7 @@
             if (wrap) wrap.classList.add('hidden');
             var det = $('makerPipelineDetail');
             if (det) det.textContent = '';
+            rjFail('maker', rjMakerTok, msg);
             return;
           }
           var data = res.data;
@@ -11435,9 +11593,11 @@
           } else {
             makerNotice('makerStatus', 'ok', '✅ 후보 ' + (data.candidates ? data.candidates.length : 0) + '종 설계·검증 완료 — 1위 ‘' + String(data.winner && data.winner.name ? data.winner.name : '') + '’ (' + String(data.winner && data.winner.evaluation ? data.winner.evaluation.score : '-') + '점). 실측 승률 아님 · OOS 검증 필요.');
           }
+          rjFinish('maker', rjMakerTok);
         }).catch(function () {
           makerClearTimers();
           makerNotice('makerStatus', 'err', '매매법 메이커 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          rjFail('maker', rjMakerTok, '매매법 메이커 서버에 연결하지 못했습니다.');
         }).then(function () {
           makerState.busy = false;
           if (fastBtn) fastBtn.disabled = false;
@@ -11479,6 +11639,106 @@
         if ($('makerSkillRefreshBtn')) $('makerSkillRefreshBtn').addEventListener('click', refreshMakerSkillState);
       }
 
+      /* [v22.8] 🧭 통합 ‘결과보기’ 버튼 등록 — 모든 비동기 결과 트리거에 동일한 결과보기 버튼 부착 */
+      function initResultJumpButtons() {
+        var R = window.YTResultJump;
+        if (!R || typeof R.register !== 'function') return;
+        R.register({
+          id: 'sa', mount: '#rjSaRow', name: '종목 정밀진단', label: '결과보기',
+          target: '#saResult', errorTarget: '#saStatus', ensureTab: 'analyze',
+          hint: '먼저 ‘🔍 정밀 분석’을 실행해 주세요.'
+        });
+        R.register({
+          id: 'scan', mount: '#rjScanRow', name: '조건 스캔', label: '결과보기',
+          target: '#step3Card', errorTarget: '#scanStatus', ensureTab: 'scan',
+          hint: '먼저 ‘조건으로 스캔하기’를 실행해 주세요.'
+        });
+        R.register({
+          id: 'extract', mount: '#rjExtractRow', name: '매매법 추출', label: '결과보기',
+          target: function () {
+            var sc = document.getElementById('strategyCard');
+            if (sc && !sc.classList.contains('hidden') && sc.offsetHeight) return sc;
+            var jobs = document.getElementById('extractionJobs');
+            if (jobs && !jobs.classList.contains('hidden') && jobs.offsetHeight) return jobs;
+            return sc;
+          },
+          errorTarget: '#analyzeStatus', ensureTab: 'scan',
+          hint: '먼저 ‘유튜브 / PDF·문서·이미지 전략 분석하기’를 실행해 주세요.'
+        });
+        R.register({
+          id: 'maker', mount: '#rjMakerRow', name: '매매법 메이커 설계', label: '결과보기',
+          target: '#makerResult', errorTarget: '#makerStatus', ensureTab: 'maker',
+          hint: '먼저 매매법을 한 줄 입력하고 설계를 실행해 주세요.'
+        });
+        R.register({
+          id: 'eod', mount: '#rjEodRow', name: '장마감 리뷰', label: '결과보기',
+          target: '#eodReportArea', errorTarget: '#eodStatus', ensureTab: 'portfolio',
+          hint: '먼저 ‘📊 정규장 마감 수급·시황 분석’을 실행해 주세요.'
+        });
+        R.register({
+          id: 'bt', mount: '#rjBtRow', name: '1년 백테스트', label: '결과보기',
+          target: '#btResultWrap', errorTarget: '#btStatus',
+          hint: '먼저 ‘📈 1년 백테스트 실행’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'btopt', mount: '#rjBtOptRow', name: '승률 업그레이드 연구', label: '결과보기',
+          target: '#btOptWrap', errorTarget: '#btOptStatus',
+          hint: '먼저 ‘🧬 승률 50%+ 자동 업그레이드 연구’를 실행해 주세요.'
+        });
+        R.register({
+          id: 'alertTest', mount: '#rjAlertJumpRow', name: '텔레그램 테스트 알림', label: '결과보기',
+          target: '#alertModalStatus', errorTarget: '#alertModalStatus',
+          hint: '먼저 ‘📨 테스트 알림 보내기’를 눌러 주세요.'
+        });
+        R.register({
+          id: 'alertCron', mount: '#rjAlertJumpRow', name: '즉시 감시 실행', label: '결과보기',
+          target: '#alertModalStatus', errorTarget: '#alertModalStatus',
+          hint: '먼저 ‘🛰️ 지금 즉시 감시 실행’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'thPaper', mount: '#rjThPaperRow', name: '가상 매수 체결', label: '결과보기',
+          target: '#thStatus', errorTarget: '#thStatus',
+          hint: '먼저 ‘🧪 가상 시드로 즉시 매수 체결’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'thKisRule', mount: '#rjThKisRow', name: 'KIS 자동매매 규칙 예약', label: '결과보기',
+          target: '#thStatus', errorTarget: '#thStatus',
+          hint: '먼저 ‘📌 자동매매 규칙 예약’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'thKisExec', mount: '#rjThKisRow', name: 'KIS 주문 실행', label: '결과보기',
+          target: '#thStatus', errorTarget: '#thStatus',
+          hint: '먼저 ‘🛡️ 6중 안전 검증 & 주문 실행’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'paperEval', mount: '#rjPaperEvalRow', name: '가상 계좌 평가', label: '결과보기',
+          target: '#tradeCenterStatus', errorTarget: '#tradeCenterStatus', ensureTab: 'portfolio',
+          hint: '먼저 ‘🔄 시세 평가 · 자동 익절/손절’을 눌러 주세요.'
+        });
+        R.register({
+          id: 'fvgReport', mount: '#rjFvgRow', name: 'FVG 16시 리포트', label: '결과보기',
+          target: '#fvgReportWrap', errorTarget: '#fvgStatus', ensureTab: 'fvg',
+          hint: '먼저 ‘🎯 지금 16시 FVG 리포트 즉시 생성’을 실행해 주세요.'
+        });
+        R.register({
+          id: 'fvgSingle', mount: '#rjFvgRow', name: '단일 종목 FVG 확인', label: '결과보기',
+          target: function () {
+            var w = document.getElementById('fvgReportWrap');
+            var meta = document.getElementById('fvgReportMeta');
+            var mt = meta ? String(meta.textContent || '') : '';
+            if (w && !w.classList.contains('hidden') && w.offsetHeight && mt.indexOf('단일 종목') >= 0) return w;
+            return document.getElementById('fvgStatus');
+          },
+          errorTarget: '#fvgStatus', ensureTab: 'fvg',
+          hint: '먼저 종목을 입력하고 ‘🔍 단일 종목 FVG 확인’을 실행해 주세요.'
+        });
+        R.register({
+          id: 'fvgBacktest', mount: '#rjFvgRow', name: 'FVG 비교 백테스트', label: '결과보기',
+          target: '#fvgCompareBox', errorTarget: '#fvgStatus', ensureTab: 'fvg',
+          hint: '먼저 ‘📈 단순 FVG vs 고도화 Pro 비교’를 실행해 주세요.'
+        });
+      }
+
       function init(cfg) {
         state.cfg = cfg;
 
@@ -11508,6 +11768,7 @@
         $('ytUrl').value = storedUrl !== null ? storedUrl : (cfg.exampleVideoUrl || '');
 
         wireEvents();
+        initResultJumpButtons();
         loadLibraryLocal();
         fillCategorySelect();
         renderLibrary();
