@@ -3119,15 +3119,16 @@
     <section class="card" id="fvgSmcCard" data-app-group="fvg" aria-labelledby="fvgSmcTitle">
       <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="step-pill" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(129,140,248,0.5);">v21.0 · 매일 16:00 KST 자동</span>
+          <span class="step-pill" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(129,140,248,0.5);">v2.0 · 매일 16:00 KST 자동</span>
           <h2 class="card-title" id="fvgSmcTitle">🎯 FVG 시장 구조(SMC) 3단계 고도화 종목 선정 &amp; 16시 리포트</h2>
         </div>
         <button type="button" class="btn btn-primary btn-sm hidden" id="btnDownloadFvgPdf">📄 16시 리포트 벡터 PDF 저장</button>
       </div>
       <p class="card-desc">
-        <strong>① Liquidity Sweep(유동성 스위프) → ② MSS(시장 구조 전환) → ③ SNR 1.4x+ Bullish FVG</strong>에
-        <strong>고도화 승률 68% Pro 필터(MA60 상승 레짐 · RSI≤70 과열 차단 · ATR 버퍼 종가 손절 · 1:0.9 50% 분할익절·본절 + 1:2.0 최종 익절)</strong>를 결합해,
-        매일 평일 <strong>16:00 KST</strong>에 48종목 자동 리포트(KV 14일 아카이브 + 텔레그램 푸시)를 생성합니다.
+        <strong>① Liquidity Sweep / ② MSS(구조전환) / ③ SNR 1.4x+ Bullish FVG</strong>에
+        <strong>MA60 상승·RSI≤70 필터 · 50% Midpoint 지정가 · ATR 버퍼 종가 손절 · 1:0.9(50% 분할·본절) + 1:2.0 최종 익절</strong>을 결합하고,
+        <strong>비용 후 R:R(KR 0.41%/US 0.23%) · 손익분기 승률 · 종목별 실측 승률(5년 완결 거래 N·Wilson 95% 하한)</strong>을 함께 산출해
+        평일 <strong>16:00 KST</strong> 확정 일봉 자동 리포트(KV 14일 아카이브 + 텔레그램 푸시)를 생성합니다. 표본 N≥10·기댓값&gt;0·Wilson 하한&gt;실측 손익분기일 때만 <strong>'검증 후보'</strong>로 분류합니다.
       </p>
 
       <!-- 상단 제어 바: 시장 선택 / 즉시 생성 / 1년 비교 백테스트 / 14일 아카이브 / 미국장 06:30 듀얼 토글 -->
@@ -3182,7 +3183,19 @@
       <!-- 16시 자동 리포트 본문 & 선정 종목 카드 리스트 -->
       <div id="fvgReportWrap" class="hidden" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
         <div class="field-hint" id="fvgReportMeta" style="font-weight:700;"></div>
+        <div id="fvgConclusionBox" class="d-v3-box hidden" style="margin:0;border-color:rgba(52,211,153,0.55);background:rgba(16,185,129,0.08);font-weight:800;font-size:13px;line-height:1.55;"></div>
+        <div id="fvgRegimeBox" class="d-v3-box hidden" style="margin:0;border-color:rgba(56,189,248,0.4);font-size:12px;line-height:1.6;"></div>
         <div id="fvgAiBriefingBox" class="d-v3-box hidden" style="margin:0;border-color:rgba(129,140,248,0.5);background:rgba(99,102,241,0.08);line-height:1.6;"></div>
+        <div id="fvgReportControls" class="hidden" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <select id="fvgSortSelect" class="select" style="width:auto;min-width:190px;" aria-label="FVG 후보 정렬">
+            <option value="composite" selected>종합 점수(기댓값·승률)</option>
+            <option value="winrate">실측 승률순 (Wilson 하한)</option>
+            <option value="expectancy">기댓값·PF순</option>
+            <option value="rr">손익비(R:R)순</option>
+          </select>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="fvgFilterSample" /><span>표본 N≥10만</span></label>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;"><input type="checkbox" id="fvgFilterPositive" /><span>기댓값(+)만</span></label>
+        </div>
         <div id="fvgResultsList" style="display:flex;flex-direction:column;gap:10px;"></div>
       </div>
     </section>

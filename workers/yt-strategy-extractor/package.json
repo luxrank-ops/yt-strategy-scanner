@@ -1,9 +1,9 @@
 {
   "name": "yt-strategy-extractor",
-  "version": "22.5.0",
+  "version": "22.7.0",
   "private": true,
   "type": "module",
-  "description": "YouTube/PDF/Image/document AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite, Zod Deep Audit, Strategy Guard, Strategy Intake Gate & Strategy Maker (v22.5)",
+  "description": "YouTube/PDF/Image/document AI strategy extractor, jose JWT security, Cron alerts, Hugging Face Suite, Zod Deep Audit, Strategy Guard, Strategy Intake Gate & Strategy Maker (v22.5) + FVG 16:00 KST report v2",
   "main": "src/index.js",
   "scripts": {
     "deploy": "wrangler deploy",

@@ -31,7 +31,7 @@ const VERSION = '10.1.0';
 const DATA_SOURCE = 'yahoo-finance-live';
 const NOTE = '토스증권 Open API 미연동(PARTNER 자격 대기) 상태라 Yahoo Finance 공개 차트 API의 실제 일봉 시세로 스캔·분석합니다. 시세는 몇 분~수십 분 지연될 수 있으며 투자 권유가 아닙니다.';
 
-const UNIVERSE = [
+export const UNIVERSE = [
   // KOSPI (16)
   { symbol: '005930.KS', code: '005930', name: '삼성전자', market: 'KR', exchange: 'KOSPI', sector: '반도체' },
   { symbol: '000660.KS', code: '000660', name: 'SK하이닉스', market: 'KR', exchange: 'KOSPI', sector: '반도체' },
@@ -370,6 +370,8 @@ async function fetchWithTimeout(url, opts = {}, ms = 9000) {
 
 function parseRangeDays(range = '3mo') {
   const r = String(range || '3mo').toLowerCase();
+  if (r === '5y' || r === '60mo') return 1900;
+  if (r === '2y' || r === '24mo') return 760;
   if (r === '1y' || r === '12mo') return 380;
   if (r === '6mo') return 195;
   if (r === '1mo') return 35;

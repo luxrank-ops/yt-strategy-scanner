@@ -1,20 +1,22 @@
 // ============================================================================
-// src/fvg-report-cron.js — v21.0 매일 16:00 KST (및 06:30 KST) FVG 시장 구조 자동 리포트 엔진
+// src/fvg-report-cron.js — v22.7 매일 16:00 KST (및 06:30 KST) FVG 3단계 시장 구조 자동 리포트 엔진 (v2)
 // - 평일 16:00 KST (07:00 UTC) 한국장 마감 직후 Cloudflare Cron으로 자동 실행
 // - 선택 옵션: 평일 06:30 KST (21:30 UTC) 미국장 마감 직후 듀얼 자동 리포트 지원
-// - SCANNER_SERVICE (0ms Service Binding) -> FVG SMC Pro 64종목 스캔
-// - Gemini 2.5 Flash (v19.9 미국 리전 자동 우회 프록시) -> 16시 시장 구조 총평 3줄 브리핑
-// - LEARNING_KV 최근 14일 일자별 아카이브 저장 + AES-GCM 텔레그램 16시 자동 푸시
+// - SCANNER_SERVICE (0ms Service Binding) -> FVG SMC v2 스캔(확정 5년 일봉 · 실측 승률 통계 · 시장 국면)
+// - 전일 리포트 대비 신호 변화(신규 도달/유지/무효화) 분류 · Gemini 2.5 Flash 브리핑(검증된 수치 요약만)
+// - LEARNING_KV 최근 14일 일자별 아카이브 저장 + AES-GCM 텔레그램 16시 자동 푸시 (fvg-report-format.js)
 // ============================================================================
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
 import { sendTelegramAlert } from './alerts-cron.js';
+import { classifyReportChanges, buildConclusion, formatFvgTelegramReport } from './fvg-report-format.js';
 
 const FVG_LATEST_KEY = 'fvg_daily_report_latest_v1';
 const FVG_INDEX_KEY = 'fvg_daily_report_index_v1';
 const FVG_CONFIG_KEY = 'fvg_report_config_v1';
 const PAPER_ACC_KEY = 'paper_trade_account_v11';
 const SCANNER_FALLBACK_URL = 'https://toss-strategy-scanner.luxrank.workers.dev';
+const REPORT_VERSION = '22.7';
 
 const NEG_NEWS_WORDS = ['유상증자', '어닝쇼크', '적자전환', '횡령', '배임', '거래정지', '소송', '리콜', '하향', '급락', '압수수색', '감자', 'offering', 'downgrade', 'lawsuit', 'miss', 'plunge'];
 const POS_NEWS_WORDS = ['수주', '어닝서프라이즈', '신고가', '흑자전환', '목표가 상향', '호실적', '자사주', '배당', '계약', '승인', 'beat', 'upgrade', 'record', 'surge', 'deal'];
@@ -57,7 +59,7 @@ function getKstDateParts(now = new Date()) {
 async function callScannerPost(env, path, payload) {
   const init = {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'User-Agent': 'yt-strategy-extractor/21.0' },
+    headers: { 'Content-Type': 'application/json', 'User-Agent': 'yt-strategy-extractor/22.7' },
     body: JSON.stringify(payload || {}),
   };
   const res = env?.SCANNER_SERVICE
@@ -68,7 +70,7 @@ async function callScannerPost(env, path, payload) {
   return data;
 }
 
-/** 추천 ③: 상위 선정 종목의 최신 뉴스 헤드라인 악재 교차 스크리닝 (빠른 1.5초 타임아웃) */
+/** 추천 ③: 상위 선정 종목의 최신 뉴스 헤드라인 악재 교차 스크리닝 (빠른 3.5초 타임아웃) */
 async function quickCheckStockNews(item) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 3500);
@@ -81,7 +83,7 @@ async function quickCheckStockNews(item) {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
       signal: ctrl.signal,
     });
-    if (!r.ok) return { status: 'neutral', badge: '📰 뉴스 보통', headlines: [] };
+    if (!r.ok) return { status: 'unverified', badge: '📰 뉴스 미확인', headlines: [], negCount: 0, posCount: 0 };
     const d = await r.json();
     let titles = [];
     if (isKr && Array.isArray(d)) {
@@ -100,54 +102,55 @@ async function quickCheckStockNews(item) {
       if (POS_NEWS_WORDS.some((w) => low.includes(w.toLowerCase()))) pos++;
     }
     if (neg >= 1 && neg >= pos) {
-      return { status: 'caution', badge: `⚠️ 악재 키워드 ${neg}건 주의`, headlines: titles.slice(0, 2) };
+      return { status: 'caution', badge: `⚠️ 악재 키워드 ${neg}건 주의`, headlines: titles.slice(0, 2), negCount: neg, posCount: pos };
     }
     if (pos >= 1) {
-      return { status: 'positive', badge: `🟢 호재 우세 (${pos}건 · 악재 없음)`, headlines: titles.slice(0, 2) };
+      return { status: 'positive', badge: `🟢 호재 우세 (${pos}건 · 악재 없음)`, headlines: titles.slice(0, 2), negCount: neg, posCount: pos };
     }
-    return { status: 'clean', badge: '🟢 특이 악재 없음', headlines: titles.slice(0, 2) };
+    return { status: 'clean', badge: '🟢 특이 악재 없음', headlines: titles.slice(0, 2), negCount: 0, posCount: 0 };
   } catch {
-    return { status: 'neutral', badge: '📰 뉴스 조회 생략', headlines: [] };
+    return { status: 'unverified', badge: '📰 뉴스 미확인', headlines: [], negCount: 0, posCount: 0 };
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Gemini 2.5 Flash로 16시 FVG 시장 구조 리포트 총평 브리핑 작성 */
-async function generateFvgAiBriefing(env, scanData, sessionLabel, timeKst) {
-  const top5 = (scanData.items || []).slice(0, 5).map((it) => ({
+/** Gemini 2.5 Flash로 16시 FVG 구조 리포트 총평 작성 — 검증된 수치 요약만 허용(예측·확률 단정 금지) */
+async function generateFvgAiBriefing(env, scanData, sessionLabel, timeKst, conclusion) {
+  const items = Array.isArray(scanData.items) ? scanData.items : [];
+  const top5 = items.slice(0, 5).map((it) => ({
     name: it.name,
     code: it.code,
-    tier: it.tier,
-    status: it.statusLabel,
+    qualityTier: it.qualityTier || it.tier,
+    status: it.status,
+    change: it.changeStatus,
     price: it.price,
     entryMidpoint: it.plan?.entryMidpoint,
     stopLoss: it.plan?.stopLoss,
-    tp2Final: it.plan?.tp2Final,
-    snrRatio: it.checklist?.snrRatio,
-    sweep: it.checklist?.sweep,
-    mss: it.checklist?.mss,
-    news: it.newsCheck?.badge || '',
+    rrAfterCost: it.plan?.rrAfterCost,
+    breakEvenWinRatePct: it.plan?.breakEvenWinRatePct,
+    winRate: it.winRateStats ? `${it.winRateStats.winRatePct}%(${it.winRateStats.wins}/${it.winRateStats.sampleSize})` : null,
+    badge: it.winRateStats?.badge || '표본 없음',
+    expectancyPct: it.winRateStats?.expectancyPct,
   }));
+  const counts = conclusion?.counts || {};
 
-  const fallback = top5.length
-    ? `[${timeKst} ${sessionLabel} FVG 구조 리포트] 총 ${scanData.scannedCount}종목 스캔 결과, 고도화 3단계(Sweep·MSS·SNR 1.4x+·MA60 상승) 충족 ${scanData.summary?.proQualifiedCount || 0}종목이 포착되었습니다. 추격 매수를 전면 금지하고 제시된 50% Midpoint 지정가 대기 및 1:0.9 분할익절(본절 보호)·1:2.0 최종 익절 규율을 엄수하세요.`
-    : `[${timeKst} ${sessionLabel} FVG 구조 리포트] 현재 3단계 시장 구조 조건을 완벽 충족하는 종목이 없습니다. 억지 진입(FOMO)을 피하고 현금을 보존하는 것이 최상의 리스크 관리입니다.`;
+  const fallback = `[${timeKst} ${sessionLabel}] 확정 일봉 ${scanData.scannedCount}종목 스캔. 검증 후보 ${counts.verified || 0} · 소표본 참고 ${counts.lowSample || 0} · 활성/관찰 ${counts.active || 0} · 무효화·만료 ${counts.invalidated || 0}. ${conclusion?.headline || ''} 진입은 반드시 50% Midpoint 지정가 대기만 허용하며 추격 매수는 금지합니다. 실측 승률은 5년 완결 셋업 표본 기반이라 생존편향·소표본 한계가 있습니다.`;
 
   if (!env?.GEMINI_API_KEY || !top5.length) return fallback;
 
   const prompt = [
-    '당신은 ICT Smart Money Concepts(FVG · Liquidity Sweep · MSS · 1:2 손익비) 전문 기관 퀀트 리스크 매니저입니다.',
-    `아래 ${timeKst} (${sessionLabel}) 자동 스캔 결과를 바탕으로 개인 트레이더가 감정적 뇌동매매 없이 기계적으로 실행할 수 있는 핵심 브리핑을 한국어로 4~5문장(간결하고 명확하게, 마크다운 기호 없이) 작성하세요.`,
-    '반드시 포함할 내용: ① 오늘 FVG 시장 구조 요약 ② 최우선 50% Midpoint 지정가 대기 종목 1~2개 핵심 포인트 ③ 악재/미도달 추격 금지 리스크 경고.',
+    '당신은 ICT Smart Money Concepts(FVG·Liquidity Sweep·MSS) 리스크 매니저입니다.',
+    `아래 ${timeKst} (${sessionLabel}) 자동 스캔의 "검증된 수치"만 요약해 한국어 3~4문장(마크다운 기호 없이)으로 작성하세요. 주어지지 않은 수치·승률·확률을 만들지 말고, 예측이나 단정적 표현("확실", "고승률 보장")은 금지합니다.`,
+    '포함 내용: ① 결론(검증 후보/소표본/관찰 수) ② 시장 국면(MA60 위 비율·ADX) ③ 최우선 지정가 대기 종목 1~2개와 무효화 조건 ④ 표본·생존편향 한계 1문장.',
     '스캔 데이터:',
-    JSON.stringify({ summary: scanData.summary, top5 }),
+    JSON.stringify({ summary: scanData.summary, conclusion, regime: scanData.regime?.overall, dataIntegrity: scanData.dataIntegrity, top5 }),
   ].join('\n');
 
   try {
     const res = await fetchGeminiSafe(env, GEMINI_MODELS[0], {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.25, maxOutputTokens: 700 },
+      generationConfig: { temperature: 0.2, maxOutputTokens: 700 },
     }, 12000);
     if (res.ok) {
       const parsed = JSON.parse(res.text || '{}');
@@ -179,7 +182,7 @@ async function getPaperValidationProgress(env) {
 }
 
 /**
- * 16:00 KST (또는 수동/06:30 KST) FVG 시장 구조 자동 리포트 생성 · KV 저장 · 텔레그램 알림
+ * 16:00 KST (또는 수동/06:30 KST) FVG 시장 구조 자동 리포트 v2 생성 · KV 저장 · 텔레그램 알림
  */
 export async function generateAndStoreFvgDailyReport(env, opts = {}) {
   const trigger = opts.trigger || 'manual'; // 'cron_16kst' | 'cron_0630kst' | 'manual'
@@ -195,24 +198,49 @@ export async function generateAndStoreFvgDailyReport(env, opts = {}) {
     }
   }
 
-  const scanData = await callScannerPost(env, '/api/fvg-smc/scan', { market });
+  const [scanData, prevReport] = await Promise.all([
+    callScannerPost(env, '/api/fvg-smc/scan', { market }),
+    kvGet(env, FVG_LATEST_KEY, null),
+  ]);
 
-  // 상위 6개 종목에 대해 최신 뉴스 악재 교차 체크 병렬 수행 (추천 ③)
-  const items = Array.isArray(scanData.items) ? scanData.items : [];
+  // 전일 대비 신호 변화 분류 (신규 도달 / 유지 / 무효화 / 미관측 분리)
+  const rawItems = Array.isArray(scanData.items) ? scanData.items : [];
+  const { items, signalChanges } = classifyReportChanges(rawItems, prevReport);
+
+  // 상위 6개 종목에 대해 최신 뉴스 악재 교차 체크 병렬 수행
   const topTargets = items.slice(0, 6);
   const newsChecks = await Promise.all(topTargets.map((it) => quickCheckStockNews(it)));
   topTargets.forEach((it, idx) => {
-    it.newsCheck = newsChecks[idx];
+    const nc = newsChecks[idx];
+    it.newsCheck = nc;
+    if (it.counterFacts) {
+      it.counterFacts.newsStatus = nc.status;
+      it.counterFacts.newsNegCount = nc.negCount || 0;
+    }
+    if (nc.status === 'caution' && typeof it.counterpoint === 'string' && !it.counterpoint.includes('악재 키워드')) {
+      it.counterpoint = (it.counterpoint.startsWith('뚜렷한 반대 신호') ? '' : it.counterpoint + ' · ') + `악재 키워드 ${nc.negCount || 1}건 주의`;
+    }
   });
 
+  const conclusion = buildConclusion({ items });
   const [aiBriefing, paperValidation] = await Promise.all([
-    generateFvgAiBriefing(env, scanData, sessionLabel, timeKst),
+    generateFvgAiBriefing(env, { ...scanData, items }, sessionLabel, timeKst, conclusion),
     getPaperValidationProgress(env),
   ]);
 
+  const summary = {
+    ...(scanData.summary || {}),
+    verifiedCandidateCount: conclusion.counts.verified,
+    lowSampleCount: conclusion.counts.lowSample,
+    activeCandidateCount: conclusion.counts.active,
+    invalidatedOrExpiredCount: conclusion.counts.invalidated,
+    newReachCount: conclusion.counts.newReach,
+  };
+
   const report = {
     ok: true,
-    version: '21.0',
+    schemaVersion: 'fvg-report-2.0',
+    version: REPORT_VERSION,
     dateKey,
     generatedAt: new Date().toISOString(),
     generatedAtKst: timeKst,
@@ -221,8 +249,14 @@ export async function generateAndStoreFvgDailyReport(env, opts = {}) {
     market,
     engine: scanData.engine,
     scannedCount: scanData.scannedCount,
+    excludedCount: scanData.excludedCount,
     elapsedMs: scanData.elapsedMs,
-    summary: scanData.summary,
+    summary,
+    conclusion,
+    regime: scanData.regime || null,
+    dataIntegrity: scanData.dataIntegrity || null,
+    signalChanges,
+    previousDateKey: prevReport?.dateKey || null,
     aiBriefing,
     paperValidation,
     items,
@@ -241,6 +275,7 @@ export async function generateAndStoreFvgDailyReport(env, opts = {}) {
     sessionLabel,
     proQualifiedCount: scanData.summary?.proQualifiedCount || 0,
     retestNowCount: scanData.summary?.retestNowCount || 0,
+    verifiedCandidateCount: conclusion.counts.verified,
     topNames: items.slice(0, 3).map((x) => x.name),
   });
   await kvPut(env, FVG_INDEX_KEY, idxArr.slice(0, 14));
@@ -248,19 +283,9 @@ export async function generateAndStoreFvgDailyReport(env, opts = {}) {
   // Cron 자동 실행 또는 명시적 알림 요청 시 텔레그램 푸시 발송
   let telegramResult = { sent: false, reason: 'manual_skip' };
   if (trigger !== 'manual' || opts.notifyTelegram) {
-    const topLines = items.filter((x) => x.proPassed || x.status === 'RETEST_NOW' || x.status === 'LIMIT_WAITING').slice(0, 5).map((it, i) => {
-      const unit = it.market === 'US' ? '$' : '원';
-      return `${i + 1}. ${it.name}(${it.code}) [${it.tier}] ${it.statusLabel}\n   · 50% 지정가: ${it.plan.entryMidpoint}${unit} | 손절: ${it.plan.stopLoss}${unit} | 1:2 익절: ${it.plan.tp2Final}${unit}\n   · ${it.newsCheck?.badge || ''}`;
-    });
-    const tgText = [
-      `🎯 [${timeKst}] FVG 3단계 시장 구조 자동 리포트`,
-      `스캔 ${scanData.scannedCount}종목 · 고도화 통과 ${scanData.summary?.proQualifiedCount || 0}종목 · 리테스트 도달 ${scanData.summary?.retestNowCount || 0}종목`,
-      '',
-      ...(topLines.length ? topLines : ['오늘은 3단계 조건을 충족하는 진입 대기 종목이 없습니다. (무포지션 자본 보존 권장)']),
-      '',
-      '※ 추격 매수 금지! 50% Midpoint 미도달 시 주문 철회 규율 준수',
-    ].join('\n');
+    const tgText = formatFvgTelegramReport(report);
     telegramResult = await sendTelegramAlert(env, tgText, 'FVG_16KST_REPORT');
+    telegramResult.chars = tgText.length;
   }
 
   return { ok: true, report, telegramResult };

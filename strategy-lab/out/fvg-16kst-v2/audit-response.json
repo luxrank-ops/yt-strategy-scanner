@@ -1,0 +1,55 @@
+{
+  "runId": "fvg-16kst-v2-2026-12-28",
+  "mode": "audit",
+  "ts": "2026-12-28T06:22:48.542Z",
+  "results": [
+    {
+      "model": "gpt-6.3-astra",
+      "cost": 0.112314,
+      "usage": {
+        "cache_creation_input_tokens": 2429,
+        "completion_tokens": 2200,
+        "completion_tokens_details": {
+          "reasoning_tokens": 37
+        },
+        "cost": 0.112314,
+        "cost_details": {
+          "upstream_inference_completions_cost": 0.088,
+          "upstream_inference_cost": 0.112314,
+          "upstream_inference_prompt_cost": 0.024314
+        },
+        "prompt_tokens": 2432,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 2429,
+          "cached_tokens": 0,
+          "cached_write_tokens": 2429
+        },
+        "total_tokens": 4632
+      },
+      "finishReason": "length",
+      "content": "{\n  \"verdict\": \"needs_fix\",\n  \"blocking\": [\n    {\n      \"area\": \"lookahead\",\n      \"severity\": \"blocking\",\n      \"finding\": \"KR·US 부분 봉과 null close 가격 복구는 미확정 신호를 생성하며, 현재 시점의 MA60·RSI·상태를 과거 신호 평가에 재사용하면 룩어헤드가 발생한다. 이는 실시간 리페인팅과 백테스트 미래정보 누출을 구분해 검증해야 한다.\",\n      \"fix\": \"거래소별 휴장일·조기폐장·DST·데이터 확정 지연을 반영하여 확정 봉만 허용하고, 백테스트는 각 의사결정 시점까지의 데이터만 전달한다. 16:00 KST 미국 데이터는 직전 미국 정규장 기준일을 별도 표시한다.\"\n    },\n    {\n      \"area\": \"data_integrity\",\n      \"severity\": \"blocking\",\n      \"finding\": \"현재 종목 및 동적 확장주를 과거에 소급하면 생존·선정편향이 발생하며, 120봉에서 MA60 워밍업과 최대 29봉의 주문·보유 기간을 제외하면 완결 거래 표본이 극히 제한된다. 명시된 기본 유니버스도 16+16+8=40종목으로 48종목 고정 표기와 불일치한다.\",\n      \"fix\": \"시점별 유니버스·상장폐지·기업행위·수정주가 기준을 관리하고 최소 수년의 이력을 확보한다. OHLC 정합성·중복·결측·거래정지·ATR/RSI 워밍업을 검증하고 요청/성공/제외/통과/반환 종목 수를 분리한다.\"\n    },\n    {\n      \"area\": \"data_integrity\",\n      \"severity\": \"blocking\",\n      \"finding\": \"sweep || mss는 3단계 순차 확인이 아니며, Sweep이 MSS 이후 발생해도 통과할 수 있다. i-12..i-2는 12봉이 아닌 11봉이고, 역순 루프의 후보 덮어쓰기와 과거 midpoint 체결 이력 누락은 오래된 신호 재활성화를 유발한다.\",\n      \"fix\": \"엄격한 3단계 전략은 sweepIndex < mssIndex <= fvgIndex를 강제하고 OR 전략과 분리한다. 후보별 최초 체결·무효화·만료를 상태 머신으로 관리하며 최신 유효 후보를 우선하고 없으면 최신 종료 후보만 유지한다.\"\n    },\n    {\n      \"area\": \"lookahead\",\n      \"severity\": \"blocking\",\n      \"finding\": \"종가 손절 판정 후 동일 종가 체결은 실행 가능성이 보장되지 않으며, 체결일 TP 제외·당일 고가 기반 트레일링·갭 하락 지정가 체결은 일봉 내부 경로에 따라 손익을 왜곡한다. 실전 본절 보호와 백테스트 +0.5%/5% 트레일링도 서로 다른 전략이다.\",\n      \"fix\": \"스캐너·페이퍼·백테스트의 주문 엔진을 통합하고 종가 확인 후 다음 거래 가능 시가 체결을 기본으로 한다. 갭·가격제한·미체결·동일 봉 이벤트 순서·22봉 청산·트레일링 적용 시점을 명문화하고 보수적/낙관적 경로 민감도를 병기한다.\"\n    },\n    {\n      \"area\": \"cost_math\",\n      \"severity\": \"blocking\",\n      \"finding\": \"2.0R은 최종 목표일 뿐 전량 기준 계획 최대수익은 1.45R이며, 전승 +1.45R/전패 -1R 가정의 무비용 손익분기 승률은 40.82%다. 위험폭 5%와 제시된 왕복비용 기준 KR은 44.16%, US는 42.69%로 상승한다.\",\n      \"fix\": \"고정 이진 모형은 BE=(1+왕복비용률/위험폭률)/2.45로 표시하되 실제 통계는 순평균이익·순평균손실 기반으로 별도 계산한다. 시장별 세금·수수료·슬리피지·분할체결 비용을 현금흐름별 반영하고 0.6ATR 손절의 clamp 전후 구조 훼손과 종가 손절의 -1R 초과 가능성을 표시한다.\"\n    },\n    {\n      \"area\": \"honesty\",\n      \"severity\": \"blocking\",\n      \"finding\": \"일봉에 '5분봉 데이', 검증 근거가 불충분한 '승률 68% Pro·챔피언', 분할 구조를 생략한 '1:2 익절' 표기는 오인 위험이 크다. 점수 합계는 최대 105점이며 S+는 보정된 성공확률이 아니다.\",\n      \"fix\": \"과장 문구를 제거하고 '일봉·조건충족 등급·최종목표 2R·분할 최대 1.45R'로 교체한다. 점수를 100점으로 정규화하고 등급별 OOS 성과 검증 전에는 확률 해석을 금지하며 구조 무효화·가격 손절·만료·반대 근거를 구분해 표시한다.\"\n    },\n    {\n      \"area\": \"telegram\",\n      \"severity\": \"blocking\",\n      \"finding\": \"상위 24개 반환 결과만 비교하면 순위 탈락·API 실패를 무효화로 오판하고 반복 RETEST_NOW를 신규 기회로 오인한다. 06:30 KST 미국장 cron의 UTC 평일 설정은 KST 화~토 실행이므로 현지 거래일 기준 관리가 필요하다.\",\n      \"fix\": \"전체 후보 원장을 market+symbol+fvgDate+strategyVersion으로 저장하고 신규/유지/최초 리테스트/체결/무효화/만료/관측불가를 구분한다. 시장별 기준일·봉 수·데이터 커버리지·지수 추세·MA60 상회 비율·ATR% 분위수를 추가하고 뉴스 실패는 미확인으로, AI 브리핑은 검증된 수치의 요약으로 제한한다.\"\n    }\n  ],\n  \"winRateStatsDesignNotes\": [\n    \"종목·시장·전략 버전별 동일 규칙의 완결 거래만 sampleSize=N으로 집계하고 미체결·진행 중·우측 검열 건수는 별도 공개한다. 순손익>0을 승리로 정의하여 winRate=W/N, expectancyR=mean(netPnL/initialRisk), PF=Σ순이익/|Σ순손실|, BE=평균순손실절댓값/(평균순이익+평균순손실절댓값), winRateEdgePct=100×(winRate-BE)로 계산하되 무승·무패·본절 거래는 별도 처리하고 정의 불가능한 값은 null로 반환한다.\",\n    \"confidenceFlag는 N>=10 sufficient, 3<=N<10 low_sample, N<3 insufficient로 구현하되 sufficient는 최소 표본 충족일 뿐 통계적 유의성을 뜻하지 않는다. 95% Wilson 구간·검증 기간·표본외 성과를 병기하고 중복 포지션·시장 동조성·다중검정·동일 표본 BE 추정 편향을 통제하며, 단일 65/35 분할 대신 경계 거래를 제거한 반복 시계열 OOS와 날짜 블록 부트스트랩을 적용한다.\"\n  ],\n  \"ossRecommendations\": [\n    {\n      \"name\": \"Wilson score lower bound — 직접 구현 / wilson-interval\",\n      \"use\": \"소표본 승률의 보수적 랭킹 및 95% 신뢰구간\",\n      \"verdict\": \"adopt\",\n      \"reason\": \"폐쇄형 수식의 순수 TypeScript 직접 구현이 Worker 번들·CPU 측면에서 가장 유리하며 wilson-interval은 채택 전 실제 배포 버전의 MIT 표기를 확인한다. Wilson 하한만으로 수익성을 순위화하지 말고 순기대값·표본수·거래 의존성을 함께 평가한다.\"\n    },\n    {\n      \"name\": \"simple-statistics binomialDistribution / fractional Kelly\",\n      \"use\": \"손익분기 승률 대비 단측 exact binomial 검정 및 포지션 사이징\",\n      \"verdict\": \"skip\",\n      \"reason\": \"simple-statistics(ISC)의 분포 생성은 꼬리 확률 정밀도를 검증해야 하며 동일 표본에서 추정한 BE·비독립 거래·가변 손익에 대한 단순 이항검정은 유의성을 보장하지 않는다. 소표본 Kelly는 추정오차를 증폭하므로 고정 위험예산과 총노출 상한을 우선하고 검정은 사전 고정 귀무확률이 있을 때만 별도 수행한다.\"\n    },\n    {\n      \"name\": \"trading-signals / 순수 TypeScript EMA·Wilder ADX\",\n      \"use\": \"시장별 추세·변동성 국면 분류\",\n      \"verdict\": \"adopt\",\n      \"reason\": \"EMA·ATR%·브레드스 직접 구현을 우선하고 ADX는 OOS 증분 효과 확인 후 추가하며 trading-signals(MIT)는 버전별 의존성·tree-shaking·워밍업 정합성을 검증한다. Workers 무료 3MiB/유료 10MiB 압축 번들 한도와 플랜별 CPU·서브리",
+      "parsed": null
+    },
+    {
+      "model": "claude-opus-5-6",
+      "cost": 0.0687768,
+      "usage": {
+        "completion_tokens": 3400,
+        "cost": 0.0687768,
+        "cost_details": {
+          "upstream_inference_completions_cost": 0.068,
+          "upstream_inference_cost": 0.0687768,
+          "upstream_inference_prompt_cost": 0.0007768
+        },
+        "prompt_tokens": 3808,
+        "prompt_tokens_details": {
+          "cached_tokens": 3804
+        },
+        "total_tokens": 7208
+      },
+      "finishReason": "length",
+      "content": "{\"verdict\":\"needs_fix\",\"blocking\":[{\"area\":\"data_integrity\",\"severity\":\"blocking\",\"finding\":\"신호 선택 루프가 INVALIDATED/EXPIRED를 계속 덮어써 가장 오래된 후보가 bestSignal로 남는다. TTL이 7봉인데 16봉을 순회하므로 만료 신호가 최신 무효화 신호를 가린다.\",\"fix\":\"유효 상태(RETEST_NOW/LIMIT_WAITING) 우선, 동순위는 최신 i 우선으로 선택하고 무효 후보는 최초 1개만 보존한다. 선택 규칙에 단위 테스트를 추가한다.\"},{\"area\":\"data_integrity\",\"severity\":\"blocking\",\"finding\":\"라이브 상태가 체결 이력을 추적하지 않아, 이미 midpoint에 체결됐거나 TP/SL까지 끝난 셋업도 RETEST_NOW/LIMIT_WAITING으로 다시 추천될 수 있다. 백테스트는 첫 터치 1회만 체결하므로 실측 성과가 이 추천에 적용되지 않는다.\",\"fix\":\"i+1부터 마지막 확정봉까지 백테스트와 같은 상태머신을 재생해 FILLED_ACTIVE/TP_DONE/STOPPED를 추가하고, 신규 진입 목록에서 제외한다.\"},{\"area\":\"data_integrity\",\"severity\":\"blocking\",\"finding\":\"KR 당일 봉과 US regularMarketPrice 복구 봉이 확정 여부 표시 없이 FVG·MSS·종가 무효화에 쓰여 장중 신호가 리페인트된다. 평일 휴장일에도 cron이 돌아 묵은 데이터가 당일 리포트로 나갈 수 있다.\",\"fix\":\"시장별 거래소 시간대로 미확정 봉을 제거하고 null close 복구 봉은 신호 계산에서 뺀다. lastBarDate·barCount·isFinal을 저장하고, 마지막 봉이 기대 거래일과 다르면 휴장/지연으로 표시한다.\"},{\"area\":\"lookahead\",\"severity\":\"blocking\",\"finding\":\"현재 시점의 48종목과 동적 확장주로 과거를 검증해 생존·선택 편향이 있다. V3 챔피언이 여러 변형 중 OOS까지 보고 선택됐다면 OOS 62.5%도 오염된 값이다.\",\"fix\":\"시점별 유니버스를 쓰거나 최소한 편향 경고를 표기하고, 동적 확장주는 성과 집계에서 분리한다. 시도한 변형 수를 공개하고 규칙 동결 후의 전진 페이퍼 성과를 별도 집계한다.\"},{\"area\":\"lookahead\",\"severity\":\"blocking\",\"finding\":\"백테스트의 부분익절 후 스탑은 max(entry*1.005, peak*0.95)인데 화면은 '본",
+      "parsed": null
+    }
+  ]
+}
