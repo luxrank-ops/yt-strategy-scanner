@@ -2843,6 +2843,58 @@
     html[data-theme="light"] .pf-result-btn.is-ready { color: #065f46; background: #ecfdf5; }
     html[data-theme="light"] .pf-result-btn.is-new { color: #03130c; }
     html[data-theme="light"] .pf-result-btn.is-error { color: #991b1b; background: #fef2f2; }
+    /* ── v22.8 📈 보관함 ‘종목이동’ 버튼(반짝임) + 추천 종목 결과 펄스 ── */
+    #step3Card { scroll-margin-top: 84px; }
+    .lib-scan-now-btn.is-running { opacity: 1 !important; border-color: rgba(56, 189, 248, 0.8); color: #bae6fd; background: rgba(56, 189, 248, 0.14); cursor: progress; }
+    .lib-jump-btn { position: relative; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; transition: box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease; }
+    .lib-jump-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .lib-jump-btn.is-empty { opacity: 0.62; border-style: dashed; color: var(--text-2); }
+    .lib-jump-btn.is-ready { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; background: rgba(16, 185, 129, 0.1); font-weight: 800; }
+    .lib-jump-btn.is-new {
+      border-color: #34d399; color: #ecfdf5; font-weight: 850;
+      background: linear-gradient(120deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.24), rgba(16, 185, 129, 0.34));
+      background-size: 220% 100%;
+      animation: resultSparkle 1.4s ease-in-out infinite, resultShimmer 2.2s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lib-jump-btn.is-new { animation: none !important; box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55); }
+      #step3Card.lib-scan-jump-target { animation: none !important; outline: 3px solid rgba(52, 211, 153, 0.7); outline-offset: 2px; }
+    }
+    .lib-jump-btn.is-zero { border-color: rgba(245, 158, 11, 0.6); color: #fde68a; background: rgba(245, 158, 11, 0.1); font-weight: 800; }
+    .lib-jump-btn.is-error { border-color: rgba(248, 113, 113, 0.7); color: #fecaca; background: rgba(248, 113, 113, 0.12); font-weight: 800; }
+    .lib-jump-badge { font-size: 9.5px; font-weight: 900; line-height: 1.2; padding: 1px 5px; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap; }
+    .lib-jump-count { background: rgba(52, 211, 153, 0.2); color: #a7f3d0; }
+    .lib-jump-btn.is-new .lib-jump-count { background: #10b981; color: #03130c; }
+    .lib-jump-new { display: inline-flex; align-items: center; gap: 3px; background: #10b981; color: #03130c; }
+    .lib-jump-new::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #03130c; }
+    .lib-jump-zero { background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+    .lib-jump-err { background: #ef4444; color: #fff; }
+    .lib-item.is-scan-new { border-color: rgba(52, 211, 153, 0.65); box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.28), 0 0 18px rgba(16, 185, 129, 0.16); }
+    #step3Card.lib-scan-jump-target { animation: libScanPulse 1.1s ease-in-out 2; }
+    @keyframes libScanPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0), 0 0 0 rgba(52, 211, 153, 0); }
+      45% { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0.2), 0 0 34px rgba(52, 211, 153, 0.5); }
+    }
+    .lib-scan-jump-card { border-color: rgba(52, 211, 153, 0.55) !important; box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25), 0 0 18px rgba(16, 185, 129, 0.16) !important; }
+    #libScanToastHost {
+      position: fixed; left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      z-index: 10100; display: flex; justify-content: center; pointer-events: none;
+    }
+    .lib-scan-toast {
+      max-width: 92vw; padding: 10px 14px; border-radius: 12px;
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(52, 211, 153, 0.6);
+      font-size: 12.5px; font-weight: 700; line-height: 1.4; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      overflow-wrap: anywhere;
+    }
+    .lib-scan-toast.is-error { border-color: rgba(248, 113, 113, 0.7); }
+    .lib-scan-toast.is-warn { border-color: rgba(245, 158, 11, 0.7); }
+    html[data-theme="light"] .lib-jump-btn.is-ready { color: #065f46; background: #ecfdf5; }
+    html[data-theme="light"] .lib-jump-btn.is-new { color: #03130c; }
+    html[data-theme="light"] .lib-jump-btn.is-zero { color: #92400e; background: #fffbeb; }
+    html[data-theme="light"] .lib-jump-btn.is-error { color: #991b1b; background: #fef2f2; }
+    html[data-theme="light"] .lib-jump-count { color: #065f46; }
+    html[data-theme="light"] .lib-jump-btn.is-new .lib-jump-count { color: #03130c; }
+    html[data-theme="light"] .lib-jump-zero { color: #92400e; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -4279,7 +4331,8 @@
         libraryDuplicates: null,
         autoSavedItemId: null,
         autoSavedItemRef: null,
-        intakePending: null
+        intakePending: null,
+        libScanRunningId: ''
       };
 
       function $(id) { return document.getElementById(id); }
@@ -5094,13 +5147,28 @@
       /* ── STEP 2 → STEP 3: 스캔 ── */
       function runScan(opts) {
         var save = !opts || opts.save !== false;
-        if (state.busyScan) return;
+        var libItemId = opts && opts.libItemId ? String(opts.libItemId) : '';
+        var jumpAfterScan = !!(opts && opts.jumpAfterScan);
+        if (state.busyScan) {
+          if (libItemId) showLibScanToast('⏳ 다른 매매법을 스캔 중입니다… 잠시 후 다시 시도해 주세요.');
+          return;
+        }
 
         var strategy = readForm();
         state.strategy = strategy;
         if (save) persistStrategy();
 
         state.busyScan = true;
+        var scanLibName = '';
+        if (libItemId) {
+          var runningItem = findLibraryItemById(libItemId);
+          scanLibName = libItemLabel(runningItem);
+          state.libScanRunningId = libItemId;
+          clearScanPanelForLibraryJump();
+          updateLibraryScanCard(libItemId);
+          setNotice('libStatus', 'wait', '⏳ ‘' + scanLibName + '’ 바로 스캔 중… 추천 종목을 찾고 있습니다.');
+          if (!jumpAfterScan) showLibScanToast('⏳ ‘' + scanLibName + '’ 바로 스캔 중… 추천 종목을 찾고 있습니다');
+        }
         setBusy($('scanBtn'), true, '스캔 중…');
         setBusy($('rescanBtn'), true, '스캔 중…');
         $('resultEmpty').classList.add('hidden');
@@ -5113,7 +5181,7 @@
         })
           .then(function (r) {
             return r.json().catch(function () { return {}; }).then(function (data) {
-              if (!r.ok) throw new Error((data && data.error) || ('종목 스캔에 실패했습니다 (HTTP ' + r.status + ').'));
+              if (!r.ok) throw new Error((data && (data.message || data.error)) || ('종목 스캔에 실패했습니다 (HTTP ' + r.status + ').'));
               return data;
             });
           })
@@ -5129,16 +5197,66 @@
               source: typeof data.source === 'string' ? data.source : '',
               scannedAt: typeof data.scannedAt === 'string' ? data.scannedAt : '',
               failedCount: Number(data.failedCount) || 0,
+              libItemId: libItemId || '',
               strategy: Object.assign({}, strategy, returnedStrategy, { name: strategyName })
             };
             setNotice('scanStatus', '', '');
             renderResults();
+            if (libItemId) {
+              var scannedItem = findLibraryItemById(libItemId);
+              if (scannedItem) {
+                var matched = state.results.length;
+                var topTickers = state.results.slice(0, 5).map(function (r) {
+                  return String((r && (r.code || r.symbol || r.name)) || '').trim();
+                }).filter(function (t) { return !!t; });
+                var rec = {
+                  strategyId: libItemId,
+                  status: 'done',
+                  matchedCount: matched,
+                  scannedAt: state.scanMeta.scannedAt || new Date().toISOString(),
+                  topTickers: topTickers,
+                  isNew: matched > 0,
+                  error: ''
+                };
+                setLibScanRecord(libItemId, rec);
+                updateLibraryScanCard(libItemId);
+                if (matched > 0) {
+                  setNotice('libStatus', 'ok', '✅ ‘' + scanLibName + '’ 스캔 완료 — 추천 ' + matched + '종목. [📈 종목이동]을 눌러 추천 종목으로 이동하세요.');
+                  if (!jumpAfterScan) showLibScanToast('✅ ‘' + scanLibName + '’ 스캔 완료 — 추천 ' + matched + '종목! [📈 종목이동]으로 이동하세요');
+                } else {
+                  setNotice('libStatus', 'warn', '스캔 완료 — ‘' + scanLibName + '’ 조건에 맞는 종목이 0건입니다.');
+                  if (!jumpAfterScan) showLibScanToast('‘' + scanLibName + '’ 스캔 완료 — 조건에 맞는 종목이 0건이에요', 'warn');
+                }
+                if (jumpAfterScan) jumpToLibraryScanResults(scannedItem, rec);
+              }
+            }
           })
           .catch(function (err) {
-            setNotice('scanStatus', 'err', friendlyNetErr(err, USE_DIRECT_WORKER));
+            var msg = friendlyNetErr(err, USE_DIRECT_WORKER);
+            setNotice('scanStatus', 'err', msg);
+            if (libItemId) {
+              var failedItem = findLibraryItemById(libItemId);
+              if (failedItem) {
+                var errRec = {
+                  strategyId: libItemId,
+                  status: 'error',
+                  matchedCount: 0,
+                  scannedAt: new Date().toISOString(),
+                  topTickers: [],
+                  isNew: false,
+                  error: String(msg || '스캔 실패').slice(0, 220)
+                };
+                setLibScanRecord(libItemId, errRec);
+                updateLibraryScanCard(libItemId);
+                setNotice('libStatus', 'err', '⚠️ ‘' + scanLibName + '’ 스캔 실패 — ' + msg);
+                if (!jumpAfterScan) showLibScanToast('⚠️ ‘' + scanLibName + '’ 스캔 실패: ' + msg, 'error');
+              }
+            }
           })
           .then(function () {
             state.busyScan = false;
+            if (libItemId && state.libScanRunningId === libItemId) state.libScanRunningId = '';
+            if (libItemId) updateLibraryScanCard(libItemId);
             setBusy($('scanBtn'), false, '조건으로 스캔하기');
             setBusy($('rescanBtn'), false, '다시 스캔');
           });
@@ -6865,8 +6983,12 @@
         }
       };
 
-      function loadLibraryItem(item, autoScan) {
+      function loadLibraryItem(item, autoScan, opts) {
         if (!item) return;
+        if (autoScan && state.busyScan) {
+          showLibScanToast('⏳ 다른 매매법을 스캔 중입니다… 잠시 후 다시 시도해 주세요.');
+          return;
+        }
         if (!item.strategy && item.id) {
           var detailUrl = (USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies/') : 'api/strategies/') + encodeURIComponent(String(item.id));
           setNotice('libStatus', 'wait', '서버에서 상세 매매법을 불러오는 중…');
@@ -6881,7 +7003,7 @@
               item.strategy = full.strategy;
               if (full.analysis_status) item.analysis_status = full.analysis_status;
               if (full.video) item.video = full.video;
-              loadLibraryItem(item, autoScan);
+              loadLibraryItem(item, autoScan, opts);
             })
             .catch(function () {
               setNotice('libStatus', 'err', '서버에서 상세 매매법을 불러오지 못했습니다.');
@@ -6907,10 +7029,13 @@
         if ($('ytUrl')) $('ytUrl').value = srcUrl;
         persistStrategy();
         setNotice('libStatus', 'ok', '‘' + (item.name || item.title || merged.name) + '’ 조건 및 사용설명법 메모를 불러왔습니다.');
-        if (autoScan) runScan({ save: true });
+        if (autoScan) runScan({ save: true, libItemId: libScanKey(item), jumpAfterScan: !!(opts && opts.jumpAfterScan) });
       }
 
-      function deleteLibraryItem(id) {
+      function deleteLibraryItem(id, scanKey) {
+        var delKey = String(id == null ? '' : id);
+        if (delKey) deleteLibScanRecord(delKey);
+        if (scanKey && String(scanKey) !== delKey) deleteLibScanRecord(scanKey);
         state.savedStrategies = state.savedStrategies.filter(function (x) { return x && x.id !== id; });
         persistLibraryLocal();
         renderLibrary();
@@ -6995,6 +7120,289 @@
         if (d && Number(d.groupCount) > 0) parts.push('중복 검토 그룹 ' + d.groupCount + '개(' + (d.strategyCount || 0) + '건)');
         el.textContent = parts.length ? '🧭 ' + parts.join(' · ') : '';
         el.style.display = parts.length ? '' : 'none';
+      }
+
+      /* ======================================================================
+         v22.8 📈 보관함 ‘종목이동’ — 바로 스캔 결과 저장(localStorage)·반짝임 버튼·추천 종목 섹션 점프
+         - 카드 버튼: [불러오기] [바로 스캔] [📈 종목이동] [삭제]
+         - [바로 스캔] 실행 중 ⏳ 스캔 중…(중복 탭 차단) → 완료 시 종목이동 버튼 NEW 반짝임
+         - 결과는 전략 ID 기준 yt_lib_scan_results_v1 에 경량 메타만 저장(전략 삭제 시 정리)
+         - 모든 텍스트는 textContent/DOM API로만 렌더링(XSS 차단), confirm/prompt 미사용
+         ====================================================================== */
+      var LIB_SCAN_LS_KEY = 'yt_lib_scan_results_v1';
+      var libScanRecords = null;
+
+      function libScanKey(item) {
+        if (!item) return '';
+        if (item.id !== undefined && item.id !== null && String(item.id).trim()) return String(item.id).trim();
+        var idx = state.savedStrategies.indexOf(item);
+        return idx >= 0 ? String(idx) : '';
+      }
+
+      function libItemLabel(item) {
+        if (!item) return '매매법';
+        return String(item.name || item.title || (item.strategy && item.strategy.name) || '매매법').trim() || '매매법';
+      }
+
+      function loadLibScanRecords() {
+        if (libScanRecords && typeof libScanRecords === 'object') return libScanRecords;
+        libScanRecords = {};
+        try {
+          var raw = localStorage.getItem(LIB_SCAN_LS_KEY);
+          var parsed = raw ? JSON.parse(raw) : {};
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) libScanRecords = parsed;
+        } catch (e) { libScanRecords = {}; }
+        return libScanRecords;
+      }
+
+      function persistLibScanRecords() {
+        try { localStorage.setItem(LIB_SCAN_LS_KEY, JSON.stringify(loadLibScanRecords())); } catch (e) {}
+      }
+
+      function getLibScanRecord(key) {
+        if (!key) return null;
+        var map = loadLibScanRecords();
+        var rec = map[String(key)];
+        return rec && typeof rec === 'object' ? rec : null;
+      }
+
+      function setLibScanRecord(key, rec) {
+        if (!key || !rec) return;
+        var map = loadLibScanRecords();
+        map[String(key)] = {
+          strategyId: String(key),
+          status: rec.status === 'error' ? 'error' : 'done',
+          matchedCount: Math.max(0, Math.floor(Number(rec.matchedCount) || 0)),
+          scannedAt: String(rec.scannedAt || new Date().toISOString()).slice(0, 40),
+          topTickers: (Array.isArray(rec.topTickers) ? rec.topTickers : []).slice(0, 5).map(function (x) { return String(x || '').trim().slice(0, 24); }).filter(function (x) { return !!x; }),
+          isNew: rec.isNew === true,
+          error: rec.status === 'error' ? String(rec.error || '').trim().slice(0, 220) : ''
+        };
+        persistLibScanRecords();
+      }
+
+      function deleteLibScanRecord(key) {
+        var k = String(key == null ? '' : key);
+        if (!k) return;
+        var map = loadLibScanRecords();
+        if (map && Object.prototype.hasOwnProperty.call(map, k)) {
+          delete map[k];
+          persistLibScanRecords();
+        }
+      }
+
+      function findLibraryItemById(key) {
+        var k = String(key == null ? '' : key);
+        if (!k) return null;
+        for (var i = 0; i < state.savedStrategies.length; i++) {
+          if (libScanKey(state.savedStrategies[i]) === k) return state.savedStrategies[i];
+        }
+        return null;
+      }
+
+      function findLibCardEl(key) {
+        var k = String(key == null ? '' : key);
+        if (!k) return null;
+        var nodes = document.querySelectorAll('#libList .lib-item');
+        for (var i = 0; i < nodes.length; i++) {
+          if (nodes[i].getAttribute('data-library-id') === k) return nodes[i];
+        }
+        return null;
+      }
+
+      function applyLibScanButton(btn, item) {
+        if (!btn) return;
+        var key = libScanKey(item);
+        var running = !!(state.busyScan && state.libScanRunningId === key);
+        btn.disabled = running;
+        btn.classList.toggle('is-running', running);
+        btn.classList.toggle('is-busy', running);
+        btn.setAttribute('aria-busy', running ? 'true' : 'false');
+        btn.textContent = running ? '⏳ 스캔 중…' : '바로 스캔';
+      }
+
+      function applyLibJumpButton(btn, item) {
+        if (!btn) return;
+        var key = libScanKey(item);
+        var rec = getLibScanRecord(key);
+        var running = !!(state.busyScan && state.libScanRunningId === key);
+        var name = libItemLabel(item);
+        btn.innerHTML = '';
+        btn.className = 'btn btn-ghost btn-sm lib-jump-btn';
+        btn.removeAttribute('aria-disabled');
+        btn.removeAttribute('title');
+        btn.disabled = running;
+        btn.setAttribute('aria-busy', running ? 'true' : 'false');
+        btn.appendChild(h('span', 'lib-jump-label', '📈 종목이동'));
+        var jumpState;
+        if (running) {
+          jumpState = 'running';
+          btn.classList.add('is-busy');
+          btn.setAttribute('aria-label', name + ' 스캔 진행 중 — 끝나면 추천 종목으로 이동');
+          btn.title = '스캔이 끝나면 추천 종목으로 이동할 수 있습니다';
+        } else if (rec && rec.status === 'error') {
+          jumpState = 'error';
+          btn.classList.add('is-error');
+          btn.appendChild(h('span', 'lib-jump-badge lib-jump-err', '⚠️ 오류'));
+          btn.setAttribute('aria-label', name + ' 스캔 오류 — 눌러서 사유 확인');
+          btn.title = '스캔 오류: ' + (rec.error || '알 수 없는 오류');
+        } else if (rec && rec.status === 'done') {
+          var n = Math.max(0, Math.floor(Number(rec.matchedCount) || 0));
+          if (n > 0) {
+            jumpState = rec.isNew ? 'new' : 'ready';
+            btn.classList.add(rec.isNew ? 'is-new' : 'is-ready');
+            btn.appendChild(h('span', 'lib-jump-badge lib-jump-count', n + '종목'));
+            if (rec.isNew) btn.appendChild(h('span', 'lib-jump-badge lib-jump-new', 'NEW'));
+            btn.setAttribute('aria-label', name + ' 추천 ' + n + '종목으로 ' + (rec.isNew ? '이동 — 새 결과' : '다시 이동'));
+            btn.title = rec.isNew ? ('새 스캔 결과 — 추천 ' + n + '종목으로 이동') : ('추천 ' + n + '종목으로 이동');
+          } else {
+            jumpState = 'zero';
+            btn.classList.add('is-zero');
+            btn.appendChild(h('span', 'lib-jump-badge lib-jump-zero', '0건'));
+            btn.setAttribute('aria-label', name + ' 스캔 결과 0건 — 눌러서 결과 확인');
+            btn.title = '조건에 맞는 종목 0건 — 눌러서 결과 확인';
+          }
+        } else {
+          jumpState = 'empty';
+          btn.classList.add('is-empty');
+          btn.setAttribute('aria-disabled', 'true');
+          btn.setAttribute('aria-label', name + ' 종목이동 — 아직 스캔 결과가 없습니다');
+          btn.title = '먼저 ‘바로 스캔’을 실행해 주세요';
+        }
+        btn.setAttribute('data-jump-state', jumpState);
+      }
+
+      function updateLibraryScanCard(key) {
+        var k = String(key == null ? '' : key);
+        if (!k) return;
+        var card = findLibCardEl(k);
+        var item = findLibraryItemById(k);
+        if (!card || !item) return;
+        var scanBtn = card.querySelector('.lib-scan-now-btn');
+        var jumpBtn = card.querySelector('.lib-jump-btn');
+        applyLibScanButton(scanBtn, item);
+        applyLibJumpButton(jumpBtn, item);
+        var rec = getLibScanRecord(k);
+        var running = !!(state.busyScan && state.libScanRunningId === k);
+        var cardState = running ? 'running' : (rec ? (rec.status === 'error' ? 'error' : (Number(rec.matchedCount) > 0 ? (rec.isNew ? 'new' : 'ready') : 'zero')) : 'empty');
+        card.setAttribute('data-scan-state', cardState);
+        card.classList.toggle('is-scanning', running);
+        card.classList.toggle('is-scan-new', !!(rec && rec.status === 'done' && rec.isNew && Number(rec.matchedCount) > 0));
+      }
+
+      function showLibScanToast(message, type) {
+        var text = String(message || '').trim();
+        if (!text) return;
+        try {
+          var host = document.getElementById('libScanToastHost');
+          if (!host) {
+            host = document.createElement('div');
+            host.id = 'libScanToastHost';
+            host.setAttribute('aria-live', 'polite');
+            host.setAttribute('aria-atomic', 'true');
+            document.body.appendChild(host);
+          }
+          while (host.firstChild) host.removeChild(host.firstChild);
+          var el = document.createElement('div');
+          el.className = 'lib-scan-toast' + (type === 'error' ? ' is-error' : (type === 'warn' ? ' is-warn' : ''));
+          el.setAttribute('role', 'status');
+          el.textContent = text;
+          host.appendChild(el);
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+        } catch (e) {}
+      }
+
+      function scanMemoryMatchesLibraryItem(item) {
+        if (!state.scanMeta || !Array.isArray(state.results)) return false;
+        var key = libScanKey(item);
+        if (state.scanMeta.libItemId) return String(state.scanMeta.libItemId) === key;
+        var sn = String((state.scanMeta.strategy && state.scanMeta.strategy.name) || '').trim();
+        if (!sn) return false;
+        var names = [item.name, item.title, item.strategy && item.strategy.name].map(function (x) { return String(x || '').trim(); }).filter(function (x) { return !!x; });
+        return names.indexOf(sn) >= 0;
+      }
+
+      function clearScanPanelForLibraryJump() {
+        state.results = [];
+        state.scanMeta = null;
+        try { renderResults(); } catch (e) {}
+      }
+
+      function jumpToLibraryScanResults(item, rec) {
+        var key = libScanKey(item);
+        var name = libItemLabel(item);
+        var cur = getLibScanRecord(key) || rec || null;
+        if (cur && cur.isNew) {
+          cur.isNew = false;
+          setLibScanRecord(key, cur);
+          updateLibraryScanCard(key);
+        }
+        var inMemory = scanMemoryMatchesLibraryItem(item);
+        var count = inMemory ? (Array.isArray(state.results) ? state.results.length : 0) : Math.max(0, Math.floor(Number((cur && cur.matchedCount) || 0)));
+        if (typeof window.__applyAppTab === 'function') window.__applyAppTab('scan', false);
+        var panel = document.getElementById('step3Card');
+        var hlCards = [];
+        var existingCards = document.querySelectorAll('#resultList .stock-card');
+        for (var i = 0; i < existingCards.length && i < 3; i++) {
+          existingCards[i].classList.add('lib-scan-jump-card');
+          hlCards.push(existingCards[i]);
+        }
+        if (panel) {
+          panel.classList.remove('lib-scan-jump-target');
+          void panel.offsetWidth;
+          panel.classList.add('lib-scan-jump-target');
+          setTimeout(function () {
+            panel.classList.remove('lib-scan-jump-target');
+            Array.prototype.forEach.call(hlCards, function (c) { c.classList.remove('lib-scan-jump-card'); });
+          }, 2800);
+          try {
+            var reduce = false;
+            try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e2) {}
+            panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+          } catch (e) { try { panel.scrollIntoView(); } catch (e3) {} }
+        }
+        if (count > 0) {
+          setNotice('scanStatus', '', '');
+          showLibScanToast('‘' + name + '’ 추천 ' + count + '종목으로 이동했어요');
+        } else {
+          setNotice('scanStatus', 'warn', '‘' + name + '’ 스캔 결과가 0건입니다. 조건을 조정한 뒤 [다시 스캔]을 시도해 보세요.');
+          showLibScanToast('‘' + name + '’ 추천 0건 — 조건에 맞는 종목이 없어요', 'warn');
+        }
+      }
+
+      function handleLibJumpClick(item) {
+        if (!item) return;
+        var key = libScanKey(item);
+        if (!key) { showLibScanToast('매매법을 찾지 못했습니다. 보관함을 새로고침해 주세요.', 'error'); return; }
+        if (state.busyScan && state.libScanRunningId === key) {
+          showLibScanToast('⏳ 스캔이 진행 중입니다… 끝나면 추천 종목으로 이동할 수 있어요');
+          return;
+        }
+        var rec = getLibScanRecord(key);
+        var memMatch = scanMemoryMatchesLibraryItem(item);
+        if (!rec && !memMatch) {
+          showLibScanToast('먼저 ‘바로 스캔’을 실행해 주세요');
+          return;
+        }
+        if (rec && rec.status === 'error' && !memMatch) {
+          showLibScanToast('⚠️ 스캔 오류: ' + (rec.error || '알 수 없는 오류') + ' — [바로 스캔]을 다시 실행해 주세요', 'error');
+          return;
+        }
+        if (rec && rec.isNew) {
+          rec.isNew = false;
+          setLibScanRecord(key, rec);
+          updateLibraryScanCard(key);
+        }
+        if (memMatch) {
+          jumpToLibraryScanResults(item, rec);
+          return;
+        }
+        /* 이전 세션에서 저장된 경량 결과만 있는 경우: 전략을 다시 불러와 새로 스캔한 뒤 추천 종목으로 이동 */
+        var name = libItemLabel(item);
+        showLibScanToast('이전 저장 결과를 불러오기 위해 ‘' + name + '’를 다시 스캔합니다…');
+        if (typeof window.__applyAppTab === 'function') window.__applyAppTab('scan', false);
+        clearScanPanelForLibraryJump();
+        loadLibraryItem(item, true, { jumpAfterScan: true });
       }
 
       function renderLibrary() {
@@ -7087,20 +7495,37 @@
           if (libraryTitle) card.appendChild(h('div', 'field-hint', '영상 · ' + libraryTitle));
           if (libraryUrl) { var safeLibraryUrl = safeVideoUrl(libraryUrl); if (safeLibraryUrl) { var libraryLink = h('a', 'extraction-job-link field-hint', libraryUrl); libraryLink.href = safeLibraryUrl; libraryLink.target = '_blank'; libraryLink.rel = 'noopener noreferrer'; card.appendChild(libraryLink); } else card.appendChild(h('div', 'field-hint', libraryUrl)); }
 
+          /* [v22.8] 버튼 순서: [불러오기] [바로 스캔] [📈 종목이동] [삭제] — 바로 스캔 후 추천 종목으로 이동 */
           var acts = h('div', 'lib-item-actions');
-          var loadBtn = h('button', 'btn btn-ghost btn-sm', '불러오기');
+          var loadBtn = h('button', 'btn btn-ghost btn-sm lib-load-btn', '불러오기');
           loadBtn.type = 'button';
+          loadBtn.setAttribute('data-lib-action', 'load');
           loadBtn.addEventListener('click', function () { loadLibraryItem(item, false); });
-          var scanNowBtn = h('button', 'btn btn-primary btn-sm', '바로 스캔');
+          var scanNowBtn = h('button', 'btn btn-primary btn-sm lib-scan-now-btn', '바로 스캔');
           scanNowBtn.type = 'button';
+          scanNowBtn.setAttribute('data-lib-action', 'scan');
           scanNowBtn.addEventListener('click', function () { loadLibraryItem(item, true); });
-          var delBtn = h('button', 'btn btn-ghost btn-sm', '삭제');
+          applyLibScanButton(scanNowBtn, item);
+          var jumpBtn = h('button', 'btn btn-ghost btn-sm lib-jump-btn', '📈 종목이동');
+          jumpBtn.type = 'button';
+          jumpBtn.setAttribute('data-lib-action', 'jump');
+          jumpBtn.addEventListener('click', function () { handleLibJumpClick(item); });
+          applyLibJumpButton(jumpBtn, item);
+          var delBtn = h('button', 'btn btn-ghost btn-sm lib-del-btn', '삭제');
           delBtn.type = 'button';
-          delBtn.addEventListener('click', function () { deleteLibraryItem(item.id); });
+          delBtn.setAttribute('data-lib-action', 'delete');
+          delBtn.addEventListener('click', function () { deleteLibraryItem(item.id, libScanKey(item)); });
           acts.appendChild(loadBtn);
           acts.appendChild(scanNowBtn);
+          acts.appendChild(jumpBtn);
           acts.appendChild(delBtn);
           card.appendChild(acts);
+          var jumpKeyNow = libScanKey(item);
+          var jumpRecNow = getLibScanRecord(jumpKeyNow);
+          var jumpRunningNow = !!(state.busyScan && state.libScanRunningId === jumpKeyNow);
+          card.setAttribute('data-scan-state', jumpRunningNow ? 'running' : (jumpRecNow ? (jumpRecNow.status === 'error' ? 'error' : (Number(jumpRecNow.matchedCount) > 0 ? (jumpRecNow.isNew ? 'new' : 'ready') : 'zero')) : 'empty'));
+          if (jumpRunningNow) card.classList.add('is-scanning');
+          if (jumpRecNow && jumpRecNow.status === 'done' && jumpRecNow.isNew && Number(jumpRecNow.matchedCount) > 0) card.classList.add('is-scan-new');
 
           listEl.appendChild(card);
         });
