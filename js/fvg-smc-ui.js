@@ -21,6 +21,18 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* [v22.8] 🧭 통합 ‘결과보기’ 버튼(ResultJump) 안전 래퍼 */
+  function rjStart(id) { try { return (window.YTResultJump && typeof window.YTResultJump.start === 'function') ? window.YTResultJump.start(id) : null; } catch (e) { return null; } }
+  function rjFinish(id, token) { try { if (window.YTResultJump && typeof window.YTResultJump.finish === 'function') return window.YTResultJump.finish(id, token); } catch (e) {} return false; }
+  function rjFail(id, token, msg) { try { if (window.YTResultJump && typeof window.YTResultJump.fail === 'function') return window.YTResultJump.fail(id, token, msg); } catch (e) {} return false; }
+  function rjIsCurrent(id, token) { try { return Boolean(window.YTResultJump && typeof window.YTResultJump.isCurrent === 'function' && window.YTResultJump.isCurrent(id, token)); } catch (e) { return false; } }
+  function rjReset(id) { try { if (window.YTResultJump && typeof window.YTResultJump.reset === 'function') return window.YTResultJump.reset(id); } catch (e) {} return false; }
+  function rjStartExclusive(id, group) {
+    try { (group || []).forEach(function (x) { if (x !== id) rjReset(x); }); } catch (e) {}
+    return rjStart(id);
+  }
+  var FVG_RJ_GROUP = ['fvgReport', 'fvgSingle', 'fvgBacktest'];
+
   function isLightTheme() {
     return document.documentElement.getAttribute('data-theme') === 'light';
   }
@@ -713,6 +725,7 @@
     var btn = $('btnRunFvgReportNow');
     var market = $('fvgMarketSelect') ? $('fvgMarketSelect').value : 'ALL';
     if (btn) btn.disabled = true;
+    var rjFvgTok = rjStartExclusive('fvgReport', FVG_RJ_GROUP);
     setFvgNotice('fvgStatus', 'wait', '🎯 확정 일봉 5년 FVG 3단계 구조(Sweep·MSS·SNR 1.4x+·MA60·RSI) + 종목별 실측 승률 + 뉴스 악재 교차 스캔 및 AI 리포트 생성 중…');
 
     window.fetch(EXTRACTOR_API + '/api/fvg-report/run', {
@@ -722,15 +735,21 @@
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
+        if (!rjIsCurrent('fvgReport', rjFvgTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         if (d && d.report) {
           var c = (d.report.conclusion && d.report.conclusion.counts) || {};
           setFvgNotice('fvgStatus', 'ok', '🎯 FVG v2 리포트 생성 및 클라우드 저장 완료! (검증 후보 ' + (c.verified || 0) + ' · 소표본 참고 ' + (c.lowSample || 0) + ' · 활성 ' + (c.active || 0) + '종목)');
           renderFvgReport(d.report);
           loadLatest16KstReport();
+          rjFinish('fvgReport', rjFvgTok);
+        } else {
+          rjFail('fvgReport', rjFvgTok, 'FVG 리포트 응답에 report가 없습니다.');
         }
       })
       .catch(function (err) {
+        if (!rjIsCurrent('fvgReport', rjFvgTok)) return;
         setFvgNotice('fvgStatus', 'err', (err && err.message) ? err.message : 'FVG 리포트 생성 실패');
+        rjFail('fvgReport', rjFvgTok, (err && err.message) ? err.message : 'FVG 리포트 생성 실패');
       })
       .finally(function () { if (btn) btn.disabled = false; });
   }
@@ -742,6 +761,7 @@
       setFvgNotice('fvgStatus', 'warn', '진단할 종목명·코드·티커를 입력해 주세요 (예: 삼성전자, 한화에어로스페이스, NVDA).');
       return;
     }
+    var rjFvgSingleTok = rjStartExclusive('fvgSingle', FVG_RJ_GROUP);
     setFvgNotice('fvgStatus', 'wait', '‘' + q + '’ 확정 일봉 FVG 3단계 구조(Sweep · MSS · SNR 1.4x · 실측 승률) 분석 중…');
     window.fetch(SCANNER_API + '/api/fvg-smc/scan', {
       method: 'POST',
@@ -750,6 +770,7 @@
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
+        if (!rjIsCurrent('fvgSingle', rjFvgSingleTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         var found = Array.isArray(d.items) && d.items.length;
         setFvgNotice('fvgStatus', found ? 'ok' : 'warn', found
           ? ('‘' + d.items[0].name + '’ Bullish FVG 포착! ' + d.items[0].statusLabel)
@@ -768,9 +789,12 @@
             items: items
           });
         }
+        rjFinish('fvgSingle', rjFvgSingleTok);
       })
       .catch(function (err) {
+        if (!rjIsCurrent('fvgSingle', rjFvgSingleTok)) return;
         setFvgNotice('fvgStatus', 'err', (err && err.message) ? err.message : '종목 FVG 조회 실패');
+        rjFail('fvgSingle', rjFvgSingleTok, (err && err.message) ? err.message : '종목 FVG 조회 실패');
       });
   }
 
@@ -779,6 +803,7 @@
     var btn = $('btnRunFvgBacktest');
     var box = $('fvgCompareBox');
     if (btn) btn.disabled = true;
+    var rjFvgBtTok = rjStartExclusive('fvgBacktest', FVG_RJ_GROUP);
     setFvgNotice('fvgStatus', 'wait', '📈 단순 FVG vs 3단계 FVG vs 고도화 Pro 최근 5년(12종목) 확정 일봉 비교 검증 중…');
 
     window.fetch(SCANNER_API + '/api/fvg-smc/backtest', {
@@ -788,10 +813,11 @@
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
+        if (!rjIsCurrent('fvgBacktest', rjFvgBtTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         if (!d || !d.comparison) throw new Error('비교 데이터 없음');
         var c = d.comparison;
         setFvgNotice('fvgStatus', 'ok', '📈 FVG 3종 5년 비교 완료! 노이즈 매매 ' + c.improvement.noiseReductionPct + '% 절감 · 승률 ' + c.naive.winRatePct + '% → ' + c.proV3.winRatePct + '% (미공개 OOS ' + c.walkForwardPro.outOfSample.winRatePct + '%, 비용 KR 0.41%/US 0.23% 반영)');
-        if (!box) return;
+        if (!box) { rjFail('fvgBacktest', rjFvgBtTok, '비교 결과 영역을 찾을 수 없습니다.'); return; }
         box.classList.remove('hidden');
         box.innerHTML = '';
 
@@ -824,9 +850,12 @@
         addCol('③ 고도화 FVG Pro v2 (상태머신·비용)', c.proV3, 'rgba(52,211,153,0.75)');
         addCol('🛡️ Walk-Forward 미공개(OOS 뒤35%)', c.walkForwardPro.outOfSample, 'rgba(56,189,248,0.65)');
         box.appendChild(grid);
+        rjFinish('fvgBacktest', rjFvgBtTok);
       })
       .catch(function (err) {
+        if (!rjIsCurrent('fvgBacktest', rjFvgBtTok)) return;
         setFvgNotice('fvgStatus', 'err', (err && err.message) ? err.message : 'FVG 비교 백테스트 실패');
+        rjFail('fvgBacktest', rjFvgBtTok, (err && err.message) ? err.message : 'FVG 비교 백테스트 실패');
       })
       .finally(function () { if (btn) btn.disabled = false; });
   }

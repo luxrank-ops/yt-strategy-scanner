@@ -66,6 +66,17 @@
   /* ── 2. UI 헬퍼 ── */
   function $(id) { return document.getElementById(id); }
 
+  /* [v22.8] 🧭 통합 ‘결과보기’ 버튼(ResultJump) 안전 래퍼 */
+  function rjStart(id) { try { return (window.YTResultJump && typeof window.YTResultJump.start === 'function') ? window.YTResultJump.start(id) : null; } catch (e) { return null; } }
+  function rjFinish(id, token) { try { if (window.YTResultJump && typeof window.YTResultJump.finish === 'function') return window.YTResultJump.finish(id, token); } catch (e) {} return false; }
+  function rjFail(id, token, msg) { try { if (window.YTResultJump && typeof window.YTResultJump.fail === 'function') return window.YTResultJump.fail(id, token, msg); } catch (e) {} return false; }
+  function rjIsCurrent(id, token) { try { return Boolean(window.YTResultJump && typeof window.YTResultJump.isCurrent === 'function' && window.YTResultJump.isCurrent(id, token)); } catch (e) { return false; } }
+  function rjReset(id) { try { if (window.YTResultJump && typeof window.YTResultJump.reset === 'function') return window.YTResultJump.reset(id); } catch (e) {} return false; }
+  function rjStartExclusive(id, group) {
+    try { (group || []).forEach(function (x) { if (x !== id) rjReset(x); }); } catch (e) {}
+    return rjStart(id);
+  }
+
   function setSecMsg(type, msg) {
     var el = $('secModalStatus');
     if (!el) return;
@@ -860,27 +871,41 @@
     }
     if ($('btnSendTestAlert')) {
       $('btnSendTestAlert').addEventListener('click', function () {
+        var rjAlertTestTok = rjStartExclusive('alertTest', ['alertTest', 'alertCron']);
         setAlertMsg('wait', '텔레그램 테스트 메시지 발송 중…');
         window.fetch(EXTRACTOR_API + '/api/alerts/test', { method: 'POST' })
           .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
           .then(function (d) {
+            if (!rjIsCurrent('alertTest', rjAlertTestTok)) return; /* [v22.8] 늦은 응답은 최신 상태를 덮지 않는다 */
             setAlertMsg('ok', d.message || '테스트 알림 발송 성공!');
             refreshAlertModalData();
+            rjFinish('alertTest', rjAlertTestTok);
           })
-          .catch(function (err) { setAlertMsg('err', err.message || '발송 실패'); });
+          .catch(function (err) {
+            if (!rjIsCurrent('alertTest', rjAlertTestTok)) return;
+            setAlertMsg('err', err.message || '발송 실패');
+            rjFail('alertTest', rjAlertTestTok, err.message || '발송 실패');
+          });
       });
     }
     if ($('btnRunCronNow')) {
       $('btnRunCronNow').addEventListener('click', function () {
+        var rjAlertCronTok = rjStartExclusive('alertCron', ['alertTest', 'alertCron']);
         setAlertMsg('wait', '보유 가상 포지션 및 C안 예약 규칙 실시간 시세 감시 실행 중…');
         window.fetch(EXTRACTOR_API + '/api/alerts/run-now', { method: 'POST' })
           .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
           .then(function (d) {
+            if (!rjIsCurrent('alertCron', rjAlertCronTok)) return; /* [v22.8] 늦은 응답은 최신 상태를 덮지 않는다 */
             setAlertMsg('ok', d.message || '즉시 감시 완료!');
             refreshAlertModalData();
             if ($('btnRefreshTradeCenter')) $('btnRefreshTradeCenter').click();
+            rjFinish('alertCron', rjAlertCronTok);
           })
-          .catch(function (err) { setAlertMsg('err', err.message || '감시 실행 실패'); });
+          .catch(function (err) {
+            if (!rjIsCurrent('alertCron', rjAlertCronTok)) return;
+            setAlertMsg('err', err.message || '감시 실행 실패');
+            rjFail('alertCron', rjAlertCronTok, err.message || '감시 실행 실패');
+          });
       });
     }
 

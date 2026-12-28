@@ -13,6 +13,13 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* [v22.8] 🧭 통합 ‘결과보기’ 버튼(ResultJump) 안전 래퍼 */
+  function rjStart(id) { try { return (window.YTResultJump && typeof window.YTResultJump.start === 'function') ? window.YTResultJump.start(id) : null; } catch (e) { return null; } }
+  function rjFinish(id, token) { try { if (window.YTResultJump && typeof window.YTResultJump.finish === 'function') return window.YTResultJump.finish(id, token); } catch (e) {} return false; }
+  function rjFail(id, token, msg) { try { if (window.YTResultJump && typeof window.YTResultJump.fail === 'function') return window.YTResultJump.fail(id, token, msg); } catch (e) {} return false; }
+  function rjReset(id) { try { if (window.YTResultJump && typeof window.YTResultJump.reset === 'function') return window.YTResultJump.reset(id); } catch (e) {} return false; }
+  function rjIsCurrent(id, token) { try { return Boolean(window.YTResultJump && typeof window.YTResultJump.isCurrent === 'function' && window.YTResultJump.isCurrent(id, token)); } catch (e) { return false; } }
+
   function isLightTheme() {
     return document.documentElement.getAttribute('data-theme') === 'light';
   }
@@ -394,6 +401,7 @@
     /* 원본 기준선 비교를 위해 기존 quantFilters 없는 순수 전략 기준과 비교하거나 현재 상태 전달 */
     var btn = $('btnRunWinRateOpt');
     if (btn) btn.disabled = true;
+    var rjOptTok = rjStart('btopt');
     setOptStatus('wait', '🧬 36개 퀀트 업그레이드 조합 + Walk-Forward 미공개 구간(OOS) 과적합 검증 실행 중…');
 
     window.fetch(SCANNER_API + '/api/backtest/optimize', {
@@ -403,14 +411,19 @@
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
+        if (!rjIsCurrent('btopt', rjOptTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         var top = d.candidates && d.candidates[0];
         setOptStatus('ok', top
           ? ('🧬 승률 업그레이드 연구 완료! 최우수안 승률 ' + d.baseline.metrics.winRatePct + '% → ' + top.metrics.winRatePct + '% (미공개 OOS ' + top.walkForward.outOfSample.winRatePct + '% · PF ' + top.metrics.profitFactor + 'x)')
           : '업그레이드 탐색을 완료했습니다.');
         renderOptimizerResults(d);
+        rjFinish('btopt', rjOptTok);
       })
       .catch(function (err) {
-        setOptStatus('err', (err && err.message) ? err.message : '승률 업그레이드 연구 실행 실패');
+        if (!rjIsCurrent('btopt', rjOptTok)) return;
+        var optMsg = (err && err.message) ? err.message : '승률 업그레이드 연구 실행 실패';
+        setOptStatus('err', optMsg);
+        rjFail('btopt', rjOptTok, optMsg);
       })
       .finally(function () {
         if (btn) btn.disabled = false;
@@ -422,6 +435,7 @@
     var st = readCurrentStrategyFromDom();
     var btn = $('btnRunBacktestExec');
     if (btn) btn.disabled = true;
+    var rjBtTok = rjStart('bt');
     setBtStatus('wait', (query ? ('‘' + query + '’') : '대표 주도주 8종목') + ' 최근 1년(250거래일) 실일봉 백테스트 시뮬레이션 중…');
 
     window.fetch(SCANNER_API + '/api/backtest', {
@@ -431,11 +445,16 @@
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
+        if (!rjIsCurrent('bt', rjBtTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         setBtStatus('ok', '📈 1년 과거 수익률 백테스트 완료! 총 ' + (d.metrics ? d.metrics.totalTrades : 0) + '회 시뮬레이션 (승률 ' + (d.metrics ? d.metrics.winRatePct : 0) + '%)');
         renderBacktestResult(d);
+        rjFinish('bt', rjBtTok);
       })
       .catch(function (err) {
-        setBtStatus('err', err.message || '백테스트 실행 실패');
+        if (!rjIsCurrent('bt', rjBtTok)) return;
+        var btMsg = err.message || '백테스트 실행 실패';
+        setBtStatus('err', btMsg);
+        rjFail('bt', rjBtTok, btMsg);
       })
       .finally(function () {
         if (btn) btn.disabled = false;
@@ -448,6 +467,7 @@
     if ($('btQueryInput') && prefillQuery !== undefined) $('btQueryInput').value = prefillQuery;
     if ($('btOptWrap')) $('btOptWrap').classList.add('hidden');
     setOptStatus('', '');
+    rjReset('btopt');
     bd.classList.remove('hidden');
     runBacktest(prefillQuery);
   }
