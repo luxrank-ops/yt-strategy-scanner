@@ -1920,9 +1920,11 @@
     body[data-active-tab="portfolio"] [data-app-group]:not([data-app-group="portfolio"]) { display: none !important; }
     body[data-active-tab="vault"] [data-app-group]:not([data-app-group="vault"]) { display: none !important; }
     body[data-active-tab="fvg"] [data-app-group]:not([data-app-group="fvg"]) { display: none !important; }
+    body[data-active-tab="maker"] [data-app-group]:not([data-app-group="maker"]) { display: none !important; }
     body[data-active-tab="analyze"] .layout,
     body[data-active-tab="portfolio"] .layout,
-    body[data-active-tab="fvg"] .layout { display: none !important; }
+    body[data-active-tab="fvg"] .layout,
+    body[data-active-tab="maker"] .layout { display: none !important; }
 
     /* 보관함·성장로그 탭에서는 좌우 2단 카드가 넓게 펼쳐지도록 조정 (모바일 넘침 방지) */
     body[data-active-tab="vault"] .layout {
@@ -1952,7 +1954,7 @@
       .app-nav-wrap { display: none; }
       .mobile-bottom-nav {
         display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(7, minmax(0, 1fr));
         position: fixed;
         left: 0;
         right: 0;
@@ -1976,7 +1978,7 @@
         border: none;
         background: transparent;
         color: var(--text-3);
-        font-size: clamp(9px, 2.4vw, 10.5px);
+        font-size: clamp(8.5px, 2.12vw, 10.5px);
         font-weight: 700;
         border-radius: 10px;
         white-space: nowrap;
@@ -2519,8 +2521,8 @@
 
       /* 모바일 하단 Floating Pill 독 글자 크기 자동 맞춤 */
       .mob-tab-btn {
-        font-size: clamp(9.5px, 2.6vw, 10.5px);
-        padding: 4px 1px;
+        font-size: clamp(8.5px, 2.12vw, 10.5px);
+        padding: 4px 0;
         gap: 2px;
       }
       .mob-tab-btn span {
@@ -2574,6 +2576,88 @@
     html[data-theme="light"] .intake-chip.is-oos { color: #334155; }
     html[data-theme="light"] .intake-actions .btn.btn-danger { color: #991b1b; }
     html[data-theme="light"] .intake-actions .btn.btn-ok { color: #065f46; }
+
+    /* ── v22.5 🧪 매매법 메이커 (0토큰 결정론 토너먼트 + 자가 성장 스킬) ── */
+    body[data-active-tab="maker"] [data-app-group]:not([data-app-group="maker"]) { display: none !important; }
+    body[data-active-tab="maker"] .layout { display: none !important; }
+    .maker-input-row { display: flex; gap: 8px; margin-top: 8px; }
+    .maker-input-row .input { flex: 1 1 auto; min-width: 0; }
+    .maker-chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .maker-chip {
+      display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 11px;
+      border-radius: 999px; border: 1px solid var(--line); background: rgba(15, 23, 42, 0.72); color: var(--text-1);
+      font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .maker-chip:hover { border-color: var(--accent); color: var(--text-0); }
+    .maker-toggle[aria-pressed="true"] { background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.7); color: #6ee7b7; }
+    .maker-action-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .maker-action-row .btn { width: 100%; min-width: 0; white-space: normal; line-height: 1.25; padding-top: 8px; padding-bottom: 8px; }
+    .maker-btn-arena { border-color: rgba(167, 139, 250, 0.6); color: #c4b5fd; }
+    .maker-pipeline { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .maker-step { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; border: 1px solid var(--line); background: rgba(7, 11, 20, 0.6); font-size: 11.5px; font-weight: 700; color: var(--text-3); min-width: 0; }
+    .maker-step-dot { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 50%; background: rgba(148, 163, 184, 0.25); font-size: 10.5px; font-weight: 800; flex: 0 0 auto; }
+    .maker-step.is-active { border-color: rgba(56, 189, 248, 0.65); color: #7dd3fc; }
+    .maker-step.is-active .maker-step-dot { background: rgba(56, 189, 248, 0.45); }
+    .maker-step.is-done { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
+    .maker-step.is-done .maker-step-dot { background: #10b981; color: #04110c; }
+    .maker-step.is-skipped { opacity: 0.65; }
+    .maker-explain { margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(129, 140, 248, 0.45); background: rgba(99, 102, 241, 0.12); font-size: 13px; line-height: 1.5; color: var(--text-0); font-weight: 600; overflow-wrap: anywhere; }
+    .maker-meta-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .maker-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; border: 1px solid var(--line); background: rgba(15, 23, 42, 0.65); color: var(--text-1); max-width: 100%; overflow-wrap: anywhere; }
+    .maker-pill.is-ok { border-color: rgba(52, 211, 153, 0.55); color: #6ee7b7; }
+    .maker-pill.is-warn { border-color: rgba(248, 113, 113, 0.6); color: #fca5a5; }
+    .maker-pill.is-oos { border-color: rgba(245, 158, 11, 0.6); color: #fcd34d; }
+    .maker-pill.is-arena { border-color: rgba(167, 139, 250, 0.65); color: #c4b5fd; }
+    .maker-vs-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+    .maker-vs-col { min-width: 0; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(7, 11, 20, 0.65); display: flex; flex-direction: column; gap: 6px; }
+    .maker-vs-before { border-color: rgba(148, 163, 184, 0.5); }
+    .maker-vs-after { border-color: rgba(52, 211, 153, 0.65); background: rgba(16, 185, 129, 0.08); }
+    .maker-vs-head { display: flex; flex-direction: column; gap: 3px; }
+    .maker-vs-tag { font-size: 10.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--text-3); }
+    .maker-vs-name { font-size: 12.5px; font-weight: 850; color: var(--text-0); overflow-wrap: anywhere; line-height: 1.35; }
+    .maker-vs-rows { display: flex; flex-direction: column; gap: 4px; }
+    .maker-vs-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11.5px; line-height: 1.35; border-top: 1px dashed var(--line); padding-top: 4px; }
+    .maker-vs-row:first-child { border-top: none; padding-top: 0; }
+    .maker-vs-k { color: var(--text-3); font-weight: 700; flex: 0 0 auto; }
+    .maker-vs-v { color: var(--text-0); font-weight: 800; text-align: right; overflow-wrap: anywhere; min-width: 0; }
+    .maker-improve-list { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-1); }
+    .maker-improve-list li { padding-left: 14px; position: relative; overflow-wrap: anywhere; }
+    .maker-improve-list li:before { content: '▸'; position: absolute; left: 0; color: var(--accent); }
+    .maker-honest-note { margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); font-size: 11.5px; line-height: 1.45; color: #fcd34d; overflow-wrap: anywhere; }
+    .maker-subtitle { margin: 14px 0 6px; font-size: 13.5px; font-weight: 850; color: var(--text-0); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .maker-rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .maker-rank-item { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(7, 11, 20, 0.7); display: flex; flex-direction: column; gap: 6px; }
+    .maker-rank-item.is-winner { border-color: rgba(52, 211, 153, 0.7); box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25) inset; }
+    .maker-rank-item.is-blocked { opacity: 0.72; border-color: rgba(248, 113, 113, 0.55); }
+    .maker-rank-item.is-suppressed { border-style: dashed; }
+    .maker-rank-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .maker-rank-name { font-size: 13px; font-weight: 850; color: var(--text-0); overflow-wrap: anywhere; line-height: 1.35; min-width: 0; }
+    .maker-rank-score { font-size: 12px; font-weight: 850; color: #6ee7b7; white-space: nowrap; }
+    .maker-rank-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+    .maker-rank-metrics { display: flex; flex-wrap: wrap; gap: 8px; font-size: 11.5px; color: var(--text-1); }
+    .maker-rank-metrics b { color: var(--text-0); }
+    .maker-rank-patterns { display: flex; flex-wrap: wrap; gap: 4px; }
+    .maker-rank-reasons { font-size: 11.5px; color: #fca5a5; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+    .maker-rank-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .maker-rank-actions .btn { min-height: 34px; padding: 0 10px; font-size: 12px; }
+    .maker-skill-box { margin-top: 14px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(129, 140, 248, 0.45); background: rgba(99, 102, 241, 0.08); }
+    .maker-skill-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .maker-skill-head h4 { margin: 0; font-size: 13px; font-weight: 850; color: var(--text-0); }
+    .maker-skill-summary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+    .maker-skill-top { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+    .maker-skill-blocked { margin-top: 8px; font-size: 11.5px; color: var(--text-1); line-height: 1.45; overflow-wrap: anywhere; }
+    .maker-skill-blocked b { color: #fca5a5; }
+    .maker-empty { font-size: 12px; color: var(--text-3); }
+    @media (max-width: 480px) {
+      .maker-vs-grid { grid-template-columns: minmax(0, 1fr); }
+      .maker-action-row { grid-template-columns: minmax(0, 1fr); }
+      .maker-chip { font-size: 11.5px; padding: 0 9px; }
+    }
+    html[data-theme="light"] .maker-vs-col, html[data-theme="light"] .maker-rank-item, html[data-theme="light"] .maker-step, html[data-theme="light"] .maker-chip { background: #ffffff; }
+    html[data-theme="light"] .maker-vs-after { background: #ecfdf5; }
+    html[data-theme="light"] .maker-honest-note { color: #92400e; }
+    html[data-theme="light"] .maker-explain { color: #0f172a; }
+    html[data-theme="light"] .maker-rank-score { color: #047857; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2666,6 +2750,9 @@
         <button type="button" class="app-nav-tab" data-tab-target="fvg">
           <i data-lucide="candlestick-chart" class="lucide"></i><span>05 FVG 16시 리포트</span>
         </button>
+        <button type="button" class="app-nav-tab" data-tab-target="maker">
+          <i data-lucide="flask-conical" class="lucide"></i><span>06 매매법 메이커</span>
+        </button>
         <span class="app-nav-spacer"></span>
         <span class="app-nav-hint"><i data-lucide="shield-check" class="lucide lucide-sm"></i> 6중 안전장치 · 실시간 시세</span>
       </div>
@@ -2695,6 +2782,90 @@
         <span class="bento-v" id="bentoFvgVal">매일 16:00 KST 자동</span>
         <span class="bento-sub" id="bentoFvgSub">Sweep·MSS·SNR 1:2 · 승률 68% Pro</span>
       </button>
+      <button type="button" class="bento-tile b-blue" data-bento-tab="maker" style="border-color:rgba(167,139,250,0.55);">
+        <span class="bento-k"><span>06 · 🧪 매매법 메이커</span><i data-lucide="flask-conical" class="lucide lucide-sm"></i></span>
+        <span class="bento-v" id="bentoMakerVal">한 줄 입력 → 후보 5종 토너먼트</span>
+        <span class="bento-sub" id="bentoMakerSub">0토큰 결정론 · Before/After · 자가 성장 스킬 · Arena 선택</span>
+      </button>
+    </section>
+
+    <!-- ── 기능 구분선 06: 🧪 매매법 메이커 v1 (0토큰 결정론 + 자가 성장 스킬 + 선택 Arena) ── -->
+    <div class="app-section-divider theme-indigo" data-app-group="maker" id="makerTopDivider">
+      <span class="sec-num">06</span>
+      <div class="sec-title-wrap">
+        <i data-lucide="flask-conical" class="lucide" style="color:#a78bfa;"></i>
+        <span class="sec-title">🧪 매매법 메이커 — 한 줄 입력 → 후보 5종 토너먼트 → Before/After 검증</span>
+      </div>
+      <span class="sec-rule" aria-hidden="true"></span>
+      <span class="sec-tag">STRATEGY MAKER v1 · 0토큰 결정론</span>
+    </div>
+
+    <section class="card" id="makerCard" data-app-group="maker" aria-labelledby="makerTitle">
+      <div class="card-head card-head-between">
+        <div class="card-head-left">
+          <span class="step-pill">매매법 메이커 v1</span>
+          <h2 class="card-title" id="makerTitle">🧪 매매법 메이커</h2>
+        </div>
+        <span class="conf-pill" id="makerSkillLevelPill">Lv 1 · 자가 성장</span>
+      </div>
+      <p class="card-desc">한 줄로 원하는 매매법을 말하면 <strong>구조가 다른 후보 5종</strong>을 설계하고, 0토큰 결정론으로 <strong>비용(KR 0.41% · US 0.23%)·안전 가드·손익분기</strong>를 검증해 Before/After로 비교합니다. <strong>실측 승률은 표기하지 않으며</strong> 모든 결과는 <em>OOS 검증 필요</em>로 정직하게 표시됩니다.</p>
+
+      <div class="maker-input-row">
+        <input id="makerPromptInput" class="input" type="text" maxlength="300" autocomplete="off" placeholder="예: RSI 매매법 만들어줘" aria-label="만들 매매법 한 줄 입력" />
+      </div>
+      <div class="maker-chip-row" id="makerExampleChips" role="group" aria-label="빠른 예시">
+        <button type="button" class="maker-chip" data-maker-example="RSI 매매법 만들어줘">RSI</button>
+        <button type="button" class="maker-chip" data-maker-example="MACD 돌파 매매법 만들어줘">MACD</button>
+        <button type="button" class="maker-chip" data-maker-example="볼린저 역추세 매매법 만들어줘">볼린저</button>
+        <button type="button" class="maker-chip" data-maker-example="모멘텀 돌파 매매법 만들어줘">모멘텀 돌파</button>
+        <button type="button" class="maker-chip" data-maker-example="변동성 돌파 매매법 만들어줘">변동성 돌파</button>
+      </div>
+      <div class="maker-chip-row" id="makerToggleChips" role="group" aria-label="노코드 조건 칩 토글">
+        <button type="button" class="maker-chip maker-toggle" id="makerToggleRegime" data-maker-toggle="regimeSwitch" aria-pressed="false">하락장 휴식</button>
+        <button type="button" class="maker-chip maker-toggle" id="makerToggleAtr" data-maker-toggle="atrStop" aria-pressed="false">ATR 손절</button>
+        <button type="button" class="maker-chip maker-toggle" id="makerToggleVolume" data-maker-toggle="volumeFilter" aria-pressed="false">거래량 필터</button>
+        <button type="button" class="maker-chip maker-toggle" id="makerMarketToggle" aria-pressed="false" title="클릭하면 KR ↔ US 시장 전환">🇰🇷 KR</button>
+      </div>
+      <div class="maker-action-row">
+        <button type="button" class="btn btn-primary maker-btn-fast" id="makerGenerateBtn">⚡ 0원 빠른 설계 (생성·검증)</button>
+        <button type="button" class="btn btn-ghost maker-btn-arena" id="makerArenaBtn">✨ Arena 상위모델 정밀 설계</button>
+      </div>
+      <p class="field-hint" id="makerArenaHint">✨ Arena 정밀 설계는 누를 때만 상위모델(claude-opus-5-6)을 호출합니다 — 소액 크레딧이 차감되며, 키 미설정·실패·타임아웃 시 0원 빠른 설계로 안전 폴백합니다.</p>
+      <div id="makerStatus" class="notice hidden" role="status" aria-live="polite"></div>
+
+      <div id="makerPipeline" class="maker-pipeline hidden" aria-live="polite" role="status">
+        <div class="maker-step" data-step="intent"><span class="maker-step-dot">1</span><span class="maker-step-label">의도 분석</span></div>
+        <div class="maker-step" data-step="candidates"><span class="maker-step-dot">2</span><span class="maker-step-label">후보 5종 설계</span></div>
+        <div class="maker-step" data-step="validate"><span class="maker-step-dot">3</span><span class="maker-step-label">비용·안전 검증</span></div>
+        <div class="maker-step" data-step="rank"><span class="maker-step-dot">4</span><span class="maker-step-label">승자 랭킹</span></div>
+      </div>
+      <div id="makerPipelineDetail" class="field-hint" aria-live="polite"></div>
+
+      <div id="makerResult" class="hidden">
+        <div id="makerExplanation" class="maker-explain" aria-live="polite"></div>
+        <div id="makerMetaChips" class="maker-meta-chips"></div>
+        <div class="maker-vs-grid" id="makerVsGrid">
+          <div class="maker-vs-col maker-vs-before" id="makerBeforeCard"></div>
+          <div class="maker-vs-col maker-vs-after" id="makerAfterCard"></div>
+        </div>
+        <ul id="makerImproveList" class="maker-improve-list"></ul>
+        <div id="makerHonestNote" class="maker-honest-note"></div>
+
+        <h4 class="maker-subtitle">🏆 후보 랭킹 <span class="field-hint" id="makerRankCount"></span></h4>
+        <div id="makerRankList" class="maker-rank-list"></div>
+        <div id="makerSaveStatus" class="notice hidden" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="maker-skill-box" id="makerSkillBox" aria-labelledby="makerSkillTitle">
+        <div class="maker-skill-head">
+          <h4 id="makerSkillTitle">🧬 자가 성장 스킬</h4>
+          <button type="button" class="btn btn-ghost btn-sm" id="makerSkillRefreshBtn">새로고침</button>
+        </div>
+        <div id="makerSkillSummary" class="maker-skill-summary"></div>
+        <div id="makerSkillTop" class="maker-skill-top"></div>
+        <div id="makerSkillBlocked" class="maker-skill-blocked"></div>
+        <div id="makerSkillStatus" class="notice hidden" role="status" aria-live="polite"></div>
+      </div>
     </section>
 
     <!-- ── 기능 구분선 05: FVG 시장 구조(SMC) 3단계 종목 선정 & 매일 16시 자동 리포트 (v21.0) ── -->
@@ -9400,6 +9571,535 @@
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'visible') refreshHealth(false);
         });
+
+        wireMakerEvents();
+      }
+
+      /* ======================================================================
+         v22.5 🧪 매매법 메이커 (0토큰 결정론 + 자가 성장 스킬 + 선택 Arena 모드)
+         - 대화상자(confirm/prompt) 미사용, 외부 CDN·URL 없음(미니앱 호환)
+         - 실측 승률을 표기하지 않고 STATIC_VALID_NEEDS_OOS 를 정직하게 표시한다.
+         ====================================================================== */
+      var makerState = {
+        market: 'KR',
+        toggles: { regimeSwitch: false, atrStop: false, volumeFilter: false },
+        result: null,
+        skill: null,
+        busy: false,
+        timers: []
+      };
+
+      var MAKER_PATTERN_LABEL_KO = {
+        rsi_oversold: 'RSI 과매도 진입', macd_cross: 'MACD 골든크로스', bollinger_reversion: '볼린저 밴드 회귀',
+        momentum_trend: '모멘텀 추세 추종', volatility_breakout: '변동성 돌파', sma200_filter: 'SMA200·60일선 추세 필터',
+        connors_rsi2_sma200: 'RSI(2) 평균회귀 + SMA200', multiple_condition_reversion: '다중 조건 평균회귀',
+        bull_candle_confirm: '양봉 반전 확인', atr_stop: 'ATR 동적 손절', trail_stop: 'ATR 트레일링 스탑',
+        rr17_target: '손익비 1.7R 이상 설계', regime_switch: '하락장·고변동성 휴식 스위치', volume_filter: '거래량 배수 필터',
+        macd_hist_reversal: 'MACD 히스토그램 반전', tight_stop_1pct: '1% 초근접 손절(안전 차단)', target_eq_stop: '목표=손절 1:1(안전 차단)', rsi_impossible: 'RSI 불가 밴드(안전 차단)'
+      };
+      var MAKER_ARENA_FALLBACK_KO = {
+        missing_arena_key: 'ARENA_API_KEY 미설정', arena_credits_exhausted: 'Arena 크레딧 소진(402)',
+        arena_timeout: 'Arena 응답 시간 초과', arena_invalid_json: 'Arena 응답 JSON 해석 실패',
+        arena_invalid_schema: 'Arena 가설이 범위·안전 규칙 위반으로 거부됨', arena_request_failed: 'Arena 요청 실패'
+      };
+
+      function makerUrl(path) {
+        return USE_DIRECT_WORKER ? (EXTRACTOR_URL + path) : path.replace(/^\//, '');
+      }
+
+      function makerNotice(id, type, text) {
+        var el = $(id);
+        if (!el) return;
+        if (!text) { el.className = 'notice hidden'; el.textContent = ''; return; }
+        el.className = 'notice ' + (type || '');
+        el.textContent = text;
+      }
+
+      function makerPill(text, cls) {
+        return h('span', 'maker-pill' + (cls ? ' ' + cls : ''), text);
+      }
+
+      function makerPatternLabel(key) {
+        return MAKER_PATTERN_LABEL_KO[key] || key;
+      }
+
+      function makerArenaReasonKo(reason) {
+        if (!reason) return '';
+        if (MAKER_ARENA_FALLBACK_KO[reason]) return MAKER_ARENA_FALLBACK_KO[reason];
+        if (String(reason).indexOf('arena_http_') === 0) return 'Arena HTTP 오류(' + String(reason).slice(11) + ')';
+        return String(reason);
+      }
+
+      function makerSyncChipUi() {
+        var map = { makerToggleRegime: 'regimeSwitch', makerToggleAtr: 'atrStop', makerToggleVolume: 'volumeFilter' };
+        Object.keys(map).forEach(function (id) {
+          var el = $(id);
+          if (el) el.setAttribute('aria-pressed', makerState.toggles[map[id]] ? 'true' : 'false');
+        });
+        var mkt = $('makerMarketToggle');
+        if (mkt) {
+          mkt.textContent = makerState.market === 'US' ? '🇺🇸 US' : '🇰🇷 KR';
+          mkt.setAttribute('aria-pressed', makerState.market === 'US' ? 'true' : 'false');
+        }
+      }
+
+      var MAKER_STEP_DEFS = [
+        { id: 'intent', label: '의도 분석' },
+        { id: 'candidates', label: '후보 5종 설계' },
+        { id: 'validate', label: '비용·안전 검증' },
+        { id: 'rank', label: '승자 랭킹' }
+      ];
+
+      function makerRenderPipeline(steps, activeIndex, detailText, arenaPending) {
+        var wrap = $('makerPipeline');
+        if (!wrap) return;
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = '';
+        var defs = MAKER_STEP_DEFS.slice();
+        if (arenaPending || (steps && steps.some(function (s) { return s && s.id === 'arena'; }))) {
+          defs.push({ id: 'arena', label: arenaPending ? 'Arena 상위모델 설계 중…' : 'Arena 상위모델 정밀 설계' });
+        }
+        defs.forEach(function (def, i) {
+          var stepData = steps ? steps.filter(function (s) { return s && s.id === def.id; })[0] : null;
+          var row = h('div', 'maker-step');
+          row.setAttribute('data-step', def.id);
+          var stateCls = '';
+          if (stepData) stateCls = stepData.skipped ? ' is-skipped' : ' is-done';
+          else if (typeof activeIndex === 'number' && i === activeIndex) stateCls = ' is-active';
+          else if (typeof activeIndex === 'number' && i < activeIndex) stateCls = ' is-done';
+          if (stateCls) row.className += stateCls;
+          row.appendChild(h('span', 'maker-step-dot', def.id === 'arena' ? '✦' : String(i + 1)));
+          row.appendChild(h('span', 'maker-step-label', def.label));
+          wrap.appendChild(row);
+        });
+        var detail = $('makerPipelineDetail');
+        if (detail) detail.textContent = detailText || '';
+      }
+
+      function makerFmtPct(v) { return (v === null || v === undefined || !isFinite(Number(v))) ? '—' : Number(v) + '%'; }
+      function makerFmtRR(v) { return (v === null || v === undefined || !isFinite(Number(v))) ? '—' : Number(v) + ':1'; }
+
+      function makerSnapshotRows(snap) {
+        var rows = [];
+        if (!snap) return rows;
+        rows.push(['손절', snap.stopLossPct != null ? '-' + snap.stopLossPct + '%' : '—']);
+        rows.push(['1차 목표', snap.sellTargetPct != null ? '+' + snap.sellTargetPct + '%' : '—']);
+        rows.push(['최종 목표', snap.takeProfitPct != null ? '+' + snap.takeProfitPct + '%' : '—']);
+        rows.push(['손익비(RR1)', makerFmtRR(snap.rr1)]);
+        if (snap.splitBreakevenPct) {
+          rows.push(['손익분기(1차 도달률)', '보수 ' + snap.splitBreakevenPct.conservativePct + '% · 낙관 ' + snap.splitBreakevenPct.optimisticPct + '%']);
+        }
+        rows.push(['손익분기(전량 1차)', makerFmtPct(snap.breakevenWinRatePct)]);
+        rows.push(['비용 비중(목표 대비)', makerFmtPct(snap.costShareOfTargetPct)]);
+        rows.push(['왕복 비용', makerFmtPct(snap.costPct)]);
+        var prot = snap.protections || {};
+        rows.push(['국면 조건', (prot.regimeSwitch ? '하락장 휴식 ON' : '없음') + (prot.trendFilter ? ' · 추세필터' : '')]);
+        rows.push(['거래량 필터', prot.volumeFilter ? 'ON' : 'OFF']);
+        rows.push(['ATR 손절', prot.atrStop ? 'ON' : 'OFF']);
+        rows.push(['설계 점검', (snap.score != null ? snap.score + '점 ' : '') + (snap.grade ? '(' + snap.grade + ')' : '')]);
+        return rows;
+      }
+
+      function makerRenderVsCol(el, tag, snap) {
+        if (!el) return;
+        el.innerHTML = '';
+        var head = h('div', 'maker-vs-head');
+        head.appendChild(h('span', 'maker-vs-tag', tag));
+        head.appendChild(h('span', 'maker-vs-name', snap && snap.name ? snap.name : '—'));
+        el.appendChild(head);
+        var rows = h('div', 'maker-vs-rows');
+        makerSnapshotRows(snap).forEach(function (pair) {
+          var r = h('div', 'maker-vs-row');
+          r.appendChild(h('span', 'maker-vs-k', pair[0]));
+          r.appendChild(h('span', 'maker-vs-v', pair[1]));
+          rows.appendChild(r);
+        });
+        el.appendChild(rows);
+        if (snap && snap.blocked) el.appendChild(makerPill('⛔ 안전 가드 차단', 'is-warn'));
+        else if (snap) el.appendChild(makerPill('OOS 검증 필요 · STATIC_VALID_NEEDS_OOS', 'is-oos'));
+      }
+
+      function makerRankCard(c, idx, data) {
+        var ev = c.evaluation && typeof c.evaluation === 'object' ? c.evaluation : {};
+        var winnerId = data && data.winner ? data.winner.id : null;
+        var cls = 'maker-rank-item' + (c.id === winnerId ? ' is-winner' : '') + (ev.blocked ? ' is-blocked' : '') + (ev.suppressed ? ' is-suppressed' : '');
+        var item = h('div', cls);
+        item.setAttribute('data-candidate-id', c.id || '');
+        item.setAttribute('data-kind', c.kind || '');
+        item.setAttribute('data-score', ev.score != null ? String(ev.score) : '');
+
+        var top = h('div', 'maker-rank-top');
+        var medal = idx === 0 ? '🥇 ' : (idx === 1 ? '🥈 ' : (idx === 2 ? '🥉 ' : '#' + (idx + 1) + ' '));
+        top.appendChild(h('div', 'maker-rank-name', medal + String(c.name || '')));
+        top.appendChild(h('span', 'maker-rank-score', (ev.score != null ? ev.score + '점' : '-') + (ev.grade ? ' · ' + ev.grade : '')));
+        item.appendChild(top);
+
+        var meta = h('div', 'maker-rank-meta');
+        meta.appendChild(makerPill(String(c.label || c.kind || '후보')));
+        if (c.source === 'arena') meta.appendChild(makerPill('✦ Arena ' + String((data.arena && data.arena.model) || '상위모델') + ' 가설', 'is-arena'));
+        if (c.templateId) meta.appendChild(makerPill('승격 템플릿 ' + c.templateId, 'is-ok'));
+        if (ev.blocked) meta.appendChild(makerPill('⛔ 정책 차단', 'is-warn'));
+        else meta.appendChild(makerPill('OOS 검증 필요', 'is-oos'));
+        if (ev.suppressed) meta.appendChild(makerPill('학습 억제(기각 누적)', 'is-warn'));
+        item.appendChild(meta);
+
+        var cost = ev.cost && typeof ev.cost === 'object' ? ev.cost : {};
+        var metrics = h('div', 'maker-rank-metrics');
+        function metric(k, v) { var s = h('span', '', k + ' '); s.appendChild(h('b', '', v)); metrics.appendChild(s); }
+        metric('손익비', makerFmtRR(cost.rr1));
+        metric('손익분기(보수)', cost.splitBreakevenPct ? makerFmtPct(cost.splitBreakevenPct.conservativePct) : makerFmtPct(cost.scoredBreakevenPct));
+        metric('손절/1차/최종', (cost.stopLossPct != null ? '-' + cost.stopLossPct + '%' : '—') + ' / ' + (cost.sellTargetPct != null ? '+' + cost.sellTargetPct + '%' : '—') + ' / ' + (cost.takeProfitPct != null ? '+' + cost.takeProfitPct + '%' : '—'));
+        metric('비용 비중', makerFmtPct(cost.costShareOfTargetPct));
+        if (ev.breakdown && Number(ev.breakdown.skillBonus) !== 0) metric('학습 보정', (ev.breakdown.skillBonus > 0 ? '+' : '') + ev.breakdown.skillBonus);
+        item.appendChild(metrics);
+
+        var pats = Array.isArray(c.patterns) ? c.patterns : [];
+        if (pats.length) {
+          var prow = h('div', 'maker-rank-patterns');
+          pats.forEach(function (p) { prow.appendChild(makerPill(makerPatternLabel(p), p === 'regime_switch' || p === 'atr_stop' ? 'is-ok' : '')); });
+          item.appendChild(prow);
+        }
+
+        if (ev.blocked && ev.safety && Array.isArray(ev.safety.blocks) && ev.safety.blocks.length) {
+          var reasons = h('div', 'maker-rank-reasons');
+          ev.safety.blocks.slice(0, 4).forEach(function (b) { reasons.appendChild(h('div', '', '⛔ ' + String(b.label || b.code || '차단') + (b.message ? ' — ' + b.message : ''))); });
+          item.appendChild(reasons);
+        } else if (ev.suppressed) {
+          item.appendChild(h('div', 'maker-rank-reasons', '⚠️ 반복 기각된 패턴(' + (ev.suppressedPatterns || []).map(makerPatternLabel).join(', ') + ')을 포함해 설계 점수가 감점됐습니다(안전 하드 차단 아님).'));
+        }
+        if (c.description) item.appendChild(h('div', 'field-hint', String(c.description).slice(0, 220)));
+
+        var actions = h('div', 'maker-rank-actions');
+        var saveBtn = h('button', 'btn btn-primary btn-sm', '📁 보관함에 저장');
+        saveBtn.type = 'button';
+        saveBtn.setAttribute('data-maker-save', c.id || '');
+        if (ev.blocked) { saveBtn.disabled = true; saveBtn.title = '안전 가드 차단 후보는 저장할 수 없습니다.'; }
+        saveBtn.addEventListener('click', function () { makerSaveCandidate(c); });
+        actions.appendChild(saveBtn);
+        var rejectBtn = h('button', 'btn btn-ghost btn-sm', '🚫 기각(스킬 피드백)');
+        rejectBtn.type = 'button';
+        rejectBtn.setAttribute('data-maker-reject', c.id || '');
+        rejectBtn.addEventListener('click', function () { makerRejectCandidate(c); });
+        actions.appendChild(rejectBtn);
+        item.appendChild(actions);
+        return item;
+      }
+
+      function renderMakerResult(data) {
+        if (!data) return;
+        var box = $('makerResult');
+        if (box) box.classList.remove('hidden');
+        var exp = $('makerExplanation');
+        if (exp) exp.textContent = String(data.explanation || '');
+
+        var chips = $('makerMetaChips');
+        if (chips) {
+          chips.innerHTML = '';
+          var intent = data.intent || {};
+          chips.appendChild(makerPill('가족: ' + String(intent.familyLabel || intent.family || '-')));
+          chips.appendChild(makerPill('시장: ' + String(intent.market || '-')));
+          if (intent.fallback) chips.appendChild(makerPill('기본 패밀리(단서 없음)', 'is-oos'));
+          var tg = intent.toggles || {};
+          chips.appendChild(makerPill('하락장 휴식 ' + (tg.regimeSwitch ? 'ON' : 'OFF')));
+          chips.appendChild(makerPill('ATR 손절 ' + (tg.atrStop ? 'ON' : 'OFF')));
+          chips.appendChild(makerPill('거래량 필터 ' + (tg.volumeFilter ? 'ON' : 'OFF')));
+          if (data.arenaUsed) chips.appendChild(makerPill('✦ Arena ' + String((data.arena && data.arena.model) || '') + ' 가설 ' + String(data.arena.candidateCount || 0) + '종 합류', 'is-arena'));
+          else if (data.requestedMode === 'arena') chips.appendChild(makerPill('Arena 폴백: ' + makerArenaReasonKo(data.arenaFallbackReason), 'is-oos'));
+          if (data.closeTie) chips.appendChild(makerPill('1·2위 동급(3점 미만)', 'is-oos'));
+        }
+
+        var cmp = data.comparison || {};
+        makerRenderVsCol($('makerBeforeCard'), 'BEFORE · 단순 원형', cmp.before);
+        makerRenderVsCol($('makerAfterCard'), 'AFTER · 1위 승자', cmp.after);
+
+        var imp = $('makerImproveList');
+        if (imp) {
+          imp.innerHTML = '';
+          var items = (cmp.improvements || []).slice(0, 8);
+          items.forEach(function (line) { imp.appendChild(h('li', '', String(line))); });
+          if (data.tieBreakNote) imp.appendChild(h('li', '', String(data.tieBreakNote)));
+          (cmp.warnings || []).forEach(function (w) { imp.appendChild(h('li', '', '⚠️ ' + String(w))); });
+        }
+        var honest = $('makerHonestNote');
+        if (honest) {
+          var hh = data.honest || {};
+          honest.textContent = '정직 표기: ' + String(hh.badge || 'OOS 검증 필요') + ' (' + String(hh.validationStatus || 'STATIC_VALID_NEEDS_OOS') + ') — ' + String(hh.note || '실측 승률·수익률이 아니라 0토큰 산술·설계 검증입니다.');
+        }
+
+        var list = $('makerRankList');
+        if (list) {
+          list.innerHTML = '';
+          var cands = Array.isArray(data.candidates) ? data.candidates : [];
+          cands.forEach(function (c, i) { list.appendChild(makerRankCard(c, i, data)); });
+          var cnt = $('makerRankCount');
+          if (cnt) cnt.textContent = cands.length + '종 · 점수순(차단 후보는 뒤) · 점수는 설계 점검(실측 승률 아님)';
+        }
+        makerNotice('makerSaveStatus', '', '');
+      }
+
+      function renderMakerSkill(skill) {
+        if (!skill) return;
+        makerState.skill = skill;
+        var pill = $('makerSkillLevelPill');
+        if (pill) pill.textContent = 'Lv ' + (skill.level || 1) + ' · 누적 ' + (skill.runs || 0) + '회';
+        var sum = $('makerSkillSummary');
+        if (sum) {
+          sum.innerHTML = '';
+          sum.appendChild(makerPill('Lv ' + (skill.level || 1) + (skill.levelUp ? ' ▲' : ''), 'is-ok'));
+          sum.appendChild(makerPill('XP ' + (skill.xp || 0) + (skill.xpToNext ? ' · 다음까지 ' + skill.xpToNext : ' · 최고 단계')));
+          sum.appendChild(makerPill('누적 실행 ' + (skill.runs || 0) + '회'));
+          sum.appendChild(makerPill('저장 ' + (skill.saves || 0) + '회'));
+          sum.appendChild(makerPill('기각 ' + (skill.rejects || 0) + '회'));
+          sum.appendChild(makerPill('승격 템플릿 ' + ((skill.promotedTemplates || []).length) + '개'));
+        }
+        var top = $('makerSkillTop');
+        if (top) {
+          top.innerHTML = '';
+          var tp = Array.isArray(skill.topPatterns) ? skill.topPatterns : [];
+          if (!tp.length) {
+            top.appendChild(h('span', 'maker-empty', '아직 학습된 선호 패턴이 없습니다 — 후보를 [보관함에 저장]하면 패턴 가중치가 쌓입니다(자동 선택은 가중치를 올리지 않음).'));
+          } else {
+            tp.forEach(function (p) {
+              top.appendChild(makerPill('승자 패턴: ' + String(p.label || makerPatternLabel(p.key)) + ' · 가중치 ' + (p.weight > 0 ? '+' : '') + p.weight + ' (저장 ' + (p.saves || 0) + ')', 'is-ok'));
+            });
+          }
+          (skill.promotedTemplates || []).slice(0, 4).forEach(function (t) {
+            top.appendChild(makerPill('승격 ' + String(t.templateId || '') + ' · Lv ' + (t.level || 1), 'is-arena'));
+          });
+        }
+        var blocked = $('makerSkillBlocked');
+        if (blocked) {
+          blocked.innerHTML = '';
+          var details = Array.isArray(skill.blockedPatternDetails) ? skill.blockedPatternDetails : [];
+          var hard = details.filter(function (d) { return d && d.hard; }).map(function (d) { return String(d.label || d.key); });
+          var soft = details.filter(function (d) { return d && !d.hard; }).map(function (d) { return String(d.label || d.key); });
+          if (!details.length && Array.isArray(skill.blockedPatterns)) hard = skill.blockedPatterns.map(makerPatternLabel);
+          blocked.appendChild(h('b', '', '차단된 실패 패턴: '));
+          blocked.appendChild(document.createTextNode((hard.length ? hard.join(', ') : '없음') + (soft.length ? ' / 학습 억제: ' + soft.join(', ') : '')));
+          if (skill.note) {
+            blocked.appendChild(document.createTextNode(' — ' + String(skill.note)));
+          }
+        }
+      }
+
+      function refreshMakerSkillState() {
+        return safeFetch(makerUrl('/api/maker/skill-state'), { cache: 'no-store' })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            if (d && d.ok) renderMakerSkill(d);
+            else if ($('makerSkillBlocked')) $('makerSkillBlocked').textContent = '자가 성장 스킬 상태를 불러오지 못했습니다.';
+          })
+          .catch(function () {});
+      }
+
+      function makerFeedback(action, c) {
+        var body = {
+          action: action,
+          candidateId: c && c.id ? c.id : null,
+          candidateKind: c && c.kind ? c.kind : null,
+          patterns: c && Array.isArray(c.patterns) ? c.patterns : [],
+          family: makerState.result && makerState.result.intent ? makerState.result.intent.family : null,
+          score: c && c.evaluation ? c.evaluation.score : null,
+          eventId: 'mkfb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8)
+        };
+        return safeFetch(makerUrl('/api/maker/feedback'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        }).then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok && d && d.ok !== false, data: d }; });
+        }).then(function (res) {
+          if (res && res.ok && res.data && res.data.skillState) renderMakerSkill(res.data.skillState);
+          return res;
+        }).catch(function () { return null; });
+      }
+
+      function makerBuildSaveItem(c) {
+        var data = makerState.result || {};
+        var name = String(c.name || '매매법 메이커 후보').slice(0, 60);
+        return {
+          id: 'st_maker_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: name,
+          title: name,
+          category: String(c.suggestedCategory || '기타').slice(0, 30),
+          memo: String(data.explanation || c.description || '').slice(0, 300),
+          note: String(c.description || '').slice(0, 300),
+          strategy: JSON.parse(JSON.stringify(c.strategy || {})),
+          analysis_status: null,
+          video: null,
+          source: 'maker',
+          maker: { candidateId: c.id, kind: c.kind, patterns: c.patterns || [], score: c.evaluation ? c.evaluation.score : null, validationStatus: 'STATIC_VALID_NEEDS_OOS' },
+          updatedAt: new Date().toISOString()
+        };
+      }
+
+      function makerSaveCandidate(c) {
+        if (!c || !c.strategy) return;
+        if (c.evaluation && c.evaluation.blocked) {
+          makerNotice('makerSaveStatus', 'warn', '⛔ 안전 가드에 걸린 후보는 저장할 수 없습니다 — 차단 원인을 확인해 주세요.');
+          return;
+        }
+        var item = makerBuildSaveItem(c);
+        makerNotice('makerSaveStatus', 'wait', '등록 전 점검(입구 게이트 preflight · 중복·죽은 신호·자동 복원)을 확인하고 있습니다…');
+        runIntakePreflight(item).then(function (pre) {
+          if (!pre) {
+            commitStrategyToLibrary(item, {}).then(function (res) {
+              afterMakerSave(c, item, res);
+            });
+            return;
+          }
+          if (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER') {
+            makerNotice('makerSaveStatus', 'warn', '등록 전 점검 결과를 아래 알림에서 확인해 주세요.');
+            openIntakeGateModal(pre, item, { source: 'savePanel' });
+            return;
+          }
+          commitStrategyToLibrary(item, { preflight: pre }).then(function (res) {
+            afterMakerSave(c, item, res, pre);
+          });
+        }).catch(function () {
+          makerNotice('makerSaveStatus', 'err', '저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
+        });
+      }
+
+      function afterMakerSave(c, item, res, pre) {
+        if (res && res.ok) {
+          var badge = pre ? (' · 등급 ' + pre.grade + ' · ' + pre.validationStatus) : '';
+          makerNotice('makerSaveStatus', 'ok', '✅ 보관함에 저장됨: ‘' + item.name + '’ [' + item.category + ']' + badge + ' — 스킬 원장에 저장 피드백을 반영합니다.');
+          makerFeedback('save', c);
+          if (typeof syncLibraryFromServer === 'function') { try { syncLibraryFromServer(); } catch (e) {} }
+        } else if (res && res.blocked) {
+          makerNotice('makerSaveStatus', 'warn', '등록 전 점검에서 보류되었습니다 — 알림 모달을 확인해 주세요.');
+        } else {
+          makerNotice('makerSaveStatus', 'warn', '서버 응답을 확인하지 못했습니다(브라우저 임시 저장 상태일 수 있습니다).');
+        }
+      }
+
+      function makerRejectCandidate(c) {
+        if (!c) return;
+        makerNotice('makerSaveStatus', 'wait', '‘' + String(c.name || '후보') + '’를 기각하고 자가 성장 스킬 원장에 반영하는 중…');
+        makerFeedback('reject', c).then(function (res) {
+          if (res && res.ok) {
+            var blocked = (res.data.skillState && res.data.skillState.blockedPatterns) || [];
+            makerNotice('makerSaveStatus', 'ok', '🚫 ‘' + String(c.name || '후보') + '’를 기각했습니다 — 패턴 가중치를 감점하고 스킬 원장에 반영했습니다(보관함에는 저장하지 않음).');
+            var card = document.querySelector('.maker-rank-item[data-candidate-id="' + String(c.id || '').replace(/"/g, '') + '"]');
+            if (card) card.classList.add('is-suppressed');
+          } else {
+            makerNotice('makerSaveStatus', 'warn', '기각 피드백을 서버에 반영하지 못했습니다(로컬 상태는 변경하지 않았습니다).');
+          }
+        });
+      }
+
+      function makerClearTimers() {
+        (makerState.timers || []).forEach(function (t) { clearTimeout(t); });
+        makerState.timers = [];
+      }
+
+      function makerRunGenerate(mode) {
+        if (makerState.busy) return;
+        var input = $('makerPromptInput');
+        var prompt = input ? String(input.value || '').trim() : '';
+        if (!prompt) {
+          makerNotice('makerStatus', 'warn', '만들 매매법을 한 줄로 입력해 주세요 (예: RSI 매매법 만들어줘).');
+          if (input && input.focus) { try { input.focus(); } catch (e) {} }
+          return;
+        }
+        var useArena = mode === 'arena';
+        makerState.busy = true;
+        makerClearTimers();
+        makerNotice('makerStatus', '', '');
+        makerNotice('makerSaveStatus', '', '');
+        var fastBtn = $('makerGenerateBtn');
+        var arenaBtn = $('makerArenaBtn');
+        if (fastBtn) fastBtn.disabled = true;
+        if (arenaBtn) arenaBtn.disabled = true;
+
+        var detailBase = useArena ? 'Arena 상위모델 정밀 설계 요청 중… (실패 시 0원 빠른 설계로 폴백)' : '0토큰 결정론 엔진으로 설계 중…';
+        makerRenderPipeline(null, 0, '1. 의도 분석 중…', useArena);
+        makerState.timers.push(setTimeout(function () { makerRenderPipeline(null, 1, '2. 후보 5종 설계 중…', useArena); }, 140));
+        makerState.timers.push(setTimeout(function () { makerRenderPipeline(null, 2, '3. 비용·안전 검증 중…', useArena); }, 420));
+        makerState.timers.push(setTimeout(function () {
+          makerRenderPipeline(null, useArena ? 4 : 3, useArena ? 'Arena 상위모델 설계 중… 안전 가드·비용 검증 후 합류' : '4. 승자 랭킹 중…', useArena);
+        }, 760));
+
+        var body = {
+          prompt: prompt,
+          operationId: 'mkop_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+          market: makerState.market,
+          toggles: {
+            regimeSwitch: makerState.toggles.regimeSwitch === true,
+            atrStop: makerState.toggles.atrStop === true,
+            volumeFilter: makerState.toggles.volumeFilter === true
+          },
+          mode: useArena ? 'arena' : 'fast',
+          recordSkill: true
+        };
+        safeFetch(makerUrl('/api/maker/generate'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+        }).then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (d) { return { ok: r.ok, status: r.status, data: d }; });
+        }).then(function (res) {
+          makerClearTimers();
+          if (!res || !res.ok || !res.data || res.data.ok === false) {
+            var msg = (res && res.data && (res.data.message || res.data.error)) ? String(res.data.message || res.data.error) : ('HTTP ' + (res ? res.status : '?'));
+            makerNotice('makerStatus', 'err', '매매법 메이커 요청 실패: ' + msg);
+            var wrap = $('makerPipeline');
+            if (wrap) wrap.classList.add('hidden');
+            var det = $('makerPipelineDetail');
+            if (det) det.textContent = '';
+            return;
+          }
+          var data = res.data;
+          makerState.result = data;
+          makerRenderPipeline(data.pipelineSteps || [], null, detailBase + ' 완료', false);
+          renderMakerResult(data);
+          if (data.skillState) renderMakerSkill(data.skillState);
+          if (useArena && !data.arenaUsed) {
+            makerNotice('makerStatus', 'warn', '⚠️ Arena 미사용(' + makerArenaReasonKo(data.arenaFallbackReason) + ') — 0원 빠른 설계 결과로 폴백했습니다.');
+          } else if (useArena && data.arenaUsed) {
+            makerNotice('makerStatus', 'ok', '✨ Arena 정밀 설계 완료 — ' + String((data.arena && data.arena.model) || '') + ' 가설 ' + String(data.arena.candidateCount || 0) + '종이 토너먼트에 합류했습니다' + (data.arena && data.arena.costUsd != null ? ' (이번 호출 비용 $' + data.arena.costUsd + ')' : '') + '.');
+          } else {
+            makerNotice('makerStatus', 'ok', '✅ 후보 ' + (data.candidates ? data.candidates.length : 0) + '종 설계·검증 완료 — 1위 ‘' + String(data.winner && data.winner.name ? data.winner.name : '') + '’ (' + String(data.winner && data.winner.evaluation ? data.winner.evaluation.score : '-') + '점). 실측 승률 아님 · OOS 검증 필요.');
+          }
+        }).catch(function () {
+          makerClearTimers();
+          makerNotice('makerStatus', 'err', '매매법 메이커 서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        }).then(function () {
+          makerState.busy = false;
+          if (fastBtn) fastBtn.disabled = false;
+          if (arenaBtn) arenaBtn.disabled = false;
+        });
+      }
+
+      function wireMakerEvents() {
+        if (!$('makerCard')) return;
+        makerSyncChipUi();
+        if ($('makerGenerateBtn')) $('makerGenerateBtn').addEventListener('click', function () { makerRunGenerate('fast'); });
+        if ($('makerArenaBtn')) $('makerArenaBtn').addEventListener('click', function () { makerRunGenerate('arena'); });
+        if ($('makerPromptInput')) {
+          $('makerPromptInput').addEventListener('keydown', function (ev) {
+            if (ev && ev.key === 'Enter') { ev.preventDefault(); makerRunGenerate('fast'); }
+          });
+        }
+        document.querySelectorAll('[data-maker-example]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var v = btn.getAttribute('data-maker-example') || '';
+            if ($('makerPromptInput')) $('makerPromptInput').value = v;
+          });
+        });
+        document.querySelectorAll('[data-maker-toggle]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var key = btn.getAttribute('data-maker-toggle');
+            if (key && Object.prototype.hasOwnProperty.call(makerState.toggles, key)) {
+              makerState.toggles[key] = !makerState.toggles[key];
+              makerSyncChipUi();
+            }
+          });
+        });
+        if ($('makerMarketToggle')) {
+          $('makerMarketToggle').addEventListener('click', function () {
+            makerState.market = makerState.market === 'US' ? 'KR' : 'US';
+            makerSyncChipUi();
+          });
+        }
+        if ($('makerSkillRefreshBtn')) $('makerSkillRefreshBtn').addEventListener('click', refreshMakerSkillState);
       }
 
       function init(cfg) {
@@ -9437,6 +10137,7 @@
         syncLibraryFromServer();
         renderEvolution(null);
         refreshEvolution();
+        refreshMakerSkillState();
 
         // 첫 화면: 연결 상태 확인
         refreshHealth(false);
@@ -9680,6 +10381,9 @@
   <button type="button" class="mob-tab-btn" data-tab-target="fvg">
     <i data-lucide="candlestick-chart" class="lucide"></i><span>FVG 16시</span>
   </button>
+  <button type="button" class="mob-tab-btn" data-tab-target="maker">
+    <i data-lucide="flask-conical" class="lucide"></i><span>메이커</span>
+  </button>
 </nav>
 
 <!-- v21.0 05 FVG 시장 구조(SMC) 종목 선정 & 16시 자동 리포트 엔진 -->
@@ -9738,7 +10442,7 @@
     var vaultInlineDiv = document.getElementById('vaultInlineDivider');
 
     function applyActiveTab(tab, shouldScroll) {
-      var valid = ['all', 'fvg', 'analyze', 'scan', 'portfolio', 'vault'];
+      var valid = ['all', 'fvg', 'analyze', 'scan', 'portfolio', 'vault', 'maker'];
       var next = valid.indexOf(tab) >= 0 ? tab : 'all';
       document.body.setAttribute('data-active-tab', next);
       try { localStorage.setItem(TAB_KEY, next); } catch (e) {}

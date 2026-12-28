@@ -8,6 +8,7 @@
 import { buildIndicatorSeries } from './indicators.mjs';
 import { roundTripCostPct } from './config.mjs';
 import { evalSignalFamily } from './signals-v2.mjs';
+import { isCanonType, evalCanonSignal, simulateCanonSymbol } from './signals-canon.mjs';
 
 /** 가격 캐시 JSON → 종목별 지표 시리즈 준비(지표는 전체 기간으로 1회 계산 → 구간 창은 인덱스로 자른다) */
 export function preparePriceData(priceJson, { symbols } = {}) {
@@ -30,6 +31,8 @@ export const DEFAULT_FILTERS = Object.freeze({
 /** 신호 판정 — i 시점까지의 정보만 사용 */
 export function signalAt(ind, i, p) {
   if (i < 1 || i >= ind.n) return false;
+  // 정통 퀀트 원형(2026-12-27): CANON_* 은 정통 규칙 전용 모듈로 위임(신호는 i봉 종가까지의 정보만)
+  if (p && isCanonType(p.signalType)) return evalCanonSignal(ind, i, p);
   // 확장 시그널 엔진(진화 루프 후보): signalType 이 있으면 화이트리스트 DSL로 위임
   if (p && p.signalType && String(p.signalType).toUpperCase() !== 'MA_RSI') {
     return evalSignalFamily(ind, i, p);
@@ -76,6 +79,8 @@ const W = 0.5;
  * @param {object} opts {symbol, market:'KR'|'US', startIdx, endIdx, regimeByDate, slippageMultiplier=1, costPct}
  */
 export function simulateSymbol(ind, p, opts = {}) {
+  // 정통 퀀트 원형(2026-12-27): 전용 체결·청산 규칙(장중 매수스톱·신호 청산 등)으로 위임
+  if (p && isCanonType(p.signalType)) return simulateCanonSymbol(ind, p, opts);
   const trades = [];
   const startIdx = Math.max(1, Number.isFinite(opts.startIdx) ? opts.startIdx : 1);
   const endIdx = Math.min(ind.n - 1, Number.isFinite(opts.endIdx) ? opts.endIdx : ind.n - 1);

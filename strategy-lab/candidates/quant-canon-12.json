@@ -1,0 +1,366 @@
+{
+  "meta": {
+    "version": "1.0.0",
+    "generatedAt": "2026-12-27T12:40:00.000Z",
+    "title": "정통 퀀트 원형 12개 — 문헌 출처 기반 정의(일봉 프록시)",
+    "purpose": "유튜브 매매법 복제가 아니라, 논문·저서에 규칙이 공개된 정통 퀀트 원형 12개를 전략 실험실(strategy-lab) 강화 게이트(v1.1)에 동일 조건으로 붙여 실측 비교한다.",
+    "sourcePolicy": "각 원형의 저자·문헌·원 규칙을 명시하고, 일봉·롱온리·37종목 유니버스로의 프록시 변환에서 달라진 점과 한계를 limitations에 적는다. 파라미터는 문헌의 대표값(라운드 넘버)을 고정 사용하며 이 데이터에 맞춰 최적화하지 않는다.",
+    "evaluationProtocol": {
+      "prices": "data/prices/prices-5y-expanded.json — 37종목(KR 27·US 10) × 5년 일봉(2021-12-24~2026-12-24) + 벤치마크 ^KS11/^GSPC/^KQ11",
+      "split": "워밍업 200봉 후 IS 70% / 최종 홀드아웃 OOS 30%(2025-09-22~2026-12-24) — 홀드아웃은 선택에 쓰지 않음",
+      "costs": "config.COST_MODEL — 수수료 0.015%/측 + 거래세 0.18%(매도·KR) + 슬리피지 0.10%/측 → KR 왕복 0.41%, US 0.23% (ALL 후보는 KR 기준)",
+      "costStress": "슬리피지 2배(거래당 +0.20%p) PF>1.0",
+      "walkForward": "IS 내부 확장 3블록 — 같은 고정 규칙을 미래 블록에 적용(재탐색 없음), 국면 스위치는 train 거래로만 적합성 판정",
+      "monteCarlo": "클러스터 부트스트랩(진입월) 1,000회 · 랜덤 슬리피지 U(0,0.20%) · 순서 셔플 · 시드 20261227",
+      "fdr": "BH-FDR 1차 가족 = 모든 테스트(기존 IS-WF 탐색 격자·변이 1,720 + 정식 후보 누적 87 + 이번 정통 원형 12 = 1,819). 참고로 정통 원형 12개만의 q(fdrQLocalLoop), 정식 후보만(99)의 q(fdrQFormalOnly)도 병기",
+      "gate": "src/config.mjs GATE(v1.1) + src/redteam.mjs + src/grading.mjs — 기존 L2-O1 등 Top 10과 완전 동일",
+      "riskUnit": "R 정규화 위험단위 — 규칙에 손절이 있으면 그 손절폭, 단기(수일) 무손절 전략은 신호일 ATR14%(1 ATR), 월간 보유(무손절) 전략은 1개월 변동성 근사 ATR14%×√21, 래리 윌리엄스 변동성 돌파는 0.5×전일레인지",
+      "breakeven": "정통 원형은 고정 손절·목표 구조가 아니므로 손익분기 승률을 실현 손익비(payoff) 기반 |avgLoss|/(avgWin+|avgLoss|) 로 계산한다(등급 100점 중 승률우위 10점 구성요소만 해당 — 하드/소프트 게이트는 동일)"
+    },
+    "safety": "실주문 0 · main 머지 0 · 라이브 배포 0 · KV 쓰기 0 · Draft PR 전용"
+  },
+  "candidates": [
+    {
+      "id": "CQ01",
+      "name": "듀얼 모멘텀 GEM 스타일 — 절대+상대 모멘텀 월간 리밸런스",
+      "family": "CANON_DUAL_MOMENTUM",
+      "market": "ALL",
+      "source": {
+        "title": "Dual Momentum Investing (2014) · Global Equities Momentum (GEM)",
+        "author": "Gary Antonacci",
+        "year": 2014,
+        "url": "https://www.optimalmomentum.com/global-equities-momentum/"
+      },
+      "originalRule": "월 1회 리밸런스. 상대 모멘텀(12개월 총수익률)으로 미국주식 vs 해외주식 중 강한 자산을 고르고, 절대 모멘텀(그 자산의 12개월 수익률 > T-bill 수익률)이 양(+)이 아니면 채권으로 피난한다. 12개월 룩백, 월말 종가 판정.",
+      "dailyProxy": "37종목 유니버스로 축소: 매월 마지막 거래일 종가에서 (a) 절대 모멘텀 = 종목 ROC(252일) > 현금수익률 가정 3%/년, (b) 상대 모멘텀 = 전 유니버스 12개월 수익률 백분위 ≥ 90(상위 10%). 둘 다 충족하는 종목을 다음 거래일 시가에 매수, 월말에 조건이 깨지면 다음 거래일 시가에 청산. 손절·목표 없음(원 규칙).",
+      "limitations": [
+        "원형은 S&P500·MSCI EAFE·미국채권 3개 자산군 전환(월 1회), 프록시는 개별주 37종목 동시보유(포지션 가중 0.2 등가중) — 자산군 모멘텀과 종목 모멘텀은 다름",
+        "T-bill 일봉 데이터가 없어 현금수익률 문턱을 3%/년 고정 가정(2022~2024 실제 금리 3.5~5%보다 완화적)",
+        "종목 룩백은 252거래일(약 12개월) — 배당 미반영 가격수익률",
+        "월말 판정을 달력(다음 봉 월 변경)으로 판별, 데이터 마지막 날(12-24)은 월말이 아니므로 신호 없음"
+      ],
+      "thesis": "절대 모멘텀으로 하락 추세를 피하고 상대 모멘텀으로 강한 주도주만 남기는 대표적 듀얼 모멘텀 원형. 월간 리밸런스라 거래 비용이 낮다.",
+      "params": {
+        "signalType": "CANON_DUAL_MOMENTUM",
+        "cashHurdlePct": 3,
+        "rankTopPct": 10,
+        "lookbackDays": 252,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ02",
+      "name": "래리 윌리엄스 변동성 돌파 — 시가 + k×전일 레인지",
+      "family": "CANON_VOLATILITY_BREAKOUT",
+      "market": "ALL",
+      "source": {
+        "title": "Long-Term Secrets to Short-Term Trading (1999), 'Volatility Breakouts'",
+        "author": "Larry Williams",
+        "year": 1999,
+        "url": "https://www.luxalgo.com/library/concept/volatility-breakout/"
+      },
+      "originalRule": "당일 시가 + k × 전일 레인지(전일 고가−저가)에 매수 스톱을 걸고, 장중 돌파하면 매수한다. k는 시장별로 0.1~1.0(대표값 0.5). 저서의 단순 일일 레인지 돌파 표본 테스트(Table 4.3)는 보호 손절 없이, 청산은 진입 당일 종가(또는 다음 날 첫 수익권 시가)로 측정했다.",
+      "dailyProxy": "일봉으로 장중 매수스톱을 근사: 신호일 i 종가 시점에 트리거 = 시가(i+1) + 0.5×(고가(i)−저가(i)) 를 계산(전일 레인지·당일 시가는 모두 룩어헤드 아님). i+1봉 고가가 트리거 이상이면 max(시가, 트리거)에 체결, 미달이면 주문 취소. 청산 = 진입 당일 종가. 보호 손절 없음(Williams Table 4.3 방식). 위험단위 R = 0.5×전일 레인지(진입가 대비 %).",
+      "limitations": [
+        "원형은 장중 1일 트레이딩 — 일봉으로는 장중 경로를 알 수 없어 당일 고가가 트리거 이상이면 체결·당일 종가 청산으로 단순화",
+        "보호 손절(진입가 − 0.5×전일 레인지)은 적용하지 않음 — 일봉에서 트리거와 손절 중 어느 것이 먼저 닿는지 알 수 없고, 무손절 변형(Table 4.3)이 원문에 함께 보고돼 있음(일봉 프록시 한계)",
+        "k=0.5 고정(Williams는 시장·요일별 최적 k를 제시하나 이 데이터에 맞춘 최적화는 금지)",
+        "진입·청산이 같은 날(보유 0거래일)이라 왕복 비용(KR 0.41%)이 기대수익 대비 큼 — 이것이 실측 결과에 그대로 반영된다"
+      ],
+      "thesis": "변동성 확장이 방향을 만든다는 Williams의 대표 원형. 일봉 프록시에서 비용을 감안하고도 우위가 남는지 냉정하게 본다.",
+      "params": {
+        "signalType": "CANON_VOLATILITY_BREAKOUT",
+        "k": 0.5,
+        "stopRangeMult": 0.5,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ03",
+      "name": "코너스 RSI-2 평균회귀 — 200일선 위 RSI(2)<10",
+      "family": "CANON_RSI2",
+      "market": "ALL",
+      "source": {
+        "title": "Short Term Trading Strategies That Work (2008) · ChartSchool RSI(2)",
+        "author": "Larry Connors & Cesar Alvarez",
+        "year": 2008,
+        "url": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/rsi-2"
+      },
+      "originalRule": "종가 > 200일 SMA(장기 상승추세)이고 RSI(2) < 10이면 매수. 종가가 5일 SMA를 상회하면 청산. 손절 없음(저자 실증: 손절이 성과를 해침). 진입은 종가 매수(프록시는 익일 시가).",
+      "dailyProxy": "종가 i에서 종가 > SMA200 & RSI(2) < 10 → i+1 시가 매수. 종가 j > SMA5 → j+1 시가 청산. 손절·목표 없음.",
+      "limitations": [
+        "원형은 신호일 종가 매수 — 룩어헤드 차단을 위해 익일 시가 진입으로 보수화(반등 첫날 갭을 포기)",
+        "청산도 원형은 종가 청산 — 익일 시가 청산으로 보수화",
+        "손절이 없어 급락장에서 장기 보유 위험이 있음(원형의 알려진 약점, 수치에 그대로 반영)",
+        "RSI(2)는 Wilder 평활(technicalindicators) 기준"
+      ],
+      "thesis": "상승추세 중 단기 과매도(2일 RSI<10) 반등을 노리는 가장 널리 검증된 단기 평균회귀 원형. 거래 빈도가 높아 표본 확보에 유리하다.",
+      "params": {
+        "signalType": "CANON_RSI2",
+        "rsi2Max": 10,
+        "exitSma": 5,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ04",
+      "name": "터틀 트레이딩 System 2 — 55일 돌파 + 2N 손절 + 20일 저점 청산",
+      "family": "CANON_TURTLE",
+      "market": "ALL",
+      "source": {
+        "title": "The Original Turtle Trading Rules (2003) — System 2",
+        "author": "Richard Dennis · William Eckhardt (정리: Curtis Faith)",
+        "year": 2003,
+        "url": "https://tradingwithrayner.com/wp-content/uploads/2014/11/OriginalTurtleRules.pdf"
+      },
+      "originalRule": "System 2: 직전 55일 최고가를 1틱 넘으면 매수(장중 돌파 체결). 손절은 진입가 − 2N(N = 20일 ATR, Wilder 평활). 청산은 직전 20일 최저가 이탈. 모든 돌파를 받는다(System 1의 20일 돌파는 직전 돌파가 승리였으면 건너뛰는 규칙이 있어 단순화를 위해 System 2를 프록시로 사용).",
+      "dailyProxy": "종가 i > 직전 55일 최고가 → i+1 시가 매수. N = ATR(20) 계산값, 손절 = 진입가 − 2N(장중 터치 시 체결, 갭은 시가). 종가 j < 직전 20일 최저가 → j+1 시가 청산. 피라미딩(0.5N 단위 추가)과 포지션 사이징(1N=계좌 1%)은 미적용(1단위 고정).",
+      "limitations": [
+        "원형은 장중 돌파 체결 — 일봉 프록시는 종가 돌파 확인 후 익일 시가 진입(보수적)",
+        "원형 청산은 장중 20일 저점 이탈 — 프록시는 종가 확인 후 익일 시가 청산(보수적)",
+        "System 1(20일 돌파 + 직전 승리 시 건너뛰기, 10일 저점 청산)·피라미딩·변동성 포지션 사이징·숏은 미적용",
+        "N은 technicalindicators ATR(20) Wilder 평활(원문의 20일 EMA 시드 SMA와 근사)"
+      ],
+      "thesis": "돈치안 채널 돌파·ATR 위험 정규화·추세 청산을 하나로 묶은 추세추종의 교과서. 손익비형(저승률·고손익비) 원형이다.",
+      "params": {
+        "signalType": "CANON_TURTLE",
+        "breakoutDays": 55,
+        "exitLowDays": 20,
+        "stopAtrMult": 2,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ05",
+      "name": "메브 페이버 10개월 추세 타이밍 — 월말 > 200일선",
+      "family": "CANON_FABER_TIMING",
+      "market": "ALL",
+      "source": {
+        "title": "A Quantitative Approach to Tactical Asset Allocation (2007), Journal of Wealth Management",
+        "author": "Mebane T. Faber",
+        "year": 2007,
+        "url": "https://doi.org/10.3905/jwm.2007.674809"
+      },
+      "originalRule": "월 1회(월말 종가) 판정: 자산군 월말 가격 > 10개월 단순이동평균이면 보유, 아래면 현금(국채)으로 회피. 5개 자산군 동일 규칙.",
+      "dailyProxy": "10개월 SMA를 200일 SMA로 대응(Faber FAQ: 200일선이 10개월 SMA에 가장 가깝다). 매월 마지막 거래일 종가 i > SMA200(i) → i+1 시가 매수. 월말 종가 < SMA200 → 다음 거래일 시가 청산. 손절·목표 없음(월간 타이밍).",
+      "limitations": [
+        "원형은 자산군 지수(월간 데이터, 배당 포함 총수익) — 프록시는 개별주 37종목·가격수익률·200일선",
+        "월말 판정이라 신호가 드물고(연 12회) 동시보유 종목이 많아 포지션 가중 0.2 등가중 가정이 실제보다 분산을 낮게 본다",
+        "200일 고정(선정 편의 최소화 — Faber는 3~12개월 광범위 안정성 보고)"
+      ],
+      "thesis": "장기 추세 필터 하나로 큰 하락을 피하는 가장 단순한 정통 타이밍 원형. 추세추종 계열의 기준점.",
+      "params": {
+        "signalType": "CANON_FABER_TIMING",
+        "smaDays": 200,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ06",
+      "name": "시계열 모멘텀 TSMOM — 12개월 수익률 부호 추종",
+      "family": "CANON_TSMOM",
+      "market": "ALL",
+      "source": {
+        "title": "Time Series Momentum (2012), Journal of Financial Economics 104(2):228-250",
+        "author": "Tobias J. Moskowitz · Yao Hua Ooi · Lasse Heje Pedersen",
+        "year": 2012,
+        "url": "https://doi.org/10.1016/j.jfineco.2011.11.003"
+      },
+      "originalRule": "매월 각 자산의 과거 12개월 초과수익률 부호가 +면 매수, −면 매도(숏), 1개월 보유 후 재판정. 포지션 크기는 직전 변동성의 역수(연 40% 목표).",
+      "dailyProxy": "롱온리 적응: 매월 마지막 거래일 ROC(252일) > 0 → i+1 시가 매수·다음 달도 유지, 월말에 부호가 −면 다음 거래일 시가 청산(현금). 절대 모멘텀만 사용(상대 순위 없음). 변동성 역수 사이징은 미적용(등가중 0.2).",
+      "limitations": [
+        "원형은 선물 58종목 롱/숏·변동성 역수 사이징 — 프록시는 개별주 롱온리·등가중",
+        "월간 리밸런스로 거래 수가 적고, 보유 기간이 길어 국면 스위치(하락·고변동성 0% 노출)가 매매를 중간에 잘라내는 영향을 받음",
+        "12개월 가격수익률(배당 미반영), 초과수익(무위험수익률 차감) 없이 0% 기준"
+      ],
+      "thesis": "모멘텀의 가장 단순한 정통 정의(과거 12개월 부호). GEM과 달리 상대 순위 없이 종목별 추세 지속만 본다.",
+      "params": {
+        "signalType": "CANON_TSMOM",
+        "lookbackDays": 252,
+        "minRocPct": 0,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ07",
+      "name": "IBS 내부바강도 평균회귀 — IBS<0.2 매수 / >0.8 청산",
+      "family": "CANON_IBS",
+      "market": "ALL",
+      "source": {
+        "title": "The IBS Effect: Mean Reversion in Equity ETFs (2013) · Quantpedia 재검증(2026)",
+        "author": "Alexander Soffronow Pagonidis",
+        "year": 2013,
+        "url": "https://quantpedia.com/buy-the-panic-skip-the-euphoria-the-internal-bar-strength-effect-thirteen-years-later-2013-2026/"
+      },
+      "originalRule": "IBS = (종가−저가)/(고가−저가). 종가 IBS < 0.2(바닥권 마감)면 매수, IBS > 0.8(천장권 마감)이면 매도(또는 1일 보유 후 다음 종가 청산 — Pagonidis 원문 Strategy A는 IBS<0.1, 익일 종가 청산).",
+      "dailyProxy": "종가 i의 IBS < 0.2 → i+1 시가 매수. 종가 j의 IBS > 0.8 → j+1 시가 청산. 손절·목표 없음. 트렌드 필터 없음(원형 그대로).",
+      "limitations": [
+        "원문 Pagonidis(2013)는 ETF·IBS<0.1·1일 보유(종가→다음 종가) — 본 프록시는 QuantifiedStrategies 변형(0.2 매수 / 0.8 청산, 다일 보유)을 사용",
+        "원형은 종가 매수·종가 매도 — 룩어헤드 차단을 위해 익일 시가 진입·청산으로 보수화",
+        "고가=저가인 봉은 IBS 미정의로 신호 없음",
+        "개별주 37종목(원형 ETF)으로 확장 — 갭·유동성 차이 존재"
+      ],
+      "thesis": "이동평균 없는 0-파라미터 단기 과매도 반등 원형. RSI-2와 신호 구조가 겹치지 않는 종가 위치 기반 회귀.",
+      "params": {
+        "signalType": "CANON_IBS",
+        "ibsBuyBelow": 0.2,
+        "ibsSellAbove": 0.8,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ08",
+      "name": "TTM 스퀴즈 돌파 — 볼린저⊂켈트너 압축 해제 + 모멘텀>0",
+      "family": "CANON_SQUEEZE_TTM",
+      "market": "ALL",
+      "source": {
+        "title": "TTM Squeeze (John Carter, Trade the Markets / Mastering the Trade) · StockCharts ChartSchool",
+        "author": "John Carter",
+        "year": 2006,
+        "url": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/ttm-squeeze"
+      },
+      "originalRule": "볼린저밴드(20,2)가 켈트너채널(SMA20 ± 1.5×ATR20) 안에 완전히 들어가면 스퀴즈 ON(적색 도트), 밴드가 밖으로 나가면 최초의 그린 도트 = 스퀴즈 해제. 모멘텀 히스토그램(종가 − (돈치안 중심 + SMA20)/2의 20봉 선형회귀)이 0 위에서 상승이면 매수. 모멘텀이 방향을 바꾼 봉이 2개 연속이면 청산.",
+      "dailyProxy": "전일(i−1) squeezeOn=true & 당일(i) squeezeOn=false(첫 그린 도트) & TTM 모멘텀(i) > 0 & 모멘텀(i) > 모멘텀(i−1) → i+1 시가 매수. 청산: 모멘텀이 2봉 연속 하락 → i+1 시가. 보호 손절 2×ATR(14) 장중(Carter의 '나쁜 거래 빨리 정리' 규칙을 기계화한 보수적 추가).",
+      "limitations": [
+        "원형은 장중 신호·수동 판단이 섞임 — 일봉 종가 판정·익일 시가 체결로 기계화",
+        "켈트너채널을 StockCharts TTM 정의(20기간, 1.5×ATR)로 근사(원 Keltner 1960 공식과 차이 가능)",
+        "보호 손절 2×ATR14는 원 지표에 명시된 수치가 아닌 보수적 추가(문헌: '약 25% 스퀴즈는 실패')",
+        "모멘텀 히스토그램은 선형회귀 적합값으로 근사(원 구현과 소수점 차이 가능)"
+      ],
+      "thesis": "변동성 수축 뒤 확장을 잡는 대표 원형. 볼린저·켈트너 두 밴드의 포함 관계라는 명확한 기하 규칙을 갖는다.",
+      "params": {
+        "signalType": "CANON_SQUEEZE_TTM",
+        "kcMult": 1.5,
+        "stopAtrMult": 2,
+        "exitDownBars": 2,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ09",
+      "name": "미너비니 추세 템플릿 + 20일 피벗 돌파",
+      "family": "CANON_MINERVINI",
+      "market": "ALL",
+      "source": {
+        "title": "Trade Like a Stock Market Wizard (2013), pp. 78-81 — Trend Template",
+        "author": "Mark Minervini",
+        "year": 2013,
+        "url": "https://wickform.com/tools/minervini-trend-template"
+      },
+      "originalRule": "8조건(추세 템플릿): 종가 > 150일·200일선, 150일선 > 200일선, 200일선 최소 1개월 상승, 50일선 > 150일·200일선 & 종가 > 50일선, 52주 저점 대비 ≥+30%, 52주 고점 대비 −25% 이내, IBD RS등급 ≥70. 통과 종목을 변동성 수축(VCP) 피벗 돌파에서 매수, 손절은 단자리%(최대 ~10%).",
+      "dailyProxy": "추세 템플릿 8조건(RS등급은 전 유니버스 12개월 수익률 백분위 ≥70으로 대리) 충족 + 종가 > 직전 20일 최고가(20일 피벗 돌파) → i+1 시가 매수. 손절 −8%(장중). 청산: 종가 < SMA50 → i+1 시가. VCP 수축 패턴의 정량 판정은 생략(피벗 돌파를 20일 고점 돌파로 근사).",
+      "limitations": [
+        "IBD RS등급(유료 데이터) → 유니버스 내 12개월 수익률 백분위로 대리 — 원 지표와 동일하지 않음",
+        "VCP(변동성 수축 2~3단계) 패턴 판정은 주관적이라 생략, 피벗 돌파를 20일 고점 돌파로 기계화",
+        "손절 −8%는 문헌의 '단자리%(최대 10%)' 범위 안의 대표값, SMA50 이탈 청산은 원문의 매도 규칙을 단순화한 프록시",
+        "37종목 유니버스는 이미 잘 알려진 대형주 — 생존·선택편향으로 미너비니가 노리는 신규 주도주와 다름"
+      ],
+      "thesis": "추세 템플릿으로 이미 상승 중인 주도주만 남기고 피벗 돌파에서 진입하는 성장주 추세추종의 대표 원형.",
+      "params": {
+        "signalType": "CANON_MINERVINI",
+        "pivotDays": 20,
+        "stopPct": 8,
+        "rsRankMinPct": 70,
+        "maxFromHighPct": 25,
+        "minAboveLowPct": 30,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ10",
+      "name": "코너스 더블 세븐 — 200일선 위 7일 종가 저점 매수/고점 매도",
+      "family": "CANON_DOUBLE7",
+      "market": "ALL",
+      "source": {
+        "title": "Short Term Trading Strategies That Work (2008) · Alvarez Quant Trading 재검증(2016)",
+        "author": "Larry Connors & Cesar Alvarez",
+        "year": 2008,
+        "url": "https://alvarezquanttrading.com/blog/double-7s-strategy/"
+      },
+      "originalRule": "종가 > 200일 SMA이고 종가가 최근 7일 종가 중 최저(오늘 포함)면 매수. 종가가 최근 7일 종가 중 최고면 매도. 저자 재검증은 익일 시가 진입·익일 시가 청산으로 테스트.",
+      "dailyProxy": "종가 i > SMA200(i) & 종가 i ≤ min(종가 i−6..i) → i+1 시가 매수. 종가 j ≥ max(종가 j−6..j) → j+1 시가 청산. 손절 없음.",
+      "limitations": [
+        "원형은 ETF·지수 단일 종목 테스트 — 프록시는 개별주 37종목",
+        "종가 신호→익일 시가 체결(Alvarez의 보수적 재검증 방식과 동일)",
+        "손절 없음(원형 그대로) — 급락장에서의 꼬리 위험 그대로 포함"
+      ],
+      "thesis": "7일 종가 극값 왕복이라는 가장 단순한 평균회귀 원형. RSI·IBS 없이 가격 극값만 쓴다.",
+      "params": {
+        "signalType": "CANON_DOUBLE7",
+        "lookbackDays": 7,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ11",
+      "name": "ADX 추세 눌림목 — ADX>30 + EMA20 지지 후 회복",
+      "family": "CANON_ADX_PULLBACK",
+      "market": "ALL",
+      "source": {
+        "title": "Linda Raschke 'Holy Grail' (인터뷰 1993/2004) · J. Welles Wilder, ADX (1978)",
+        "author": "Linda Raschke · J. Welles Wilder",
+        "year": 1993,
+        "url": "https://havilahresearch.com/en/courses/overseas-stocks/345/"
+      },
+      "originalRule": "14일 ADX > 30(강한 추세)일 때 가격이 처음으로 20일 EMA까지 눌림하면, 눌림 봉 다음 봉이 직전 봉 고가를 넘는 순간 매수(매수 스톱). 손절은 눌림 저점. 고점 갱신·추적 손절로 청산.",
+      "dailyProxy": "종가 i: ADX(14) > 30 & 종가 > SMA200 & 저가(i) ≤ EMA20(i) ≤ 종가(i)(EMA20 터치 후 종가 회복) → i+1 시가 매수(매수 스톱을 '터치 봉 종가 확인 후 익일 시가'로 근사). 손절 = 신호 봉 저가(장중, 갭은 시가; 시가가 이미 손절가 이하면 셋업 무효). 청산: 종가 > 직전 20일 최고가(신고가) → i+1 시가.",
+      "limitations": [
+        "원형은 '첫눌림'과 '직전 봉 고가 돌파'를 장중에 판정 — 프록시는 EMA20 터치 봉 종가 확인 후 익일 시가 진입(보수적)",
+        "ADX 상승 조건(>30 상승)은 요구하지 않음 — Raschke도 눌림 중 ADX 하락은 흔하다고 서술",
+        "손절이 신호 봉 저가라 종목·시점별 위험단위가 크게 달라짐(R 정규화로 흡수)",
+        "신고가 청산은 '팔고 싶은 지점에서 매도'라는 원문을 20일 신고가로 기계화"
+      ],
+      "thesis": "ADX 추세 강도 필터와 EMA20 눌림 회복을 결합한 고전 스윙 원형. 추세추종과 눌림매수의 중간 구조.",
+      "params": {
+        "signalType": "CANON_ADX_PULLBACK",
+        "adxMin": 30,
+        "exitHighDays": 20,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    },
+    {
+      "id": "CQ12",
+      "name": "국면 적응 앙상블 — 위험선호 땐 추세돌파, 위험회피 땐 과매도 회귀",
+      "family": "CANON_REGIME_ENSEMBLE",
+      "market": "ALL",
+      "source": {
+        "title": "문헌 복합(composite): Faber(2007) 국면 필터 + Moskowitz et al.(2012)·Donchian 돌파 + Connors & Alvarez(2008) RSI-2 + Pagonidis(2013) IBS",
+        "author": "전략 실험실 자체 구성 (근거 문헌 복합)",
+        "year": 2026,
+        "url": "https://mebfaber.com/timing-model/"
+      },
+      "originalRule": "단일 문헌의 원형이 아니라 위 문헌들의 규칙을 결합한 복합 원형: 벤치마크(^KS11/^GSPC) 종가 > SMA200이면 '위험선호' 국면으로 보고 추세 돌파(55일 고점 + 6개월 모멘텀>0)를 매수, 벤치마크 ≤ SMA200이면 '위험회피' 국면으로 보고 200일선 위 종목의 단기 과매도(RSI(2)<10 또는 IBS<0.2)를 매수한다.",
+      "dailyProxy": "벤치마크 국면(시장별 ^KS11/^GSPC, 당일 종가까지 정보)으로 다리 선택. [위험선호] 종가 > SMA200 & ROC(126일) > 0 & 종가 > 직전 55일 고가 → i+1 시가 매수; 손절 진입가 − 2×ATR(14); 청산 종가 < 직전 20일 저점 → i+1 시가. [위험회피] 종가 > SMA200 & (RSI(2)<10 또는 IBS<0.2) → i+1 시가 매수; 청산 종가 > SMA5 또는 IBS>0.8 → i+1 시가; 손절 없음.",
+      "limitations": [
+        "단일 논문 원형이 아닌 자체 복합 설계 — 결과 해석 시 '우리가 만든 앙상블'로 명시",
+        "다리 전환(국면)은 시장 벤치마크 기준, 게이트의 국면 스위치(별도)와 이중으로 작용할 수 있음",
+        "위험회피 다리도 종목 자체 200일선 위를 요구하므로 급락장 진입은 제한됨",
+        "각 다리의 파라미터는 원형 문헌 대표값 고정"
+      ],
+      "thesis": "추세(모멘텀/돌파)와 평균회귀(RSI-2/IBS)는 서로 다른 국면에서 작동한다는 문헌 근거를 결합한 국면 적응형 앙상블. 기존 L4-O6(OR 앙상블)과 달리 시장 국면으로 다리를 나눈다.",
+      "params": {
+        "signalType": "CANON_REGIME_ENSEMBLE",
+        "trendBreakoutDays": 55,
+        "trendExitLowDays": 20,
+        "trendStopAtrMult": 2,
+        "mrRsi2Max": 10,
+        "mrIbsBelow": 0.2,
+        "mrExitSma": 5,
+        "mrIbsSell": 0.8,
+        "breakevenMode": "realizedPayoff"
+      },
+      "breakevenMode": "realizedPayoff"
+    }
+  ]
+}

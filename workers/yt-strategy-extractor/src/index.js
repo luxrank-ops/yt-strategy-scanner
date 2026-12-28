@@ -29,6 +29,21 @@ import {
   INTAKE_COST_MODEL,
 } from './intake-gate.js';
 import {
+  runMakerPipeline,
+  parseMakerArenaResponse,
+  buildMakerArenaPrompt,
+  sanitizeArenaModel,
+  MAKER_ARENA_DEFAULT_MODEL,
+} from './strategy-maker.js';
+import {
+  MAKER_SKILL_KV_KEY,
+  createDefaultSkillState,
+  normalizeSkillState,
+  evolveSkillState,
+  summarizeSkillState,
+  diffSkillWeights,
+} from './maker-evolve.js';
+import {
   generateAndStoreFvgDailyReport,
   handleGetFvgReportLatest,
   handleGetFvgReportByDate,
@@ -81,7 +96,7 @@ const CORS_HEADERS = {
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '22.4.0';
+const VERSION = '22.5.0';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
@@ -2949,6 +2964,303 @@ async function handleUpgradeStrategy(request, env) {
   return jsonResponse({ ok: true, engine: 'quant-fallback', aiBriefing: fallbackBriefing });
 }
 
+
+// ==========================================
+// [v22.5] 매매법 메이커 v1 — 0토큰 결정론 토너먼트 + 자가 성장 스킬 + 선택 Arena 모드
+//  · POST /api/maker/generate      { prompt, market?, toggles?, mode?: 'fast'|'arena', recordSkill?, arenaModel? }
+//  · GET  /api/maker/skill-state
+//  · POST /api/maker/feedback      { action: 'save'|'reject', candidateId?, patterns?, ... }
+//  · 학습 원장은 LEARNING_KV 의 maker_skill_state_v1 키만 사용한다(saved_strategies 무손상).
+// ==========================================
+const MAKER_MAX_PROMPT_CHARS = 300;
+
+function normalizeMakerToggles(input) {
+  const t = input && typeof input === 'object' ? input : {};
+  return { regimeSwitch: t.regimeSwitch === true, atrStop: t.atrStop === true, volumeFilter: t.volumeFilter === true };
+}
+
+async function loadMakerSkillState(env) {
+  if (!hasKv(env)) return { state: createDefaultSkillState(), ok: true, hasKv: false, source: 'default' };
+  const res = await kvGetJsonStrict(env.LEARNING_KV, MAKER_SKILL_KV_KEY, null);
+  if (!res.ok) return { state: createDefaultSkillState(), ok: false, error: 'skill_state_read_failed', hasKv: true, source: 'default' };
+  if (res.value === null || res.value === undefined) return { state: createDefaultSkillState(), ok: true, hasKv: true, source: 'default' };
+  return { state: normalizeSkillState(res.value), ok: true, hasKv: true, source: 'kv' };
+}
+
+async function handleMakerGenerate(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 16384); } catch (e) {
+    return jsonResponse({ ok: false, error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: e.message === 'payload_too_large' ? '요청 본문이 너무 큽니다(최대 16KB).' : '요청 본문이 JSON이 아닙니다.' }, e.status || 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonResponse({ ok: false, error: 'invalid_json', message: '요청 본문이 JSON 객체가 아닙니다.' }, 400);
+  }
+  const prompt = String(body.prompt ?? body.text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAKER_MAX_PROMPT_CHARS);
+  if (!prompt) {
+    return jsonResponse({ ok: false, error: 'missing_prompt', message: '만들 매매법을 한 줄로 입력해 주세요(예: RSI 매매법 만들어줘).' }, 400);
+  }
+  const toggles = normalizeMakerToggles(body.toggles || body);
+  const marketRaw = String(body.market || '').toUpperCase();
+  const market = (marketRaw === 'KR' || marketRaw === 'US') ? marketRaw : undefined;
+  const requestedMode = String(body.mode || body.engine || 'fast').toLowerCase() === 'arena' ? 'arena' : 'fast';
+  const recordSkill = body.recordSkill !== false;
+
+  const loaded = await loadMakerSkillState(env);
+  const skillState = loaded.state;
+  let result = runMakerPipeline(prompt, { market, toggles, mode: 'fast' }, skillState);
+
+  const arenaInfo = {
+    requested: requestedMode === 'arena',
+    attempted: false,
+    used: false,
+    model: null,
+    candidateCount: 0,
+    costUsd: null,
+    fallbackReason: null,
+    billingStatus: requestedMode === 'arena' ? 'not_called' : null,
+    rejected: [],
+  };
+
+  if (requestedMode === 'arena') {
+    if (!hasArenaKey(env)) {
+      arenaInfo.fallbackReason = 'missing_arena_key';
+      arenaInfo.billingStatus = 'not_called';
+    } else {
+      const model = sanitizeArenaModel(body.arenaModel || env.MAKER_ARENA_MODEL || MAKER_ARENA_DEFAULT_MODEL);
+      arenaInfo.model = model;
+      arenaInfo.attempted = true;
+      const arenaBody = buildMakerArenaPrompt(result.intent, skillState, result.candidates);
+      try {
+        const res = await fetchArenaSafe(env, model, arenaBody, 15000);
+        if (!res.ok) {
+          arenaInfo.status = res.status;
+          const isTimeout = res.status === 504 || /timeout|abort/i.test(String(res.text || ''));
+          arenaInfo.fallbackReason = res.status === 402 ? 'arena_credits_exhausted' : (isTimeout ? 'arena_timeout' : `arena_http_${res.status}`);
+          arenaInfo.billingStatus = res.status === 402 ? 'not_charged_402' : 'unknown';
+        } else {
+          // 1) 과금 메타데이터를 후보 본문 처리보다 먼저 독립적으로 검증·기록한다.
+          let envelope = null;
+          try { envelope = JSON.parse(res.text); } catch { envelope = null; }
+          const rawCost = envelope && envelope.arena && typeof envelope.arena.costUsd === 'number' && Number.isFinite(envelope.arena.costUsd) && envelope.arena.costUsd >= 0
+            ? envelope.arena.costUsd : null;
+          arenaInfo.costUsd = rawCost;
+          arenaInfo.billingStatus = rawCost === null ? 'unknown' : (rawCost > 0 ? 'charged' : 'reported_zero_cost');
+
+          // 2) Gemini 형식 envelope(content.parts)와 직접 후보 JSON 을 구조적으로 구분한다.
+          const envCands = envelope && Array.isArray(envelope.candidates) ? envelope.candidates : null;
+          const parts = envCands && envCands[0] && envCands[0].content && Array.isArray(envCands[0].content.parts) ? envCands[0].content.parts : null;
+          const isEnvelope = Boolean(parts);
+          const payload = isEnvelope
+            ? parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('\n')
+            : (envelope !== null ? envelope : res.text);
+
+          const parsedArena = parseMakerArenaResponse(payload, result.intent);
+          arenaInfo.rejected = Array.isArray(parsedArena.rejected) ? parsedArena.rejected : [];
+          if (!parsedArena.candidates.length) {
+            arenaInfo.fallbackReason = arenaInfo.rejected.some((r) => r && r.index >= 0) ? 'arena_invalid_schema' : 'arena_invalid_json';
+          } else {
+            result = runMakerPipeline(prompt, {
+              market,
+              toggles,
+              arenaCandidates: parsedArena.candidates,
+              arenaMeta: { requested: true, used: true, model, candidateCount: parsedArena.candidates.length },
+            }, skillState);
+            arenaInfo.used = true;
+            arenaInfo.candidateCount = parsedArena.candidates.length;
+          }
+        }
+      } catch (e) {
+        // 이미 확인된 과금 정보(billingStatus)는 후속 예외로 덮어쓰지 않는다.
+        arenaInfo.fallbackReason = (e && (e.name === 'AbortError' || e.name === 'TimeoutError')) ? 'arena_timeout' : 'arena_request_failed';
+        if (arenaInfo.billingStatus === 'not_called' || arenaInfo.billingStatus === null) arenaInfo.billingStatus = 'unknown';
+      }
+    }
+    if (!arenaInfo.used && !result.pipelineSteps.some((s) => s && s.id === 'arena')) {
+      result = {
+        ...result,
+        pipelineSteps: result.pipelineSteps.concat([{
+          id: 'arena', label: 'Arena 상위모델 정밀 설계',
+          detail: `미사용 · 폴백: ${arenaInfo.fallbackReason || 'fallback'}`, skipped: true,
+        }]),
+      };
+    }
+  }
+
+  // ── 자가 성장 스킬 이벤트 반영(생성 + 검증) — 가중치 상승은 [저장] 피드백에서만 일어난다.
+  const nowIso = new Date().toISOString();
+  const rawOpId = body.operationId ?? body.requestId ?? null;
+  const opId = rawOpId !== null && /^[A-Za-z0-9_-]{1,48}$/.test(String(rawOpId)) ? String(rawOpId) : null;
+  const exposedPatterns = Array.from(new Set(result.candidates.flatMap((c) => (Array.isArray(c.patterns) ? c.patterns : []))));
+  const applyEvolution = (current) => {
+    let s = evolveSkillState(current, { type: 'generate', patterns: exposedPatterns, family: result.intent.family, eventId: opId ? `${opId}:generate` : null, now: nowIso });
+    s = evolveSkillState(s, {
+      type: 'validate', patterns: Array.isArray(result.winner.patterns) ? result.winner.patterns : [],
+      score: result.winner.evaluation ? result.winner.evaluation.score : null,
+      passed: true, candidateKind: result.winner.kind, family: result.intent.family,
+      eventId: opId ? `${opId}:validate` : null, now: nowIso,
+    });
+    return s;
+  };
+  let nextState = skillState;
+  let beforeState = skillState;
+  let skillStatePersisted = false;
+  let skillPersistError = null;
+  if (recordSkill) {
+    if (loaded.hasKv && loaded.ok) {
+      const guarded = await withStateMutation(env, MAKER_SKILL_KV_KEY, () => createDefaultSkillState(), ({ value }) => {
+        const current = normalizeSkillState(value);
+        const next = applyEvolution(current);
+        return { write: true, value: next, next, before: current };
+      });
+      if (!guarded.error && guarded.next) {
+        nextState = guarded.next;
+        beforeState = guarded.before || skillState;
+        skillStatePersisted = true;
+      } else {
+        nextState = applyEvolution(skillState);
+        skillPersistError = guarded.error || 'skill_state_write_failed';
+      }
+    } else {
+      nextState = applyEvolution(skillState);
+      if (loaded.hasKv && !loaded.ok) skillPersistError = loaded.error || 'skill_state_read_failed';
+    }
+  }
+  const skillSummary = summarizeSkillState(nextState);
+  skillSummary.levelUp = nextState.level > beforeState.level;
+
+  return jsonResponse({
+    ok: true,
+    requestedMode,
+    executedMode: arenaInfo.used ? 'arena' : 'fast',
+    mode: arenaInfo.used ? 'arena' : 'fast',
+    intent: result.intent,
+    candidates: result.candidates,
+    winner: result.winner,
+    baseline: result.baseline,
+    comparison: result.comparison,
+    explanation: result.explanation,
+    closeTie: result.closeTie,
+    tieBreakNote: result.tieBreakNote,
+    pipelineSteps: result.pipelineSteps,
+    arena: arenaInfo,
+    arenaUsed: arenaInfo.used,
+    arenaFallbackReason: arenaInfo.fallbackReason,
+    skillState: skillSummary,
+    skillStatePersisted,
+    skillPersistError,
+    hasLearningKv: hasKv(env),
+    validationStatus: result.validationStatus,
+    honest: result.honest,
+    generatedAt: nowIso,
+  });
+}
+
+async function handleMakerSkillState(env) {
+  const loaded = await loadMakerSkillState(env);
+  if (!loaded.ok) {
+    return jsonResponse({ ok: false, error: 'skill_state_read_failed', message: '자가 성장 스킬 상태를 읽지 못했습니다. 잠시 후 다시 시도해 주세요.' }, 503);
+  }
+  const summary = summarizeSkillState(loaded.state);
+  return jsonResponse({
+    ok: true,
+    hasLearningKv: loaded.hasKv,
+    persisted: loaded.hasKv,
+    source: loaded.source,
+    ...summary,
+  });
+}
+
+async function handleMakerFeedback(request, env) {
+  let body;
+  try { body = await readJsonLimited(request, 16384); } catch (e) {
+    return jsonResponse({ ok: false, error: e.message === 'payload_too_large' ? 'payload_too_large' : 'invalid_json', message: '요청 본문이 올바르지 않습니다.' }, e.status || 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonResponse({ ok: false, error: 'invalid_json', message: '요청 본문이 JSON 객체가 아닙니다.' }, 400);
+  }
+  const rawAction = String(body.action ?? body.feedback ?? body.type ?? '').trim().toLowerCase();
+  let action = null;
+  if (['save', 'adopt', 'approve', '저장', '보관', '등록'].includes(rawAction)) action = 'save';
+  else if (['reject', 'delete', 'remove', '기각', '삭제'].includes(rawAction)) action = 'reject';
+  else if (['block', '차단'].includes(rawAction)) action = 'block';
+  else if (['unblock', '차단해제'].includes(rawAction)) action = 'unblock';
+  if (!action) {
+    return jsonResponse({ ok: false, error: 'invalid_action', message: 'action 은 save(저장) 또는 reject(기각) 여야 합니다.' }, 400);
+  }
+  const srcPatterns = Array.isArray(body.patterns)
+    ? body.patterns
+    : (body.candidate && Array.isArray(body.candidate.patterns) ? body.candidate.patterns : []);
+  const patterns = [];
+  for (const p of srcPatterns.slice(0, 8)) {
+    const key = String(p == null ? '' : p).trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+    if (key && !patterns.includes(key)) patterns.push(key);
+  }
+  const candidateId = body.candidateId ? String(body.candidateId).slice(0, 48) : null;
+  if (!patterns.length && !candidateId) {
+    return jsonResponse({ ok: false, error: 'missing_candidate', message: '피드백할 후보(candidateId 또는 patterns)가 필요합니다.' }, 400);
+  }
+  let eventId = null;
+  if (body.eventId !== undefined && body.eventId !== null && body.eventId !== '') {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(body.eventId))) {
+      return jsonResponse({ ok: false, error: 'invalid_event_id', message: 'eventId 는 영문·숫자·밑줄(_)·하이픈(-) 1~64자만 허용합니다.' }, 400);
+    }
+    eventId = String(body.eventId);
+  }
+  const event = {
+    type: action, patterns, candidateId,
+    candidateKind: body.candidateKind ? String(body.candidateKind).slice(0, 30) : null,
+    family: body.family ? String(body.family).slice(0, 30) : null,
+    score: body.score, eventId, now: new Date().toISOString(),
+  };
+
+  const loaded = await loadMakerSkillState(env);
+  if (loaded.hasKv && !loaded.ok) {
+    return jsonResponse({ ok: false, error: 'skill_state_read_failed', message: '자가 성장 스킬 상태를 읽지 못해 피드백을 반영할 수 없습니다(기존 데이터 보존).' }, 503);
+  }
+  let beforeState = loaded.state;
+  let nextState = loaded.state;
+  let persisted = false;
+  let persistError = null;
+  let duplicated = false;
+  if (loaded.hasKv) {
+    const guarded = await withStateMutation(env, MAKER_SKILL_KV_KEY, () => createDefaultSkillState(), ({ value }) => {
+      const cur = normalizeSkillState(value);
+      const next = evolveSkillState(cur, event);
+      const changed = JSON.stringify(cur) !== JSON.stringify(next);
+      return { write: changed, value: next, next, before: cur, changed };
+    });
+    if (guarded.error) {
+      persistError = guarded.error;
+      nextState = evolveSkillState(loaded.state, event);
+    } else {
+      nextState = guarded.next || guarded.value || loaded.state;
+      beforeState = guarded.before || loaded.state;
+      persisted = guarded.write === true;
+      duplicated = guarded.changed === false;
+    }
+  } else {
+    nextState = evolveSkillState(loaded.state, event);
+  }
+
+  const summary = summarizeSkillState(nextState);
+  summary.levelUp = nextState.level > beforeState.level;
+  return jsonResponse({
+    ok: true,
+    action,
+    candidateId,
+    appliedPatterns: patterns,
+    weightDeltas: diffSkillWeights(beforeState, nextState, patterns),
+    skillState: summary,
+    duplicated: Boolean(duplicated),
+    persisted,
+    skillStatePersisted: persisted,
+    persistError,
+    hasLearningKv: loaded.hasKv,
+    libraryUntouched: true,
+    note: '학습 원장(maker_skill_state_v1)만 갱신했습니다 — 기존 매매법 보관함(saved_strategies)은 건드리지 않습니다.',
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2973,6 +3285,7 @@ export default {
         endpoints: [
           'GET /', 'POST /api/extract-strategy', 'POST /api/extract-strategy-arena', 'POST /api/extract-video-metadata', 'POST /api/feedback', 'GET /api/learning-stats',
           'GET /api/strategies', 'POST /api/strategies', 'POST /api/strategies/preflight', 'DELETE /api/strategies/:id', 'POST /api/strategies/duplicates/preview', 'POST /api/strategies/merge',
+          'POST /api/maker/generate', 'GET /api/maker/skill-state', 'POST /api/maker/feedback',
           'GET /api/portfolio', 'POST /api/portfolio', 'DELETE /api/portfolio/:id',
           'POST /api/upgrade-strategy',
           'GET /api/auth/status', 'POST /api/auth/setup', 'POST /api/auth/login', 'POST /api/auth/disable',
@@ -3017,6 +3330,7 @@ export default {
       (url.pathname.startsWith('/api/strategies') && method !== 'GET') ||
       // [v22.1] 학습·진화 상태를 바꾸는 쓰기 경로도 보호한다(활성 프롬프트·학습 데이터 오염 방지).
       (url.pathname.startsWith('/api/evolution') && method !== 'GET') ||
+      (url.pathname.startsWith('/api/maker') && method !== 'GET') ||
       (url.pathname === '/api/feedback' && method !== 'GET') ||
       (url.pathname === '/api/upgrade-strategy' && method !== 'GET');
     if (isProtectedRoute) {
@@ -3257,6 +3571,20 @@ export default {
     if (url.pathname === '/api/fvg-report/config') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleSaveFvgReportConfig(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
+    // ── v22.5 매매법 메이커 (0토큰 결정론 + 자가 성장 스킬 + 선택 Arena 모드) ──
+    if (url.pathname === '/api/maker/generate') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleMakerGenerate(request, env); } catch (e) { return jsonResponse({ ok: false, error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/maker/skill-state') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleMakerSkillState(env); } catch (e) { return jsonResponse({ ok: false, error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/maker/feedback') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handleMakerFeedback(request, env); } catch (e) { return jsonResponse({ ok: false, error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname === '/api/evolution') {
