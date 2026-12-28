@@ -72,5 +72,16 @@ npx wrangler deploy
 - **UI**: `06 매매법 메이커` 탭(모바일 하단 탭 포함) — 한 줄 입력 + 예시 칩, 노코드 토글 칩, `[⚡ 0원 빠른 설계 (생성·검증)]` / `[✨ Arena 상위모델 정밀 설계]`, 4단계 진행바, Before/After 카드, 후보 5종 랭킹(`[📁 보관함에 저장]` → 기존 v22.4 `preflight` 입구 게이트 자동 연동 / `[🚫 기각(스킬 피드백)]`), 자가 성장 스킬 대시보드. `confirm()`/`prompt()` 미사용 · 외부 CDN/URL 없음(미니앱 빌드 호환).
 - **테스트**: `tests/strategy-maker.test.mjs`(단위·API 47개), `tests/strategy-maker-ui.spec.mjs`(Playwright 390px 3개). 실행: `npm test --prefix workers/yt-strategy-extractor` · `node --test tests/strategy-maker-ui.spec.mjs`
 
+## (v22.6) 알림 결과 항목 클릭 이동(대상 선택 바텀시트) + 보관함 서버 정본 동기화
+- **알림 항목 이동**: 🔔 실시간 알림 모달의 이력 항목(✅/📝)을 누르면(또는 Enter/Space) **이동 대상 선택 바텀시트**(`#alertNavBackdrop`)가 열립니다. 알림 유형 배지·종목/제목과 함께 실제 앱에 있는 관련 목적지만 추천 배지와 함께 보여줍니다.
+  - `ENTRY_SIGNAL`·C안 규칙: 🎯 C안 매수권·예약 규칙 보기(추천·매칭 규칙 강조) / 📈 종목 상세·차트 보기 / 📚 전략 보관함에서 찾기 / 💼 가상 포지션 현황
+  - `FVG_16KST_REPORT`: 📊 FVG 3단계 리포트 보기(추천·최상위 종목 카드 강조) / 📈 종목 상세 보기 / 🔎 스캐너 결과 목록
+  - `STOP_LOSS`·`TAKE_PROFIT`·`EXIT`·`POSITION`·`AUTO_TP`·`AUTO_SL`: 💼 가상 포지션·보유 현황(추천) / 📈 종목 상세·차트 보기 / 🎯 C안 매수권·예약 규칙 보기
+  - `TEST`: 🔔 텔레그램 알림 설정 확인(추천·모달 유지 + 설정 강조·토큰 입력 포커스) / 💼 가상 포지션·감시 현황 / 🎯 C안 매수권·예약 규칙 보기
+  - 기타·미인식 유형: 스캐너 결과 / 가상 포지션 / 텔레그램 알림 설정으로 안전 폴백(dead click 없음)
+  - 닫기 버튼·배경 클릭·Escape 로 닫히며, 모든 알림 문자열은 `textContent`로만 렌더링해 XSS를 차단합니다. 거래 로직·PIN(428)·텔레그램 시크릿은 변경하지 않았습니다.
+- **보관함 서버 정본화**: `syncLibraryFromServer()` 가 `GET /api/strategies` 성공 시 서버 목록을 단일 정본으로 삼아 로컬 `localStorage`(및 IndexedDB 백업)의 삭제된 유령 캐시를 제거하고, 아직 업로드가 끝나지 않은 로컬 생성분(`_localPending === true` / `syncStatus === 'pending'`)만 보존합니다. 업로드 성공 시 플래그를 해제하고, 네트워크 실패 시에는 기존 캐시 목록을 그대로 유지합니다.
+- **테스트**: `tests/alert-item-nav.spec.mjs`(Playwright 390px 2개), `tests/library-sync-authoritative.spec.mjs`(Playwright 390px 2개). 실행: `node --test tests/alert-item-nav.spec.mjs tests/library-sync-authoritative.spec.mjs`
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.

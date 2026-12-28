@@ -2658,6 +2658,107 @@
     html[data-theme="light"] .maker-honest-note { color: #92400e; }
     html[data-theme="light"] .maker-explain { color: #0f172a; }
     html[data-theme="light"] .maker-rank-score { color: #047857; }
+
+    /* ── v22.6 알림 결과 항목 클릭 → 이동 대상 선택 바텀시트 ── */
+    .alert-history-item {
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+    .alert-history-item:hover,
+    .alert-history-item:active {
+      border-color: rgba(52, 211, 153, 0.72) !important;
+      background: rgba(16, 185, 129, 0.13) !important;
+    }
+    .alert-history-item:focus-visible {
+      outline: none;
+      border-color: rgba(52, 211, 153, 0.85) !important;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.55);
+    }
+    .alert-history-item:active { transform: scale(0.995); }
+    .alert-item-affordance {
+      flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 2px;
+      padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(52, 211, 153, 0.45);
+      background: rgba(16, 185, 129, 0.12); color: #6ee7b7;
+      font-size: 10.5px; font-weight: 800; line-height: 1.25; white-space: nowrap;
+    }
+    .alert-nav-highlight {
+      border-color: #34d399 !important;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.65), 0 0 24px rgba(16, 185, 129, 0.35) !important;
+      background-color: rgba(16, 185, 129, 0.1) !important;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+      scroll-margin-top: 88px;
+    }
+    .alert-nav-backdrop {
+      position: fixed; inset: 0; z-index: 10080;
+      display: flex; align-items: flex-end; justify-content: center;
+      background: rgba(2, 6, 23, 0.64); backdrop-filter: blur(3px);
+      padding: 0;
+    }
+    .alert-nav-backdrop.hidden { display: none !important; }
+    .alert-nav-sheet {
+      width: 100%; max-width: 480px; max-height: 84vh; overflow-y: auto;
+      background: var(--bg-1); color: var(--text-0);
+      border: 1px solid var(--line-strong); border-bottom: none;
+      border-radius: 20px 20px 0 0;
+      padding: 10px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.6);
+      animation: alertNavSheetIn 0.18s ease-out;
+    }
+    @keyframes alertNavSheetIn { from { transform: translateY(18px); opacity: 0.75; } to { transform: translateY(0); opacity: 1; } }
+    @media (min-width: 560px) {
+      .alert-nav-backdrop { align-items: center; padding: 16px; }
+      .alert-nav-sheet { border-radius: 20px; border-bottom: 1px solid var(--line-strong); padding-bottom: 16px; }
+    }
+    .alert-nav-grip { width: 40px; height: 4px; border-radius: 999px; background: rgba(148, 163, 184, 0.5); margin: 0 auto 10px; }
+    .alert-nav-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .alert-nav-head > div { min-width: 0; }
+    .alert-nav-badge-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .alert-nav-type-badge { max-width: 100%; overflow-wrap: anywhere; }
+    .alert-nav-dest-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .alert-nav-dest {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; min-height: 52px; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: rgba(15, 23, 42, 0.78);
+      color: var(--text-0); text-align: left; font-weight: 700; font-size: 13px; cursor: pointer;
+      -webkit-tap-highlight-color: transparent; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .alert-nav-dest:hover,
+    .alert-nav-dest:focus-visible,
+    .alert-nav-dest:active {
+      outline: none; border-color: rgba(52, 211, 153, 0.75);
+      background: rgba(16, 185, 129, 0.14);
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+    }
+    .alert-nav-dest.is-recommended {
+      border-color: rgba(52, 211, 153, 0.55);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.8));
+    }
+    .alert-nav-dest-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .alert-nav-dest-label { font-size: 13px; font-weight: 850; color: var(--text-0); overflow-wrap: anywhere; line-height: 1.35; }
+    .alert-nav-dest-sub { font-size: 11px; color: var(--text-2); font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
+    .alert-nav-dest-side { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .alert-nav-rec {
+      font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
+      background: #10b981; color: #03130c; white-space: nowrap;
+    }
+    .alert-nav-chev { font-size: 18px; color: var(--text-3); line-height: 1; }
+    .alert-nav-close-row { margin-top: 10px; }
+    #alertNavToastHost {
+      position: fixed; left: 12px; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      z-index: 10100; display: flex; justify-content: center; pointer-events: none;
+    }
+    .alert-nav-toast {
+      max-width: 92vw; padding: 10px 14px; border-radius: 12px;
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(52, 211, 153, 0.6);
+      font-size: 12.5px; font-weight: 700; line-height: 1.4; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+      overflow-wrap: anywhere;
+    }
+    html[data-theme="light"] .alert-nav-sheet { background: #ffffff; color: #0f172a; }
+    html[data-theme="light"] .alert-nav-dest { background: #f8fafc; color: #0f172a; }
+    html[data-theme="light"] .alert-nav-dest.is-recommended { background: #ecfdf5; }
+    html[data-theme="light"] .alert-nav-dest-label { color: #0f172a; }
+    html[data-theme="light"] .alert-nav-toast { background: #0f172a; color: #f8fafc; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3730,6 +3831,23 @@
 
       <div id="alertModalStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
       <div id="alertHistoryList" class="pdf-list" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- v22.6 알림 결과 항목 클릭 → 이동 대상 선택 바텀시트 -->
+  <div id="alertNavBackdrop" class="alert-nav-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="alertNavTitle">
+    <div class="alert-nav-sheet">
+      <div class="alert-nav-grip" aria-hidden="true"></div>
+      <div class="alert-nav-head">
+        <div>
+          <div id="alertNavBadgeRow" class="alert-nav-badge-row"></div>
+          <h3 class="install-modal-title" id="alertNavTitle" style="margin-top:5px;">어디로 이동할까요?</h3>
+          <p class="field-hint" id="alertNavSubtitle" style="margin-top:3px;"></p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseAlertNav">✕ 닫기</button>
+      </div>
+      <div id="alertNavDestList" class="alert-nav-dest-list" role="group" aria-label="이동할 기능 선택"></div>
+      <button type="button" class="btn btn-ghost btn-block alert-nav-close-row" id="btnCloseAlertNavBottom">닫기</button>
     </div>
   </div>
 
@@ -5767,29 +5885,64 @@
         return ok1 && ok2;
       }
 
+      function backupLibraryToIdb() {
+        try {
+          if (typeof window.__idbPut === 'function') {
+            window.__idbPut('saved_strategies_backup', JSON.stringify(state.savedStrategies));
+          }
+        } catch (e) {}
+      }
+
+      function rebuildLibraryCategories(list) {
+        var cats = DEFAULT_CATEGORIES.slice();
+        (Array.isArray(list) ? list : []).forEach(function (item) {
+          var c = String(item && item.category || '').trim();
+          if (c && cats.indexOf(c) < 0) cats.push(c);
+        });
+        if (cats.indexOf('⚡ 단타 매매법') < 0) cats.unshift('⚡ 단타 매매법');
+        state.categories = cats;
+      }
+
+      /**
+       * [v22.6] 서버 보관함을 단일 정본으로 반영한다.
+       *  - 서버에서 삭제된 ID(유령 캐시)는 로컬에서도 제거한다.
+       *  - 아직 서버 업로드가 끝나지 않은 로컬 생성분(_localPending === true 또는 syncStatus === 'pending')만 보존한다.
+       */
+      function applyServerLibrarySnapshot(serverStrategies, serverHealth, serverDuplicates) {
+        var serverList = (Array.isArray(serverStrategies) ? serverStrategies : [])
+          .filter(function (x) { return x && typeof x === 'object' && x.id; });
+        var serverIds = {};
+        serverList.forEach(function (x) { serverIds[String(x.id)] = true; });
+        var pendingLocal = (Array.isArray(state.savedStrategies) ? state.savedStrategies : []).filter(function (x) {
+          if (!x || typeof x !== 'object') return false;
+          var isPending = x._localPending === true || x.syncStatus === 'pending';
+          if (!isPending) return false;
+          if (x.id && serverIds[String(x.id)]) return false; // 서버 정본이 이미 있으면 서버본을 쓴다
+          return true;
+        });
+        state.savedStrategies = pendingLocal.concat(serverList)
+          .sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
+        rebuildLibraryCategories(state.savedStrategies);
+        // [v22.1] 서버 진단(보관함 건강도·중복 그룹)을 보관함 배지에 반영한다.
+        state.libraryHealth = serverHealth && typeof serverHealth === 'object' ? serverHealth : null;
+        state.libraryDuplicates = serverDuplicates && typeof serverDuplicates === 'object' ? serverDuplicates : null;
+        if (typeof fillCategorySelect === 'function') fillCategorySelect();
+        persistLibraryLocal();
+        backupLibraryToIdb();
+        renderLibrary();
+        if ($('savePanel') && !$('savePanel').classList.contains('hidden') && !state.savingStrategy) refreshSaveDuplicates();
+        return { serverCount: serverList.length, pendingCount: pendingLocal.length, total: state.savedStrategies.length };
+      }
+
       function syncLibraryFromServer() {
         var target = USE_DIRECT_WORKER ? (EXTRACTOR_URL + '/api/strategies') : 'api/strategies';
         safeFetch(target, { cache: 'no-store' })
           .then(function (r) { return r.ok ? r.json() : null; })
           .then(function (data) {
             if (!data || !(data.persisted || data.ok) || !Array.isArray(data.strategies)) return;
-            var byId = {};
-            state.savedStrategies.forEach(function (x) { if (x && x.id) byId[x.id] = x; });
-            data.strategies.forEach(function (x) { if (x && x.id) byId[x.id] = x; });
-            state.savedStrategies = Object.keys(byId).map(function (k) { return byId[k]; })
-              .sort(function (a, b) { return String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')); });
-            state.savedStrategies.forEach(function (item) {
-              var c = String(item.category || '').trim();
-              if (c && state.categories.indexOf(c) < 0) state.categories.push(c);
-            });
-            // [v22.1] 서버 진단(보관함 건강도·중복 그룹)을 보관함 배지에 반영한다.
-            state.libraryHealth = data.health && typeof data.health === 'object' ? data.health : null;
-            state.libraryDuplicates = data.duplicates && typeof data.duplicates === 'object' ? data.duplicates : null;
-            persistLibraryLocal();
-            renderLibrary();
-            if ($('savePanel') && !$('savePanel').classList.contains('hidden') && !state.savingStrategy) refreshSaveDuplicates();
+            applyServerLibrarySnapshot(data.strategies, data.health, data.duplicates);
           })
-          .catch(function () { /* local fallback silently */ });
+          .catch(function () { /* offline: keep cached list */ });
       }
 
       function fillCategorySelect() {
@@ -6168,6 +6321,8 @@
       function commitStrategyToLibrary(item, opts) {
         opts = opts || {};
         var forceRegister = opts.forceRegister === true;
+        item._localPending = true; /* [v22.6] 서버 업로드 성공 전까지 동기화에서 보존 */
+        delete item.syncStatus;
         if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
         if (!state.savedStrategies.some(function (x) { return x && x.id === item.id; })) state.savedStrategies.unshift(item);
         state.savingStrategy = true;
@@ -6200,6 +6355,8 @@
               var serverOk = r.ok && (!data || data.ok !== false);
               if (serverOk) {
                 mergeSavedItemFromServer(item, data);
+                delete item._localPending; /* [v22.6] 서버 저장 성공 → 동기화 보존 플래그 해제 */
+                delete item.syncStatus;
                 // 자동 복원(업그레이드)된 값이면 화면 폼에도 반영해 사용자가 바로 본다.
                 if (data && data.autoUpgraded && data.item && data.item.strategy && state.strategy) {
                   state.strategy = Object.assign({}, state.strategy, data.item.strategy);
@@ -6268,6 +6425,8 @@
             }
             if (r.ok && (!data || data.ok !== false)) {
               mergeSavedItemFromServer(item, data);
+              delete item._localPending; /* [v22.6] 서버 저장 성공 → 동기화 보존 플래그 해제 */
+              delete item.syncStatus;
               if (job) job.autoSavedItemId = item.id;
               if (state.autoSavedItemRef === item) state.autoSavedItemId = item.id;
               if (data && data.autoUpgraded && data.item && data.item.strategy && state.strategy && state.strategy.name === item.strategy.name) {
@@ -6286,6 +6445,8 @@
 
       function autoSaveItemNow(item, job, forceRegister) {
         if (!item) return;
+        item._localPending = true; /* [v22.6] 서버 업로드 성공 전까지 동기화에서 보존 */
+        delete item.syncStatus;
         if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
         if (!state.savedStrategies.some(function (x) { return x && x.id === item.id; })) state.savedStrategies.unshift(item);
         if (job) job.autoSavedItemId = item.id;
@@ -6344,6 +6505,8 @@
         };
 
         // 낙관적 로컬 자동 저장(기존과 동일하게 즉시 보관함에 반영) → 서버 입구 게이트(preflight) 결과에 따라 확정/롤백한다.
+        item._localPending = true; /* [v22.6] 서버 업로드 성공 전까지 동기화에서 보존 */
+        delete item.syncStatus;
         if (state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
         state.savedStrategies.unshift(item);
         // [v22.1] 방금 자동 저장한 항목을 추적해 저장 패널의 중복 경고에서 자기 사본을 제외한다.
@@ -9137,6 +9300,48 @@
           var sa = $('saCard');
           if (sa && sa.scrollIntoView) sa.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+      };
+
+      /* [v22.6] 알림 결과 항목 → 이동 대상 바텀시트용 안전 브릿지 (기존 상태·모달 로직 무변경) */
+      window.__ytAlertNavBridge = {
+        openStockByTicker: function (code, name) {
+          var wantCode = String(code || '').trim().toUpperCase().replace(/\.(KS|KQ)$/, '');
+          var wantName = String(name || '').trim().toLowerCase();
+          var list = Array.isArray(state.results) ? state.results : [];
+          function matchStock(r) {
+            if (!r || typeof r !== 'object') return false;
+            var c = String(r.code || r.symbol || '').trim().toUpperCase().replace(/\.(KS|KQ)$/, '');
+            var n = String(r.name || '').trim().toLowerCase();
+            if (wantCode && c && (c === wantCode || c.indexOf(wantCode) === 0)) return true;
+            if (wantName && wantName.length >= 2 && n && (n === wantName || n.indexOf(wantName) >= 0)) return true;
+            return false;
+          }
+          var found = null;
+          for (var i = 0; i < list.length; i++) {
+            if (matchStock(list[i])) { found = list[i]; break; }
+          }
+          if (found) {
+            if (typeof window.__applyAppTab === 'function') window.__applyAppTab('scan', false);
+            openDetail(found);
+            return { opened: true, code: String(found.code || found.symbol || ''), name: String(found.name || '') };
+          }
+          return { opened: false };
+        },
+        focusLibraryStrategy: function (name) {
+          var q = String(name || '').trim();
+          var list = Array.isArray(state.savedStrategies) ? state.savedStrategies : [];
+          var ql = q.toLowerCase();
+          var has = Boolean(ql) && list.some(function (item) {
+            if (!item || typeof item !== 'object') return false;
+            return String(item.name || '').toLowerCase().indexOf(ql) >= 0 || String(item.title || '').toLowerCase().indexOf(ql) >= 0 || String(item.memo || '').toLowerCase().indexOf(ql) >= 0;
+          });
+          state.libCategory = 'ALL';
+          state.libSearch = has ? q : '';
+          if ($('libSearchInput')) $('libSearchInput').value = has ? q : '';
+          renderLibrary();
+          return { found: has, query: has ? q : '' };
+        },
+        syncLibrary: function () { syncLibraryFromServer(); }
       };
 
       function updateTradeExecutionStyleUI() {
