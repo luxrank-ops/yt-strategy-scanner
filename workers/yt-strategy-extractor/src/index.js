@@ -1,6 +1,9 @@
 // yt-strategy-extractor — YouTube/PDF/Image/문서 매매법 추출 + A·B·C 통합 매매 실행 Worker (v11.0.0)
 // Cloudflare Worker (ES Module).
-// Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택), KIS_APP_KEY/KIS_APP_SECRET/KIS_ACCOUNT_NO (선택)
+// Secrets: GEMINI_API_KEY (필수), YOUTUBE_API_KEY (선택)
+//   KIS 모의투자: KIS_PAPER_APP_KEY / KIS_PAPER_APP_SECRET / KIS_PAPER_ACCOUNT_NO (선택)
+//   KIS 실전:     KIS_LIVE_APP_KEY / KIS_LIVE_APP_SECRET / KIS_LIVE_ACCOUNT_NO (선택 — 실전 전환 시 필수)
+//   레거시 호환:  KIS_APP_KEY / KIS_APP_SECRET / KIS_ACCOUNT_NO (모드별 전용 슬롯이 없을 때만 사용)
 // KV Binding: LEARNING_KV
 
 import { fetchGeminiSafe, GEMINI_MODELS } from './gemini-proxy.js';
@@ -10,6 +13,7 @@ import '../../../js/strategy-inputs.js';
 import '../../../js/strategy-duplicates.js';
 import '../../../js/strategy-documents.js';
 import { handleSystemDeepAudit } from './deep-audit.js';
+import { detectStrategyObservation } from './strategy-policy.js';
 import {
   parseOptionalNumber,
   resolveParam,
@@ -2198,12 +2202,14 @@ function decorateLibraryItem(it) {
     effectiveFilters: eff.filters,
     riskCheck: st.riskCheck && typeof st.riskCheck === 'object' ? st.riskCheck : assessRiskReward(st),
     executability: st.executability && typeof st.executability === 'object' ? st.executability : classifyExecutability(st),
+    // [v22.10] 열람은 그대로 허용하되 실행 자격(관찰 전용 여부)을 표시한다 — 자동매매 실행은 409 observation_only_blocked 로 차단.
+    executionPolicy: detectStrategyObservation(it),
   };
 }
 
 function buildLibraryHealth(list) {
   const items = Array.isArray(list) ? list : [];
-  const summary = { total: items.length, executable: 0, needs_params: 0, concept_only: 0, collapsedParams: 0, missingNumbers: 0 };
+  const summary = { total: items.length, executable: 0, needs_params: 0, concept_only: 0, collapsedParams: 0, missingNumbers: 0, observationOnly: 0 };
   // 항목당 한 번만 decorate해 응답과 건강도 계산에 재사용한다(O(n²) 재계산 방지).
   const decorated = items.map(decorateLibraryItem);
   for (const d of decorated) {
@@ -2211,6 +2217,7 @@ function buildLibraryHealth(list) {
     summary[level] = (summary[level] || 0) + 1;
     if (d?.paramHealth?.collapsed) summary.collapsedParams++;
     if (d?.paramHealth?.missing) summary.missingNumbers++;
+    if (d?.executionPolicy?.observationOnly) summary.observationOnly++;
   }
   const groups = groupDuplicateStrategies(items);
   return {

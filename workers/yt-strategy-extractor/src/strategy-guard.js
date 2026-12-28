@@ -5,6 +5,8 @@
 // - 기존 필드·숫자 타입은 바꾸지 않고 paramMeta / riskCheck / executability 메타만 덧붙인다.
 // ============================================================================
 
+import { stripNameBadges } from './strategy-policy.js';
+
 export const DEFAULT_COST_PCT = 0.35; // 왕복 수수료·세금·슬리피지 가정(%)
 
 // 감사에서 77건이 적중한 '결측 → 클램프 하한' 지문 (값이 없으면 clampNum 하한으로 붕괴했던 조합)
@@ -282,6 +284,8 @@ const GENERIC_NAME_TOKENS = new Set([
   // 지표·기법 이름만으로 시작하는 이름은 '트레이더' 키로 쓰지 않는다(오병합 방지)
   '볼린저', '볼린저밴드', '거래량', '20일선', '5일선', '60일선', '200일선', '이평선', '이동평균선', '이동평균', 'macd', 'rsi', 'vwap',
   '하이킨아시', '일목균형표', '스퀴즈', 'fvg', '스토캐스틱', 'cci', 'adx', 'ema', 'sma', '신고가', '세력', '외국인', '기관', '패턴', '캔들',
+  // [v22.10] 관찰·가격 상태 표시(배지·접두)는 트레이더 이름이 아니다 — '[HOLD·관찰]' 그룹 오탐 방지
+  'hold', '관찰', '관찰전용', '관찰용', 'observation', 'observationonly', 'watch', 'watchlist', 'quarantine', 'adopt', '격리', '보류',
 ]);
 const GENERIC_NAME_PREFIX_RE = /^(?:하이킨|볼린저|일목|이평|이동평균|거래량|패턴|캔들|rsi|macd|vwap|fvg|스토캐스틱|cci|adx|ema|sma|\d)/i;
 
@@ -334,7 +338,8 @@ function normName(name) {
 }
 
 export function traderKeyOf(item) {
-  const name = String(item?.name || item?.strategy?.name || '').trim();
+  // [v22.10] '[HOLD·관찰] …' 같은 앞 배지를 떼고 핵심 이름으로 키를 만든다(모든 관찰 전략이 'hold' 한 그룹으로 오탐되던 문제 수정).
+  const name = stripNameBadges(String(item?.name || item?.strategy?.name || '').trim());
   const tokens = nameTokens(name);
   if (!tokens.length) return '';
   const first = tokens[0];
@@ -390,7 +395,7 @@ export function compareStrategyPair(a, b) {
   const rulesA = ruleTokensFrom(a), rulesB = ruleTokensFrom(b);
   const ruleJ = jaccard(rulesA, rulesB);
   const { comparable, equal, maEqual } = comparablePairs(a, b);
-  const nameA = String(a.name || sa.name || ''), nameB = String(b.name || sb.name || '');
+  const nameA = stripNameBadges(String(a.name || sa.name || '')), nameB = stripNameBadges(String(b.name || sb.name || ''));
   const traderA = traderKeyOf(a), traderB = traderKeyOf(b);
   const sameName = Boolean(normName(nameA) && normName(nameA) === normName(nameB));
   const sameTrader = Boolean(traderA && traderA === traderB) || sameName;
@@ -512,7 +517,8 @@ export function groupDuplicateStrategies(items) {
   const firstOfKey = new Map();
   const linkKey = (key, idx) => { if (!key) return; if (firstOfKey.has(key)) union(firstOfKey.get(key), idx); else firstOfKey.set(key, idx); };
   rest.forEach((it, idx) => {
-    const nk = normName(it.name || it.strategy?.name || '');
+    // [v22.10] 앞 배지를 떼고 이름 계열을 묶는다 — '[HOLD·관찰]' 접두 3글자(hol)로 전부 한 그룹이 되던 오탐 방지.
+    const nk = normName(stripNameBadges(it.name || it.strategy?.name || ''));
     const trader = traderKeyOf(it);
     if (trader) linkKey('t:' + trader, idx);
     if (nk) {
@@ -541,8 +547,8 @@ export function groupDuplicateStrategies(items) {
   for (let i = 0; i < leftovers.length; i++) {
     for (let j = i + 1; j < leftovers.length; j++) {
       const a = leftovers[i], b = leftovers[j];
-      const ta = nameTokens(a.name || a.strategy?.name || '').filter((t) => !GENERIC_NAME_TOKENS.has(t));
-      const tb = nameTokens(b.name || b.strategy?.name || '').filter((t) => !GENERIC_NAME_TOKENS.has(t));
+      const ta = nameTokens(stripNameBadges(a.name || a.strategy?.name || '')).filter((t) => !GENERIC_NAME_TOKENS.has(t));
+      const tb = nameTokens(stripNameBadges(b.name || b.strategy?.name || '')).filter((t) => !GENERIC_NAME_TOKENS.has(t));
       const nameJ = jaccard(new Set(ta), new Set(tb));
       const pair = compareStrategyPair(a, b);
       const ruleJ = pair ? pair.ruleJaccard : jaccard(ruleTokensFrom(a), ruleTokensFrom(b));

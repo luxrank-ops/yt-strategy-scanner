@@ -16,6 +16,7 @@
 import Decimal from 'decimal.js';
 import pRetry from 'p-retry';
 import { checkPinEnabled, requirePinEnabled } from './security.js';
+import { OBSERVATION_ONLY_BLOCK_REASON, detectStrategyObservation, isAdoptStrategy } from './strategy-policy.js';
 import {
   hashText,
   hasCoordinator,
@@ -31,6 +32,75 @@ const DEFAULT_USD_KRW = 1450;
 const MAX_RULES = 30;
 const MAX_PAPER_POSITIONS = 30;
 const MAX_AUDIT_LOGS = 50;
+
+// ==========================================
+// [v22.10] KIS 모의·실전 자격증명 슬롯 분리
+//  · 모의투자(paper): KIS_PAPER_APP_KEY / KIS_PAPER_APP_SECRET / KIS_PAPER_ACCOUNT_NO
+//  · 실전(live)     : KIS_LIVE_APP_KEY / KIS_LIVE_APP_SECRET / KIS_LIVE_ACCOUNT_NO
+//  · 레거시 호환    : KIS_APP_KEY / KIS_APP_SECRET / KIS_ACCOUNT_NO
+//    → 해당 모드의 전용 슬롯이 아예 없을 때만(absent) 폴백한다. 전용 슬롯이 일부만 있으면
+//      설정 오류(incomplete)로 보고 레거시·다른 모드 키로 조용히 섞어 쓰지 않는다.
+//  · 키·계좌 값은 절대 로그·응답에 싣지 않는다(불리언·출처 라벨·마스킹 계좌만 노출).
+// ==========================================
+const KIS_CREDENTIAL_SLOTS = Object.freeze({
+  paper: Object.freeze({ key: 'KIS_PAPER_APP_KEY', secret: 'KIS_PAPER_APP_SECRET', account: 'KIS_PAPER_ACCOUNT_NO' }),
+  live: Object.freeze({ key: 'KIS_LIVE_APP_KEY', secret: 'KIS_LIVE_APP_SECRET', account: 'KIS_LIVE_ACCOUNT_NO' }),
+  legacy: Object.freeze({ key: 'KIS_APP_KEY', secret: 'KIS_APP_SECRET', account: 'KIS_ACCOUNT_NO' }),
+});
+
+export const KIS_CREDENTIAL_SOURCE = Object.freeze({
+  DEDICATED_PAPER: 'dedicated_paper',
+  DEDICATED_LIVE: 'dedicated_live',
+  LEGACY_FALLBACK: 'legacy_fallback',
+  NONE: 'none',
+});
+
+function readKisSlot(env, names) {
+  const key = String(env?.[names.key] ?? '').trim();
+  const secret = String(env?.[names.secret] ?? '').trim();
+  const account = String(env?.[names.account] ?? '').trim();
+  const present = [key, secret, account].filter(Boolean).length;
+  const state = present === 0 ? 'absent' : (present === 3 ? 'complete' : 'incomplete');
+  return { state, key, secret, account };
+}
+
+/** 모드별 KIS 자격증명을 해석한다(전용 슬롯 우선, 없을 때만 레거시 폴백). 반환값은 비밀값을 포함하므로 외부 응답에 그대로 쓰지 않는다. */
+export function resolveKisCredentials(env, mode = 'paper') {
+  const target = String(mode || '').toLowerCase() === 'live' ? 'live' : 'paper';
+  const paperSlot = readKisSlot(env, KIS_CREDENTIAL_SLOTS.paper);
+  const liveSlot = readKisSlot(env, KIS_CREDENTIAL_SLOTS.live);
+  const legacySlot = readKisSlot(env, KIS_CREDENTIAL_SLOTS.legacy);
+
+  const hasPaperCredentials = paperSlot.state === 'complete' || (paperSlot.state === 'absent' && legacySlot.state === 'complete');
+  const hasLiveCredentials = liveSlot.state === 'complete' || (liveSlot.state === 'absent' && legacySlot.state === 'complete');
+
+  let source = KIS_CREDENTIAL_SOURCE.NONE;
+  let slot = null;
+  let warning = null;
+  if (target === 'paper') {
+    if (paperSlot.state === 'complete') { source = KIS_CREDENTIAL_SOURCE.DEDICATED_PAPER; slot = paperSlot; }
+    else if (paperSlot.state === 'incomplete') warning = 'paper_slot_incomplete';
+    else if (legacySlot.state === 'complete') { source = KIS_CREDENTIAL_SOURCE.LEGACY_FALLBACK; slot = legacySlot; }
+    else if (legacySlot.state === 'incomplete') warning = 'legacy_slot_incomplete';
+  } else {
+    if (liveSlot.state === 'complete') { source = KIS_CREDENTIAL_SOURCE.DEDICATED_LIVE; slot = liveSlot; }
+    else if (liveSlot.state === 'incomplete') warning = 'live_slot_incomplete';
+    else if (legacySlot.state === 'complete') { source = KIS_CREDENTIAL_SOURCE.LEGACY_FALLBACK; slot = legacySlot; }
+    else if (legacySlot.state === 'incomplete') warning = 'legacy_slot_incomplete';
+  }
+
+  return {
+    mode: target,
+    appKey: slot ? slot.key : '',
+    appSecret: slot ? slot.secret : '',
+    accountNo: slot ? slot.account : '',
+    hasCredentials: Boolean(slot),
+    hasPaperCredentials,
+    hasLiveCredentials,
+    credentialSource: source,
+    warning,
+  };
+}
 
 const BROWSER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
@@ -189,38 +259,76 @@ async function fetchLatestQuote(symbol) {
 
 /** KIS 연동 모드 및 계좌 상태 판별 (API 키 값은 절대 외부 반환 금지!) */
 export function getKisConfigStatus(env, overrideMode = null) {
-  const hasKey = Boolean(env?.KIS_APP_KEY && env?.KIS_APP_SECRET && env?.KIS_ACCOUNT_NO);
+  const paperCreds = resolveKisCredentials(env, 'paper');
+  const liveCreds = resolveKisCredentials(env, 'live');
+  const hasAnyCredentials = paperCreds.hasCredentials || liveCreds.hasCredentials;
   const rawMode = String(overrideMode || env?.KIS_MODE || '').toLowerCase().trim();
   let mode = 'simulation';
-  if (hasKey) {
+  if (hasAnyCredentials) {
     // [v22.0 수정] 'simulation' 오버라이드가 paper로 강제되던 버그 수정 — 키가 있어도 시뮬레이션을 선택할 수 있다.
     mode = rawMode === 'live' ? 'live' : (rawMode === 'simulation' ? 'simulation' : 'paper');
   }
-  const acct = String(env?.KIS_ACCOUNT_NO || '');
-  const maskedAccount = hasKey && acct.length >= 4
+  const activeCreds = mode === 'live' ? liveCreds : (mode === 'paper' ? paperCreds : null);
+  const hasModeCredentials = Boolean(activeCreds && activeCreds.hasCredentials);
+  const acct = activeCreds && activeCreds.hasCredentials ? activeCreds.accountNo : '';
+  const maskedAccount = mode !== 'simulation' && hasModeCredentials && acct.length >= 4
     ? `****-${acct.slice(-4)}`
     : '미연동 (시뮬레이션 모드)';
   return {
-    hasKisCredentials: hasKey,
+    hasKisCredentials: hasModeCredentials,
+    hasPaperCredentials: paperCreds.hasCredentials,
+    hasLiveCredentials: liveCreds.hasCredentials,
+    // 'dedicated_paper' | 'dedicated_live' | 'legacy_fallback' | 'none' (현재 모드에 실제로 쓰일 자격증명 출처)
+    credentialSource: activeCreds ? activeCreds.credentialSource : KIS_CREDENTIAL_SOURCE.NONE,
+    credentialsWarning: activeCreds ? activeCreds.warning : null,
     mode, // 'simulation' | 'paper' | 'live'
     modeLabel: mode === 'live' ? 'KIS 실전 계좌' : (mode === 'paper' ? 'KIS 모의투자 계좌' : '안전 시뮬레이션 (계좌 미연동)'),
     maskedAccount,
   };
 }
 
+/** [v22.10] 실전 전환 준비 상태 요약 — 비밀값 없이 각 게이트 통과 여부만 보여준다. */
+function buildLiveReadyCheck(kis, killSwitch, authCfgRes, libraryRes) {
+  const cfg = authCfgRes && authCfgRes.ok ? authCfgRes.value : null;
+  const pinConfigured = Boolean(cfg && typeof cfg === 'object' && !Array.isArray(cfg) && cfg.enabled === true);
+  const library = libraryRes && libraryRes.ok && Array.isArray(libraryRes.value) ? libraryRes.value : [];
+  const adoptStrategyCount = library.filter((it) => isAdoptStrategy(it)).length;
+  const checks = {
+    pinConfigured,
+    hasLiveCredentials: Boolean(kis.hasLiveCredentials),
+    killSwitchInactive: !(killSwitch && killSwitch.active === true),
+    adoptStrategyAvailable: adoptStrategyCount > 0,
+  };
+  const blockingReasons = [];
+  if (!checks.pinConfigured) blockingReasons.push('pin_not_configured');
+  if (!checks.hasLiveCredentials) blockingReasons.push('live_credentials_missing');
+  if (!checks.killSwitchInactive) blockingReasons.push('kill_switch_active');
+  if (!checks.adoptStrategyAvailable) blockingReasons.push('adopt_strategy_unavailable');
+  return {
+    ready: blockingReasons.length === 0,
+    ...checks,
+    adoptStrategyCount,
+    blockingReasons,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 /** GET /api/trade/status (PIN 잠금 활성 & 미인증 시 민감 계좌·감사로그 자동 마스킹) */
 export async function handleTradeStatus(env, jsonResponse, isAuthorized = true) {
-  const [fx, killSwitch, rules, paper, audit, modeOverride] = await Promise.all([
+  const [fx, killSwitch, rules, paper, audit, modeOverride, authCfgRes, libraryRes] = await Promise.all([
     fetchUsdKrwRate(),
     kvGet(env, 'trade_kill_switch', { active: false, reason: '', updatedAt: null }),
     kvGet(env, 'auto_trade_rules_v1', []),
     kvGet(env, 'paper_account_v1', defaultPaperAccount()),
     kvGet(env, 'trade_audit_log', []),
     kvGet(env, 'kis_mode_override', null),
+    kvGetChecked(env, 'auth_config_v1', null),
+    kvGetChecked(env, 'saved_strategies', []),
   ]);
 
   const kis = getKisConfigStatus(env, modeOverride);
   const activeRules = (Array.isArray(rules) ? rules : []).filter((r) => r && r.enabled).length;
+  const liveReadyCheck = buildLiveReadyCheck(kis, killSwitch, authCfgRes, libraryRes);
 
   return jsonResponse({
     ok: true,
@@ -229,7 +337,16 @@ export async function handleTradeStatus(env, jsonResponse, isAuthorized = true) 
     retryEngine: 'sindresorhus/p-retry@9.0.0',
     usdKrw: fx.rate,
     usdKrwSource: fx.source,
-    kis: isAuthorized ? kis : { hasKisCredentials: kis.hasKisCredentials, mode: kis.mode, modeLabel: kis.modeLabel, maskedAccount: '🔒 보안 잠금됨' },
+    kis: isAuthorized ? kis : {
+      hasKisCredentials: kis.hasKisCredentials,
+      hasPaperCredentials: kis.hasPaperCredentials,
+      hasLiveCredentials: kis.hasLiveCredentials,
+      credentialSource: kis.credentialSource,
+      mode: kis.mode,
+      modeLabel: kis.modeLabel,
+      maskedAccount: '🔒 보안 잠금됨',
+    },
+    liveReadyCheck,
     killSwitch: isAuthorized ? killSwitch : { active: Boolean(killSwitch?.active), reason: '', updatedAt: null },
     rulesCount: isAuthorized && Array.isArray(rules) ? rules.length : 0,
     activeRulesCount: isAuthorized ? activeRules : 0,
@@ -587,12 +704,70 @@ export async function handleGetAutoTradeRules(request, env, jsonResponse) {
   });
 }
 
+/**
+ * [v22.10] 매매법 실행 자격 게이트 — 관찰 전용(observationOnly)·HOLD·QUARANTINE 매매법은 자동매매/실주문에서 하드 차단한다.
+ *  · 1) 이름 앞 배지([HOLD·관찰] 등)는 KV 없이도 즉시 차단한다.
+ *  · 2) 보관함(saved_strategies)에서 strategyId/strategyName 으로 찾은 항목의 플래그·상태·등급을 판정한다.
+ *  · 3) 보관함을 읽지 못했는데 매매법 참조가 있으면 fail-closed(503 strategy_policy_unavailable).
+ * 반환: { blocked, error, status, reasons, matchedId, matchedName, strategyName, message? }
+ */
+export async function evaluateStrategyOrderPolicy(env, { strategyId = '', strategyName = '' } = {}) {
+  const sid = String(strategyId || '').trim();
+  const sname = String(strategyName || '').trim();
+  const base = { blocked: false, error: null, status: 200, reasons: [], matchedId: null, matchedName: null, strategyName: sname || null };
+  if (sname) {
+    const direct = detectStrategyObservation({ name: sname });
+    if (direct.observationOnly) {
+      return {
+        ...base, blocked: true, error: OBSERVATION_ONLY_BLOCK_REASON, status: 409, reasons: direct.reasons,
+        message: `🛑 [${sname}] 은(는) 관찰 전용(HOLD·관찰) 매매법이라 자동매매·실주문에 사용할 수 없습니다. ADOPT 등급으로 승격된 매매법만 주문할 수 있습니다.`,
+      };
+    }
+  }
+  if (!sid && !sname) return base;
+  if (!hasKv(env)) return base; // KV 미연동은 안전 시뮬레이션 경로(다른 게이트가 실제 주문을 차단) — 배지 검사만 적용
+  const libRes = await kvGetChecked(env, 'saved_strategies', []);
+  if (!libRes.ok) {
+    return {
+      ...base, blocked: true, error: 'strategy_policy_unavailable', status: 503,
+      message: '🔴 매매법 실행 자격(관찰 전용 여부)을 확인할 수 없어 주문을 차단했습니다. 잠시 후 다시 시도해 주세요.',
+    };
+  }
+  const list = Array.isArray(libRes.value) ? libRes.value : [];
+  const target = list.find((it) => {
+    if (!it || typeof it !== 'object') return false;
+    if (sid && String(it.id || '') === sid) return true;
+    if (sname && (String(it.name || '') === sname || String(it.strategy?.name || '') === sname)) return true;
+    return false;
+  });
+  if (!target) return base;
+  const verdict = detectStrategyObservation(target);
+  const matchName = String(target.name || target.strategy?.name || sname || '').slice(0, 80);
+  if (verdict.observationOnly) {
+    return {
+      ...base, blocked: true, error: OBSERVATION_ONLY_BLOCK_REASON, status: 409, reasons: verdict.reasons,
+      matchedId: target.id || null, matchedName: matchName,
+      message: `🛑 [${matchName}] 은(는) 관찰 전용·보류(HOLD/QUARANTINE) 매매법으로 표시되어 있어 자동매매·실주문이 차단되었습니다(${verdict.reasons.join(', ')}). ADOPT 등급으로 승격된 매매법만 주문할 수 있습니다.`,
+    };
+  }
+  return { ...base, matchedId: target.id || null, matchedName: matchName };
+}
+
 export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
   let body;
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
   // [v22.3] PIN 미설정 시 민감 거래 API(자동매매 규칙 저장)를 fail-closed 로 차단한다.
   const pinDenied = await requirePinEnabled(env, jsonResponse, request);
   if (pinDenied) return pinDenied;
+  // [v22.10] 관찰 전용(observationOnly)·HOLD·QUARANTINE 매매법은 자동매매 규칙 예약 단계에서도 거부한다.
+  const ruleStrategyNameInput = String(body?.strategyName || '').trim();
+  const ruleStrategyIdInput = String(body?.strategyId || body?.strategy_id || '').trim();
+  if (ruleStrategyNameInput || ruleStrategyIdInput) {
+    const policy = await evaluateStrategyOrderPolicy(env, { strategyId: ruleStrategyIdInput, strategyName: ruleStrategyNameInput });
+    if (policy.blocked) {
+      return jsonResponse({ error: policy.error, reason: policy.error, message: policy.message, reasons: policy.reasons, strategyName: policy.strategyName }, policy.status);
+    }
+  }
   const modeOverride = await kvGet(env, 'kis_mode_override', null);
   const ruleMarket = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
   const ruleCode = canonicalCode(body?.code || body?.symbol, ruleMarket);
@@ -621,6 +796,7 @@ export async function handleSaveAutoTradeRule(request, env, jsonResponse) {
     market: ruleMarket,
     exchange: ruleMarket === 'US' ? ruleExchange : null,
     strategyName: String(body?.strategyName || '스캔 매매법').trim().slice(0, 60),
+    strategyId: ruleStrategyIdInput || null,
     budgetKrw: Math.max(10000, Math.min(1000000000, Math.round(Number(body?.budgetKrw) || 1000000))),
     maxOrderKrw: Math.max(10000, Math.min(500000000, Math.round(Number(body?.maxOrderKrw) || 1000000))),
     dailyLossLimitPct: Math.max(1, Math.min(15, Number(body?.dailyLossLimitPct) || 3)),
@@ -729,8 +905,12 @@ export async function handleDeleteAutoTradeRule(ruleId, request, env, jsonRespon
   return jsonResponse({ ok: true, count: guarded.count, guard: guarded.guard });
 }
 
-/** 한국투자증권(KIS) 공식 OAuth2 토큰 발급 (p-retry + KV 캐시) */
+/** 한국투자증권(KIS) 공식 OAuth2 토큰 발급 (p-retry + KV 캐시) — 모드별 분리 자격증명 사용 */
 async function getKisAccessToken(env, isLive) {
+  const creds = resolveKisCredentials(env, isLive ? 'live' : 'paper');
+  if (!creds.hasCredentials) {
+    throw new Error(isLive ? 'live_credentials_missing' : 'paper_credentials_missing');
+  }
   const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
   const cacheKey = isLive ? 'kis_token_live' : 'kis_token_paper';
   const cached = await kvGet(env, cacheKey, null);
@@ -743,8 +923,8 @@ async function getKisAccessToken(env, isLive) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         grant_type: 'client_credentials',
-        appkey: env.KIS_APP_KEY,
-        appsecret: env.KIS_APP_SECRET,
+        appkey: creds.appKey,
+        appsecret: creds.appSecret,
       }),
     });
     if (!res.ok) throw new Error(`KIS token HTTP ${res.status}`);
@@ -756,8 +936,8 @@ async function getKisAccessToken(env, isLive) {
   return tokenObj.token;
 }
 
-function kisAccountParts(env) {
-  const digits = String(env?.KIS_ACCOUNT_NO || '').replace(/[^0-9]/g, '');
+function kisAccountParts(accountNo) {
+  const digits = String(accountNo || '').replace(/[^0-9]/g, '');
   if (!/^\d{8}(?:\d{2})?$/.test(digits)) return null;
   return { cano: digits.slice(0, 8), product: digits.slice(8, 10) || '01' };
 }
@@ -793,7 +973,7 @@ function kisUsdRecord(value) {
   return usd.length ? usd : value;
 }
 
-async function fetchKisBalanceEndpoint(env, isLive, token, path, trId, params) {
+async function fetchKisBalanceEndpoint(creds, isLive, token, path, trId, params) {
   const base = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
   const url = new URL(path, base);
   Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
@@ -805,8 +985,8 @@ async function fetchKisBalanceEndpoint(env, isLive, token, path, trId, params) {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         authorization: `Bearer ${token}`,
-        appkey: env.KIS_APP_KEY,
-        appsecret: env.KIS_APP_SECRET,
+        appkey: creds.appKey,
+        appsecret: creds.appSecret,
         tr_id: trId,
         custtype: 'P',
       },
@@ -828,7 +1008,13 @@ export async function handleKisBalance(request, env, jsonResponse) {
   if (kis.mode === 'simulation') {
     return jsonResponse({ ok: false, error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않습니다. 서버의 KIS 연결 설정을 확인해 주세요.', kis }, 503);
   }
-  const account = kisAccountParts(env);
+  // [v22.10] 모드별 전용 자격증명 확인 — 다른 모드(모의/실전) 키로 조용히 해당 서버를 치지 않는다.
+  const creds = resolveKisCredentials(env, kis.mode);
+  if (!creds.hasCredentials) {
+    const credError = kis.mode === 'live' ? 'live_credentials_missing' : 'paper_credentials_missing';
+    return jsonResponse({ ok: false, error: credError, message: kis.mode === 'live' ? '실전 모드에 필요한 KIS 실전 자격증명이 없습니다.' : '모의투자 모드에 필요한 KIS 모의투자 자격증명이 없습니다.', kis }, 503);
+  }
+  const account = kisAccountParts(creds.accountNo);
   if (!account) {
     return jsonResponse({ ok: false, error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요. 계좌번호 8자리와 상품코드 2자리를 사용합니다.', kis }, 503);
   }
@@ -859,10 +1045,10 @@ export async function handleKisBalance(request, env, jsonResponse) {
   let available = null, cash = null, netAssets = null, fxRate = 1, fxSource = 'native';
   if (market === 'KR') {
     const [balanceData, buyingData] = await Promise.all([
-      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-balance', isLive ? 'TTTC8434R' : 'VTTC8434R', {
+      fetchKisBalanceEndpoint(creds, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-balance', isLive ? 'TTTC8434R' : 'VTTC8434R', {
         ...accountParams, AFHR_FLPR_YN: 'N', OFL_YN: '', INQR_DVSN: '02', UNPR_DVSN: '01', FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N', PRCS_DVSN: '00', CTX_AREA_FK100: '', CTX_AREA_NK100: '',
       }),
-      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-psbl-order', isLive ? 'TTTC8908R' : 'VTTC8908R', {
+      fetchKisBalanceEndpoint(creds, isLive, token, '/uapi/domestic-stock/v1/trading/inquire-psbl-order', isLive ? 'TTTC8908R' : 'VTTC8908R', {
         ...accountParams, PDNO: code, ORD_UNPR: String(Math.round(price)), ORD_DVSN: '01', CMA_EVLU_AMT_ICLD_YN: 'N', OVRS_ICLD_YN: 'N',
       }),
     ]);
@@ -873,10 +1059,10 @@ export async function handleKisBalance(request, env, jsonResponse) {
     netAssets = firstKisAmount(balance, ['nass_amt']);
   } else {
     const [presentData, buyingData] = await Promise.all([
-      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-present-balance', isLive ? 'CTRP6504R' : 'VTRP6504R', {
+      fetchKisBalanceEndpoint(creds, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-present-balance', isLive ? 'CTRP6504R' : 'VTRP6504R', {
         ...accountParams, WCRC_FRCR_DVSN_CD: '02', NATN_CD: '840', TR_MKET_CD: '00', INQR_DVSN_CD: '00',
       }),
-      fetchKisBalanceEndpoint(env, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-psamount', isLive ? 'TTTS3007R' : 'VTTS3007R', {
+      fetchKisBalanceEndpoint(creds, isLive, token, '/uapi/overseas-stock/v1/trading/inquire-psamount', isLive ? 'TTTS3007R' : 'VTTS3007R', {
         ...accountParams, OVRS_EXCG_CD: exchange, OVRS_ORD_UNPR: String(price), ITEM_CD: code,
       }),
     ]);
@@ -961,6 +1147,22 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     return jsonResponse({ error: 'kill_switch_active', message: '🔴 긴급 킬스위치가 활성화되어 모든 자동 주문이 차단되었습니다. 먼저 킬스위치를 해제해 주세요.' }, 423);
   }
 
+  // [v22.10] 모드별 KIS 자격증명 확인 — 해당 모드의 전용 슬롯(또는 레거시 폴백)이 없으면
+  //          다른 모드의 키로 조용히 주문하지 않고 fail-closed 로 차단한다(모의 키로 실전 URL 호출 금지).
+  const orderCreds = kis.mode === 'simulation' ? null : resolveKisCredentials(env, kis.mode);
+  if (kis.mode !== 'simulation' && !orderCreds.hasCredentials) {
+    const credError = kis.mode === 'live' ? 'live_credentials_missing' : 'paper_credentials_missing';
+    await appendAuditLog(env, { type: 'ORDER_BLOCKED', status: credError.toUpperCase(), message: `${kis.mode === 'live' ? '실전' : '모의'} 자격증명이 없어 주문 차단 (${body?.name || body?.code})` });
+    return jsonResponse({
+      error: credError,
+      message: kis.mode === 'live'
+        ? '🔴 실전 모드에 필요한 KIS 실전 자격증명(KIS_LIVE_APP_KEY·KIS_LIVE_APP_SECRET·KIS_LIVE_ACCOUNT_NO)이 없어 주문을 차단했습니다. 모의 전용 키로 실전 서버에 주문하지 않습니다.'
+        : '🔴 모의투자 모드에 필요한 KIS 모의투자 자격증명(KIS_PAPER_* 또는 레거시 KIS_*)이 없어 주문을 차단했습니다.',
+      credentialSource: kis.credentialSource,
+      credentialWarning: orderCreds.warning,
+    }, 409);
+  }
+
   const market = String(body?.market || 'KR').toUpperCase() === 'US' ? 'US' : 'KR';
   // [v22.1] 종목코드를 한 번만 정규화해 규칙 매칭·중복 락·KIS 전송이 같은 표기를 쓰게 한다.
   const code = canonicalCode(body?.code || body?.symbol, market);
@@ -1025,6 +1227,23 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     if (rSym && rSym === code) return true;
     return false;
   });
+  // [v22.10] 관찰 전용(observationOnly)·HOLD·QUARANTINE 매매법은 주문을 하드 차단한다.
+  //  요청의 strategyId·strategyName 또는 매칭된 저장 규칙의 strategyName/strategyId 를 기준으로 판정한다.
+  const policyGate = await evaluateStrategyOrderPolicy(env, {
+    strategyId: body?.strategyId || body?.strategy_id || body?.savedStrategyId || matchedRule?.strategyId || '',
+    strategyName: body?.strategyName || matchedRule?.strategyName || '',
+  });
+  if (policyGate.blocked) {
+    await appendAuditLog(env, { type: 'ORDER_BLOCKED', status: policyGate.error === OBSERVATION_ONLY_BLOCK_REASON ? 'OBSERVATION_ONLY' : 'STRATEGY_POLICY_UNKNOWN', message: `매매법 실행 자격 차단: ${policyGate.matchedName || policyGate.strategyName || '-'} (${body?.name || body?.code}) ${policyGate.reasons.join(', ')}` });
+    return jsonResponse({
+      error: policyGate.error,
+      reason: policyGate.error,
+      message: policyGate.message,
+      reasons: policyGate.reasons,
+      strategyName: policyGate.strategyName,
+      matchedStrategyId: policyGate.matchedId,
+    }, policyGate.status);
+  }
   // [v22.3] 미국 주문 거래소 확정 — 기본값 NASD 추정 금지. 요청 또는 저장 규칙에 명시된 거래소만 허용.
   let orderExchange = null;
   if (market === 'US') {
@@ -1311,7 +1530,8 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
     try { token = await getKisAccessToken(env, isLive); }
     catch (e) { const err = new Error(String(e?.message || e)); err.kisOutcome = 'NOT_SENT'; throw err; }
     const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
-    const acctRaw = String(env.KIS_ACCOUNT_NO || '').replace(/[^0-9]/g, '');
+    // [v22.10] 해당 모드에서 해석된 자격증명·계좌를 사용한다(전용 슬롯 우선, 없을 때만 레거시 폴백).
+    const acctRaw = String((orderCreds && orderCreds.accountNo) || '').replace(/[^0-9]/g, '');
     const CANO = acctRaw.slice(0, 8);
     const ACNT_PRDT_CD = acctRaw.slice(8, 10) || '01';
 
@@ -1321,8 +1541,8 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
       const kisRes = await postKisOrder(`${baseUrl}/uapi/domestic-stock/v1/trading/order-cash`, {
         'Content-Type': 'application/json; charset=utf-8',
         authorization: `Bearer ${token}`,
-        appkey: env.KIS_APP_KEY,
-        appsecret: env.KIS_APP_SECRET,
+        appkey: orderCreds.appKey,
+        appsecret: orderCreds.appSecret,
         tr_id: trId,
       }, {
         CANO,
@@ -1346,8 +1566,8 @@ export async function handleExecuteAutoTrade(request, env, jsonResponse) {
       const kisRes = await postKisOrder(`${baseUrl}/uapi/overseas-stock/v1/trading/order`, {
         'Content-Type': 'application/json; charset=utf-8',
         authorization: `Bearer ${token}`,
-        appkey: env.KIS_APP_KEY,
-        appsecret: env.KIS_APP_SECRET,
+        appkey: orderCreds.appKey,
+        appsecret: orderCreds.appSecret,
         tr_id: trId,
       }, {
         CANO,
@@ -1401,6 +1621,20 @@ export async function handleToggleKisMode(request, env, jsonResponse) {
   // 실전 모드로 변경 시 안전 확인 검증
   if (targetMode === 'live' && body?.confirm !== 'LIVE_MODE_CONFIRMED') {
     return jsonResponse({ error: 'confirm_required', message: '실전 모드 전환을 위해 confirm: "LIVE_MODE_CONFIRMED"가 필요합니다.' }, 400);
+  }
+
+  // [v22.10] 실전 전환 자격증명 게이트 — 실전 전용 슬롯(KIS_LIVE_*) 또는 레거시 폴백이 있어야만 전환한다.
+  //          모의 전용 키(KIS_PAPER_*)만 있는 상태에서 실전 URL로 조용히 전환되는 것을 막는다.
+  if (targetMode === 'live') {
+    const liveCreds = resolveKisCredentials(env, 'live');
+    if (!liveCreds.hasCredentials) {
+      return jsonResponse({
+        error: 'live_credentials_missing',
+        message: '🔴 실전 전환에는 KIS_LIVE_APP_KEY·KIS_LIVE_APP_SECRET·KIS_LIVE_ACCOUNT_NO(또는 레거시 KIS_APP_KEY·KIS_APP_SECRET·KIS_ACCOUNT_NO)가 모두 필요합니다. 모의투자 전용 키만으로는 실전 서버로 전환하지 않습니다.',
+        kis: getKisConfigStatus(env, targetMode),
+        credentialWarning: liveCreds.warning,
+      }, 409);
+    }
   }
 
   // [v22.1] 모드 저장 실패를 성공으로 응답하지 않는다(실제 모드가 live로 남는 사고 방지).
