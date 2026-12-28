@@ -1,0 +1,56 @@
+{
+  "runId": "fvg-16kst-v2-2026-12-28",
+  "mode": "redteam",
+  "ts": "2026-12-28T06:28:34.268Z",
+  "results": [
+    {
+      "model": "gpt-6.3-astra",
+      "cost": 0.120224,
+      "usage": {
+        "cache_creation_input_tokens": 4420,
+        "completion_tokens": 1900,
+        "completion_tokens_details": {
+          "reasoning_tokens": 27
+        },
+        "cost": 0.120224,
+        "cost_details": {
+          "upstream_inference_completions_cost": 0.076,
+          "upstream_inference_cost": 0.120224,
+          "upstream_inference_prompt_cost": 0.044224000000000006
+        },
+        "prompt_tokens": 4423,
+        "prompt_tokens_details": {
+          "cache_write_tokens": 4420,
+          "cached_tokens": 0,
+          "cached_write_tokens": 4420
+        },
+        "total_tokens": 6323
+      },
+      "finishReason": "length",
+      "content": "{\n  \"verdict\": \"needs_fix\",\n  \"blocking\": [\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"룩어헤드·지표 인과성\",\n      \"finding\": \"i봉 종가 기준이라는 선언만으로 룩어헤드 0은 보장되지 않는다. 특히 Sweep/MSS의 미래 봉 기반 피벗 확정, 전체 배열 기반 SNR·ATR 계산, Yahoo null-close 복구가 누출 경로다.\",\n      \"fix\": \"모든 i에서 전체 배열 계산 결과와 bars.slice(0,i+1) 재계산 결과의 신호·지표·주문 가격이 동일한지 prefix-invariance 테스트를 강제하고 미래 봉으로 확정되는 피벗은 실제 확정 시점부터 사용한다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"체결·청산 상태머신\",\n      \"finding\": \"전역 우선순위 INVALIDATED→EXPIRED→체결은 이미 체결된 거래를 사후 무효화할 수 있으며, TP1·TP2·본절·종가 손절의 동일 봉 처리 및 갭 하락 체결 시 위험폭 재산정 기준도 불명확하다.\",\n      \"fix\": \"PENDING→FILLED→PARTIAL→CLOSED 단방향 상태머신을 스캐너와 백테스트가 공유하고 TTL·무효화는 PENDING에만 적용한다. 실제 체결가 기준 R·목표가, 체결일 종가 손절, 이후 고가 TP 처리 후 종가 스탑, 22봉 청산 순서와 5일/7일 TTL 불일치를 확정한다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"비용·손익분기 승률·통계적 귀무가설\",\n      \"finding\": \"제시한 BE와 비용 후 R:R은 전승 +1.45R·전패 −1R인 이항 모형에서만 정확하다. 실제 거래는 부분익절 후 본절(+0.45R gross), 종가 손절 초과손실, 시간청산 및 거래별 위험폭 차이가 있어 현재 플랜 BE로 과거 승률의 우위와 binomial p-value를 평가하면 왜곡된다.\",\n      \"fix\": \"플랜의 이론 BE와 실측 통계를 분리하고 실측 BE는 평균 순손실 절댓값/(평균 순이익+평균 순손실 절댓값)으로 별도 표시하되 양쪽 표본이 없으면 null 처리한다. 우위 판정은 거래별 순 R 기대값 중심으로 바꾸고 현행 BE 기반 p-value는 제거한다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"소표본·다중검정·랭킹\",\n      \"finding\": \"N=1~2 전승도 현행 rankScore에서 높은 점수를 얻을 수 있고 N≥10 및 양의 점추정치만으로 '검증 후보'를 부여하는 것은 과장이다. Wilson 구간도 거래 간 의존성과 다종목 선별편향을 해결하지 못한다.\",\n      \"fix\": \"N<10은 종합 랭킹·고승률 Top·A등급에서 강제 제외하고 sufficient를 descriptive_only, '검증 후보'를 '표본 기준 충족'으로 완화한다. Wilson 하한은 보조지표로 제한하고 검증 표현은 별도 OOS·다중비교 통제 및 순기대값 불확실성 검증 후 허용한다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"미체결·미완결 편향·실행 일치성\",\n      \"finding\": \"최근 미완결 거래를 제외하면 결과에 따라 보유기간이 다른 전략에서 표본 종료 편향이 발생하며, 종목별 비중복 백테스트와 실시간 최신 활성 후보 선택이 서로 다른 거래 집합을 만들 수 있다.\",\n      \"fix\": \"통계용으로 최장 체결·보유 관찰창이 확보된 성숙 코호트를 별도 집계하고 진행·대기·미체결·무효화·만료 수와 체결률을 공개한다. 실시간에도 동일 종목 기존 주문·보유 중 신규 셋업 허용 여부를 백테스트와 일치시킨다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"데이터 무결성·생존편향·국면\",\n      \"finding\": \"5일 stale 기준은 정상 거래일의 데이터 누락을 놓치며 시장별 대표 마지막 날짜만으로 종목별 지연을 은폐할 수 있다. 조정주가 혼용·분할·배당·거래정지와 현재 주도주 고정 유니버스도 승률 및 브레드스를 왜곡한다.\",\n      \"fix\": \"거래소 캘린더 기준 기대 확정 세션과 종목별 최신 봉을 대조하고 OHLC 전체 정합성·수정주가 일관성·결측을 검사해 부적합 종목은 추천과 국면 분모에서 제외한다. 국면은 '스캔 유니버스 국면'으로 명시하고 생존·선택편향 미보정 및 OOS 미검증을 고정 노출한다.\"\n    },\n    {\n      \"severity\": \"blocking\",\n      \"area\": \"신호 변화·재추천·하위호환\",\n      \"finding\": \"전일 활성 종목의 오늘 누락을 무효화로 집계하면 API 실패·표본 부족·후보 교체가 허위 청산 신호가 된다. 기존 tier 필드에 새로운 값 체계를 그대로 저장하는 것도 enum 소비자 호환을 보장하지 않는다.\",\n      \"fix\": \"market+ticker+formedDate+방향을 불변 setupId로 사용하고 DATA_UNAVAILABLE·SUPERSEDED를 실제 무효화와 분리하며 전일 셋업 자체를 재생한다. schemaVersion과 구버전 어댑터를 도입하고 알림 이동은 setupId 우선·기존 텍스트 매칭 폴백으로 구현한다.\"\n    },\n    {\n      \"severity\": \"warning\",\n      \"area\": \"구현 범위·Kelly·OSS·출력 안전성\",\n      \"finding\": \"N=10부터 이항 Kelly를 권장 리스크로 제시하는 것은 가변 손익분포와 추정오차에 비해 과도하며 OSS 버전·API·배포일은 명세만으로 독립 검증되지 않았다. DOM textContent만으로 텔레그램 마크업 삽입이나 잘린 메시지의 포맷 오류까지 방지되지는 않는다.\",\n      \"fix\": \"v2에서는 Kelly와 p-value를 보류하고 상태머신·순손익·표본 공개를 우선한다. 의존성 실재·라이선스·Worker 번들 호환을 확인하고 텔레그램 escape·구조 단위 길이 제한·390px 오버플로·필터 중 알림 이동 복구를 테스트한다.\"\n    }\n  ],\n  \"confirmed\": [\n    \"분할 최대 보상 0.5×0.9R+0.5×2.0R=1.45R은 정확하다.\",\n    \"고정 왕복비용을 가정한 이론 비용 후 보상/위험비 (1.45−costR)/(1+costR)와 BE=(1+costR)/2.45는 정확하다. 위험폭 5%에서 KR 44.16%, US 42.69%가 맞으며 비용 후 R:R은 각각 약 1:1.26, 1:1.34이다.\",\n    \"KR 0.41%·US 0.23%를 시장별 비용 가정으로 분리하는 방향은 타당하다. 다만 실비 보장이 아닌 모델 가정으로 표시하고 비용·슬리피지 스트레스 테스트가 필요하다.\",\n    \"i봉 확정 후 k>i 진입, 체결 전 k−1 종가 무효화, 체결일 TP 미인정과 종가 손절은 인과적 시뮬레이션에 적합한 기본 규칙이다.\",\n    \"확정 봉 전용 스캔, 미래 날짜 제거, 요청·성공·제외 수 분리, 미완결·미체결 공개는 기존 대비 유의미한 개선이다.\",\n    \"Wilson 95% 구간 사용과 14",
+      "parsed": null
+    },
+    {
+      "model": "claude-opus-5-6",
+      "cost": 0.094316,
+      "usage": {
+        "cache_creation_input_tokens": 6860,
+        "completion_tokens": 3000,
+        "cost": 0.094316,
+        "cost_details": {
+          "upstream_inference_completions_cost": 0.06,
+          "upstream_inference_cost": 0.094316,
+          "upstream_inference_prompt_cost": 0.034316
+        },
+        "prompt_tokens": 4,
+        "prompt_tokens_details": {
+          "cached_write_tokens": 6860
+        },
+        "total_tokens": 9864
+      },
+      "finishReason": "length",
+      "content": "{\"verdict\":\"needs_fix\",\"blocking\":[{\"severity\":\"blocking\",\"area\":\"손익분기 승률·엣지\",\"finding\":\"BE=(1+costR)/2.45는 모든 승리가 +1.45R일 때만 맞다. win=netPct>0에는 TP1 후 본절 청산(+0.45R−비용)도 포함되므로 실제 BE가 더 높고(KR 5% 위험폭에서 승리가 전부 이 유형이면 약 74.6%) winRateEdgePct와 p-value가 과대평가된다.\",\"fix\":\"엣지·p-value·배지는 실측 BE=|avgLoss|/(avgWin+|avgLoss|)(비용 후 R 기준)로 계산하고, 44.16/42.69%는 '이론 최소 BE(전량 목표 도달 가정)'로 분리 표기한다. avgWin/avgLoss가 없으면 엣지는 null로 둔다.\"},{\"severity\":\"blocking\",\"area\":\"소표본 랭킹\",\"finding\":\"N=1, 1승(+1.45R 부근)이면 rankScore가 35+30+0+1.5≈66.5점으로 N=20 종목을 앞설 수 있다. 필터 기본값이 OFF라 '실측 승률순' 정렬에서도 1/1=100%가 최상단에 온다.\",\"fix\":\"N<10은 rankScore를 null 또는 저점 상한으로 두고 모든 통계 정렬에서 N≥10 그룹 뒤에 배치한다. 승률순은 Wilson 하한으로 정렬하고, N<3은 % 대신 'W/N·표본 부족'만 표시한다.\"},{\"severity\":\"blocking\",\"area\":\"'검증 후보' 배지\",\"finding\":\"N=10, 5승(50%)도 기댓값만 양수면 '검증 후보'·A등급이 되지만 Wilson 하한은 약 23.7%로 BE에 크게 못 미친다. 다수 종목 중 상위를 고르는 다중비교 문제까지 있어 '검증'은 overclaim이다.\",\"fix\":\"N≥10 구간은 '통계 참고 후보'로 개명하고, '검증'은 N≥30 && Wilson 하한>실측 BE && 표본외 구간 기댓값>0일 때만 부여한다. p-value에는 다중비교 미보정을 명시하거나 FDR 보정을 적용한다.\"},{\"severity\":\"blocking\",\"area\":\"상태머신 우선순위\",\"finding\":\"EXPIRED가 체결 상태보다 앞서고 체결 상태를 TTL 내로 제한해, 최대 22봉 보유하는 포지션이 7거래일 후 EXPIRED로 오분류된다. STOPPED도 손절과 익절 후 본절 청산을 섞는다.\",\"fix\":\"고정 우선순위 대신 시간순 재생의 첫 이벤트로 상태를 확정하고, INVALIDATED/EXPIRED는 미체결에만 적용한다. STOPPED는 STOP_LOSS와 TP1_BE_EXIT로 나누며, 측정과 라이브가 같은 함수를 공유한다.\"},{\"severity\":\"blocking\",\"area\":\"체결·청산 순서 미정의\",\"finding\":\"체결일 종가 손절 여부, TP1 후 본절 스탑의 기준(장중/종가)과 발효 시점, 같은 봉의 TP1·TP2·손절 충돌 처리가 명세에 없어 승률이 구현에 ",
+      "parsed": null
+    }
+  ]
+}

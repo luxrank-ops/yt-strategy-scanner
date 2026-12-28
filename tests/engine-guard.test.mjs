@@ -339,7 +339,7 @@ test('evaluateTradeMetrics(v22.1): 소르티노·칼마·평균손익 지표를 
   assert.equal(m.totalReturnPct, 2.1);
 });
 
-test('fvg-smc(v22.1): TTL이 지나면 리테스트 이력이 있어도 EXPIRED로 만료된다', () => {
+test('fvg-smc(v22.7): TTL 내 체결된 셋업은 EXPIRED가 아니라 FILLED_OPEN으로 신규 추천에서 제외된다', () => {
   const bars = [];
   for (let i = 0; i < 82; i++) bars.push({ date: `D${String(i).padStart(3, '0')}`, open: 100, high: 100.5, low: 99.5, close: 100, vol: 1000 });
   bars[67] = { ...bars[67], high: 101.5 }; // i=69에서 별도 FVG가 생기지 않도록 직전 고점을 올린다
@@ -350,7 +350,8 @@ test('fvg-smc(v22.1): TTL이 지나면 리테스트 이력이 있어도 EXPIRED�
   for (let i = 72; i < 82; i++) bars[i] = { ...bars[i], open: 114, high: 115, low: 113, close: 114 };
   const sig = analyzeSingleStockFvgSmc({ code: 'T', name: '테스트', market: 'KR', symbol: 'T' }, bars);
   assert.ok(sig, 'FVG 신호 생성');
-  assert.equal(sig.status, 'EXPIRED');
+  // v22.7 상태머신: k=71에서 지정가 체결 → INVALIDATED/EXPIRED(미체결 전용)가 아니라 체결 진행 상태로 분류되어 신규 추천에서 제외
+  assert.equal(sig.status, 'FILLED_OPEN');
   assert.equal(sig.fvgBox.retestWithinTtl, true);
   assert.equal(sig.fvgBox.firstRetestOffset, 1);
   assert.equal(sig.proPassed, false);

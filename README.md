@@ -83,5 +83,15 @@ npx wrangler deploy
 - **보관함 서버 정본화**: `syncLibraryFromServer()` 가 `GET /api/strategies` 성공 시 서버 목록을 단일 정본으로 삼아 로컬 `localStorage`(및 IndexedDB 백업)의 삭제된 유령 캐시를 제거하고, 아직 업로드가 끝나지 않은 로컬 생성분(`_localPending === true` / `syncStatus === 'pending'`)만 보존합니다. 업로드 성공 시 플래그를 해제하고, 네트워크 실패 시에는 기존 캐시 목록을 그대로 유지합니다.
 - **테스트**: `tests/alert-item-nav.spec.mjs`(Playwright 390px 2개), `tests/library-sync-authoritative.spec.mjs`(Playwright 390px 2개). 실행: `node --test tests/alert-item-nav.spec.mjs tests/library-sync-authoritative.spec.mjs`
 
+## (v22.7) 📊 16:00 KST FVG 3단계 구조 리포트 v2 + 종목별 실측 승률 선별
+- **데이터 무결성**: 스캔을 확정 5년 일봉(2,500봉 내외·KR Naver KRX / US Yahoo)으로 확장하고 장중 부분 봉을 차단합니다(`dropUnclosedDailyBars`: KR 15:40 KST·US 16:10 ET 이전 오늘 봉 제거, OHLC 불량·중복 제거, 65봉 미만 제외). 리포트에 `dataIntegrity`(마지막 확정 봉 날짜·봉 수·부분봉 제외·stale)를 저장합니다.
+- **정직한 점수·비용**: S+/`승률 68% Pro` 과장 문구 제거 → 등급 **A/B/C/관찰** + 구조점수(100) + 왕복비용(KR 0.41%/US 0.23%) 후 R:R·이론 손익분기·실측 경험 손익분기·ATR 거리·무효화 조건·반론 1줄. 상태머신(PENDING→FILLED→PARTIAL→CLOSED)을 라이브·백테스트·실측 통계가 공유하며, 이미 체결·청산된 셋업(FILLED_OPEN/STOPPED/TP2_DONE/TIME_EXIT)은 신규 추천에서 제외합니다.
+- **종목별 실측 FVG 승률**: 같은 3단계 FVG 규칙으로 5년 일봉의 **완결 거래만 N**으로 `sampleSize`·`winRatePct(W/N)`·`expectancyPct/expectancyR`·`profitFactor`·`breakEvenWinRatePct`·`empiricalBreakEvenWinRatePct`·`winRateEdgePct`·`wilsonLowerPct`(Wilson 95% 하한)·`confidenceFlag`·`badge`를 산출합니다.
+  - 배지: **검증 후보**(N≥10 · 이론·경험 분기선 우위>0 · 기댓값>0 · Wilson 하한>경험 BE) / **소표본 참고**(1≤N<10 우위 양수) / **우위 없음** / **표본 없음**. N=1 100%가 상단에 오지 않도록 `rankScore`는 N≥10만 산출하고 모든 통계 정렬은 N≥10 그룹을 먼저 둡니다.
+- **텔레그램 v2**: `결론 1줄 → 시장 국면(스캔 유니버스 브레드스·ADX·ATR) → 확정 일봉 데이터 → 핵심 Top(통계적 우위 활성만: 진입/손절/비용 후 R:R/손익분기/실측 승률/무효화/반론) → 🎯 실측 승률형 상위 후보(검증 후보만, 0개면 관망 권고 문구) → 대기/무효화/미관측 → 면책`. 전일 대비 신호 변화(신규 도달/유지/무효화/미관측)를 분리합니다.
+- **앱 UI(390px)**: 결론·국면 배너, 정렬(`종합 점수(기댓값·승률)` / `실측 승률순(Wilson 하한)` / `기댓값·PF순` / `손익비(R:R)순`), 필터(`표본 N≥10만`, `기댓값(+)만` — 기본 OFF로 알림 이동 카드 강조와 호환). 구버전 리포트(통계 없음)는 안전하게 표시합니다.
+- **OSS 장착·레드팀**: `wilson-interval@6.0.1`(MIT) + 기존 `simple-statistics`(ISC)·`trading-signals`(MIT) ADX/EMA → [`docs/fvg-oss-skills.md`](docs/fvg-oss-skills.md). Arena 상위모델(`claude-opus-5-6`·`gpt-6.3-astra`) 3라운드 감사·레드팀·검증 기록은 `strategy-lab/out/fvg-16kst-v2/`.
+- **테스트**: `node --test tests/fvg-report-v2.test.mjs tests/engine-guard.test.mjs` (47), `workers/yt-strategy-extractor: npm test` (245), Playwright 390px `tests/fvg-report-ui.spec.mjs` (1) · `tests/alert-item-nav.spec.mjs` (2). 실데이터 dry-run: `node strategy-lab/scripts/fvg-dryrun.mjs`(LIVE KV·텔레그램·Gemini 무변경).
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
