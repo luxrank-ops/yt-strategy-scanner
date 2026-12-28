@@ -116,5 +116,13 @@ npx wrangler deploy
 - **안전성**: 모든 문자열은 `textContent`/DOM API로만 렌더링(XSS 차단), `confirm()`/`prompt()` 미사용, 거래 로직·PIN·텔레그램 시크릿 무변경.
 - **테스트**: `tests/library-scan-jump.spec.mjs`(Playwright 390px — 버튼 순서·빈 상태 토스트·⏳ 스캔 중·NEW 반짝임·isNew 해제·추천 종목 이동/강조·0건·오류·새로고침 후 재스캔 이동·삭제 시 기록 정리·가로 넘침 0·콘솔/페이지 에러 0). 실행: `node --test tests/library-scan-jump.spec.mjs`
 
+## (v22.10) 🛡️ KIS 모의·실전 키 분리 + 실전 전환 안전가드 + 관찰 전용 매매법 주문 차단
+- **자격증명 슬롯 분리**: 모의투자는 `KIS_PAPER_APP_KEY`·`KIS_PAPER_APP_SECRET`·`KIS_PAPER_ACCOUNT_NO`, 실전은 `KIS_LIVE_APP_KEY`·`KIS_LIVE_APP_SECRET`·`KIS_LIVE_ACCOUNT_NO` 를 사용합니다. 해당 모드의 전용 슬롯이 **아예 없을 때만** 레거시 `KIS_APP_KEY`·`KIS_APP_SECRET`·`KIS_ACCOUNT_NO` 로 폴백하며, 전용 슬롯이 일부만 설정(`incomplete`)돼 있으면 레거시로 폴백하지 않고 차단(fail-closed)합니다. 키·계좌 값은 응답·로그에 싣지 않습니다.
+- **`GET /api/trade/status` 진단 필드**: `kis.hasPaperCredentials`·`kis.hasLiveCredentials`·`kis.credentialSource`(`dedicated_paper` | `dedicated_live` | `legacy_fallback` | `none`), 그리고 실전 전환 준비 요약 `liveReadyCheck`(`pinConfigured`·`hasLiveCredentials`·`killSwitchInactive`·`adoptStrategyAvailable`·`adoptStrategyCount`·`blockingReasons`·`ready`)를 비밀값 없이 반환합니다.
+- **실전 전환 가드**: `POST /api/trade/mode` live 전환은 PIN(미설정 시 428 `pin_setup_required`)·`confirm: "LIVE_MODE_CONFIRMED"`·실전 자격증명을 모두 요구합니다. 모의 전용 키만 있는데 실전을 요청하면 409 `live_credentials_missing` 으로 거부하며 모드 오버라이드를 저장하지 않습니다. 실행 단계도 실전 자격증명이 없으면 409 `live_credentials_missing`(모의는 `paper_credentials_missing`)으로 차단합니다. 킬스위치(423)·`MAX_ORDER_KRW` 상한·DO 원자 락은 그대로 유지됩니다.
+- **관찰 전용 매매법 차단**: `observationOnly`·`[HOLD·관찰]` 앞 배지·`status: HOLD`·`grade: QUARANTINE` 등으로 표시된 매매법은 `POST /api/auto-trade/execute` 와 `POST /api/auto-trade/rules` 에서 409 `observation_only_blocked` 로 하드 차단됩니다(보관함 열람은 그대로 허용, `executionPolicy`·`health.observationOnly` 로 표시). 보관함 조회 자체가 실패하면 매매법을 참조한 주문은 503 `strategy_policy_unavailable`(fail-closed).
+- **중복 그룹 오탐 수정**: `traderKeyOf`·중복 묶음이 `[HOLD·관찰]` 앞 배지를 떼고 이름을 비교해 모든 관찰 전략이 `hold` 한 그룹으로 묶이던 문제를 고쳤습니다.
+- **테스트**: `tests/kis-live-readiness.test.mjs`(29건) — 전용/레거시 라우팅·토큰 발급·전환 거부·liveReadyCheck·관찰 전용 차단·traderKeyOf 포함. `npm test --prefix workers/yt-strategy-extractor` 274건, 스캐너 29건.
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
