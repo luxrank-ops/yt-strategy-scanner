@@ -82,8 +82,18 @@ node src/loop-scan.mjs --scan-loop 4   # IS 내부 WF 전용 무작위 변이 �
 - 게이트 강화(v1.1): 홀드아웃 수익성 하드 게이트 · 클러스터 부트스트랩 MC(`entryMonth`) · 슬리피지 2배(+0.20%p) · BH-FDR 가족=모든 테스트(탐색 격자 포함) · 수익집중도 버그 수정.
 - 결과: 6루프 정식 후보 87개 → **ADOPT 0 · HOLD 22 · QUARANTINE 65**, 최종 산출물 `out/verified-strategies-bundle.json`(전부 HOLD/BEST_CHECKPOINT, 실노출 0).
 
+## 4-2. 정통 퀀트 원형 12개 (2026-12-27)
+```
+node src/canon-eval.mjs --mc-runs 1000                                  # 오프라인 실측(강화 게이트 v1.1 동일 조건)
+ARENA_API_KEY="$ARENA_API_KEY" node src/canon-arena.mjs --mode round1   # 정의·프록시·엔진 감사 (Opus 5.6 + GPT 6.3)
+ARENA_API_KEY="$ARENA_API_KEY" node src/canon-arena.mjs --mode round2   # 실측 결과 냉정 판정
+```
+- 정의: `candidates/quant-canon-12.json` — CQ01 GEM(Antonacci) · CQ02 Williams 변동성 돌파 · CQ03 Connors RSI-2 · CQ04 Turtle System 2 · CQ05 Faber 10개월 타이밍 · CQ06 TSMOM(Moskowitz et al. 2012) · CQ07 IBS(Pagonidis 2013) · CQ08 TTM Squeeze(Carter) · CQ09 Minervini 추세 템플릿+피벗 · CQ10 Connors Double-7s · CQ11 ADX 추세 눌림목(Raschke Holy Grail) · CQ12 국면 적응 앙상블(문헌 복합). 각각 저자·문헌·원 규칙·일봉 프록시 한계 명시.
+- 신호 모듈: `src/signals-canon.mjs` (`CANON_*` 12종 — 기존 `signals-v2.mjs` 와 분리/호환, `backtest.mjs` 는 `CANON_*` 일 때 위임만). 정통 전용 시뮬레이터(장중 매수스톱·신호 청산 익일 시가·손절 우선·ATR/레인지 위험단위).
+- 결과(2026-12-27): 12개 → **ADOPT 0 · HOLD 7 · 격리 5**, BH-FDR 가족 N=1,819(기존 1,807+신규 12). 실전 노출 가능 후보 없음 — 전부 관찰 전용(exposureWeight 0). Arena 1·2차 둘 다 `needs_fix`, 실사용 **$0.851415**(상한 $3.00). 리포트: `out/quant-canon-report-2026-12-27.md` · 결과: `out/quant-canon-results.json`.
+
 ## 5. 테스트
-`npm test` → 71개 테스트(감사·지표·룩어헤드·체결·국면·워크포워드·몬테카를로·등급·레드팀·페이퍼·Arena 예산·E2E·QuantStats/Optuna 브리지). Python 브리지는 해당 패키지가 없으면 자동 skip.
+`npm test` → 82개 테스트(감사·지표·룩어헤드·체결·국면·워크포워드·몬테카를로·등급·레드팀·페이퍼·Arena 예산·E2E·QuantStats/Optuna 브리지·정통 원형 12개 11개). Python 브리지는 해당 패키지가 없으면 자동 skip.
 
 ## 6. 정기 실행
 템플릿: [`github-actions/strategy-lab-evolve.yml`](./github-actions/strategy-lab-evolve.yml) — 주 1회(일요일 21:00 KST = 12:00 UTC) + 수동 dispatch.
