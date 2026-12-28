@@ -93,5 +93,17 @@ npx wrangler deploy
 - **OSS 장착·레드팀**: `wilson-interval@6.0.1`(MIT) + 기존 `simple-statistics`(ISC)·`trading-signals`(MIT) ADX/EMA → [`docs/fvg-oss-skills.md`](docs/fvg-oss-skills.md). Arena 상위모델(`claude-opus-5-6`·`gpt-6.3-astra`) 3라운드 감사·레드팀·검증 기록은 `strategy-lab/out/fvg-16kst-v2/`.
 - **테스트**: `node --test tests/fvg-report-v2.test.mjs tests/engine-guard.test.mjs` (47), `workers/yt-strategy-extractor: npm test` (245), Playwright 390px `tests/fvg-report-ui.spec.mjs` (1) · `tests/alert-item-nav.spec.mjs` (2). 실데이터 dry-run: `node strategy-lab/scripts/fvg-dryrun.mjs`(LIVE KV·텔레그램·Gemini 무변경).
 
+## (v22.7) 📊 보유종목 ‘결과보기’ 버튼(반짝임) + 정밀 재분석 결과 모달
+- **보유 카드 버튼**: 포트폴리오 보유종목 카드(`#pfHoldingsList .pf-item`)에 **`[🔍 정밀 재분석] [📊 결과보기] [삭제]`** 순서로 버튼을 배치합니다(390px에서 자연스럽게 줄바꿈, 가로 넘침 없음).
+  - 결과 없음: `📊 결과보기`가 흐린 점선 상태(`aria-disabled`)로 표시되고, 탭하면 앱 안의 토스트로 `먼저 ‘정밀 재분석’을 실행해 주세요`를 안내합니다(dead click 없음).
+  - `🔍 정밀 재분석` 실행 중: 해당 카드 버튼이 **`⏳ 분석 중…`**(disabled·스피너)로 바뀌어 중복 탭을 막고 진행 상황을 즉시 보여줍니다. 카드에서 실행할 때는 정밀진단 섹션으로 강제 자동 스크롤하지 않습니다.
+  - 완료: 결과를 보유 ID 기준 `localStorage`(`yt_portfolio_reanalyze_results_v1`)에 `analyzedAt`·`isNew: true`와 함께 저장하고, **`✨ 결과보기` + `NEW` 배지**가 `@keyframes resultSparkle` 반짝임으로 빛납니다(`prefers-reduced-motion: reduce`에서는 애니메이션 정지).
+  - API 실패: 성공으로 속이지 않고 오류 사유를 저장해 **`⚠️ 결과보기` + `오류` 배지**로 표시하며, 모달에서 사유와 `[🔄 다시 분석]`을 제공합니다.
+- **결과보기 모달**(`#pfReBackdrop`, 바텀시트/모달): 종목명·코드·분석 시각(KST), 평단·수량·분석 시점 평가손익, 매칭된 최적 매매법(점수·등급·판정·매수밴드·1차 목표·최종 익절·손절·R:R·충족 조건·주의 리스크·전략 요약·2·3위 추천), 기술적 지표 요약(이동평균·RSI·MACD·ADX·볼린저·거래량·VWAP·지지/저항·ATR·수급·진단), 미국 금융 이벤트 민감도를 실제 저장 결과로 표시합니다. `[🔄 다시 분석]`, `[🎯 정밀진단 섹션으로 이동]`, `[닫기]` 버튼과 배경·Escape 닫기를 지원합니다.
+- **NEW 해제**: 결과를 한 번 열람하면 `isNew: false`로 바꿔 반짝임을 멈추지만 버튼은 밝은 활성 상태로 유지되어 언제든 다시 열 수 있습니다(새로고침 후에도 저장 결과 유지).
+- **빈 괄호 수정**: 티커·코드가 없는 보유종목 이름의 빈 괄호 `에이치브이엠 ()`를 숨깁니다.
+- **안전성**: 모든 모달 문자열은 `textContent`/DOM API로만 렌더링(XSS 차단), `confirm()`/`prompt()` 미사용, 거래 로직·PIN·텔레그램 시크릿 무변경.
+- **테스트**: `tests/portfolio-reanalyze-result.spec.mjs`(Playwright 390px 1개 — 빈 괄호 숨김·버튼 순서·빈 상태 토스트·⏳ 분석 중·NEW 반짝임·모달 내용·isNew 해제·재열람·새로고침 유지·오류/재시도·XSS 0·가로 넘침 0·콘솔/페이지 에러 0). 실행: `node --test tests/portfolio-reanalyze-result.spec.mjs`
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
