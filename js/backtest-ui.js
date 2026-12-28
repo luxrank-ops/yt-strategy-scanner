@@ -147,16 +147,16 @@
     if ($('btVerdictBox')) $('btVerdictBox').textContent = '🔬 ' + m.verdict;
     if ($('btKpiWin')) {
       $('btKpiWin').textContent = m.winRatePct + '% (' + m.wins + '승 ' + m.losses + '패)';
-      $('btKpiWin').style.color = m.winRatePct >= 50 ? '#34d399' : '#f87171';
+      $('btKpiWin').style.color = m.winRatePct >= 50 ? 'var(--fg-green)' : 'var(--fg-red)';
     }
     if ($('btKpiRet')) {
       $('btKpiRet').textContent = (m.totalReturnPct >= 0 ? '+' : '') + m.totalReturnPct + '%';
-      $('btKpiRet').style.color = m.totalReturnPct >= 0 ? '#34d399' : '#f87171';
+      $('btKpiRet').style.color = m.totalReturnPct >= 0 ? 'var(--fg-green)' : 'var(--fg-red)';
     }
     if ($('btKpiMdd')) $('btKpiMdd').textContent = m.maxDrawdownPct + '%';
     if ($('btKpiPf')) {
       $('btKpiPf').textContent = m.profitFactor + 'x';
-      $('btKpiPf').style.color = m.profitFactor >= 1.25 ? '#34d399' : (m.profitFactor >= 1.0 ? '#fbbf24' : '#f87171');
+      $('btKpiPf').style.color = m.profitFactor >= 1.25 ? 'var(--fg-green)' : (m.profitFactor >= 1.0 ? 'var(--fg-amber)' : 'var(--fg-red)');
     }
     if ($('btKpiSharpe')) $('btKpiSharpe').textContent = String(m.sharpeRatio);
     if ($('btKpiSortino')) $('btKpiSortino').textContent = m.sortinoRatio != null ? String(m.sortinoRatio) : '-';
@@ -202,12 +202,12 @@
     if (banner && bTitle && bSub) {
       if (m.winRatePct < 50 || m.profitFactor < 1.2) {
         banner.style.borderColor = 'rgba(251, 191, 36, 0.72)';
-        bTitle.style.color = '#fde68a';
+        bTitle.style.color = 'var(--fg-goldsoft)';
         bTitle.textContent = '🚨 현재 승률 ' + m.winRatePct + '% (50% 미만) — 지금 [승률 50%+ 자동 업그레이드 연구]로 보강해 보세요!';
         bSub.textContent = '하락장 진입·고정 손절 털림을 제거하는 36개 퀀트 조합을 자동 탐색해 Walk-Forward 미공개 구간(OOS)까지 검증합니다.';
       } else {
         banner.style.borderColor = 'rgba(52, 211, 153, 0.55)';
-        bTitle.style.color = '#6ee7b7';
+        bTitle.style.color = 'var(--fg-mint)';
         bTitle.textContent = '✅ 현재 승률 ' + m.winRatePct + '% 달성! 더 안정적인 상위 업그레이드 조건을 탐색할 수 있습니다.';
         bSub.textContent = '60일선 상승 레짐 · 양봉 확인 · ATR 동적 손절 · 50% 분할익절+본절 보호 조합을 Walk-Forward로 추가 검증합니다.';
       }
@@ -253,7 +253,7 @@
     if (diagBox) {
       diagBox.innerHTML = '';
       var h = document.createElement('div');
-      h.style.cssText = 'font-weight:800;font-size:12.5px;color:#fca5a5;margin-bottom:4px;';
+      h.style.cssText = 'font-weight:800;font-size:12.5px;color:var(--fg-rose);margin-bottom:4px;';
       h.textContent = '🔎 기존 매매법 패배 원인 실측 진단 (승률 ' + data.baseline.metrics.winRatePct + '% · PF ' + data.baseline.metrics.profitFactor + 'x · 손절 비율 ' + (data.baseline.metrics.stopLossRatePct || 0) + '%)';
       diagBox.appendChild(h);
       var ul = document.createElement('ul');
@@ -289,7 +289,7 @@
       var gatePill = document.createElement('span');
       gatePill.className = 'conf-pill';
       gatePill.style.background = cand.allGatesPassed ? 'rgba(16,185,129,0.2)' : 'rgba(245,158,11,0.2)';
-      gatePill.style.color = cand.allGatesPassed ? '#6ee7b7' : '#fde68a';
+      gatePill.style.color = cand.allGatesPassed ? 'var(--fg-mint)' : 'var(--fg-goldsoft)';
       gatePill.textContent = cand.allGatesPassed ? '✅ 4대 과적합 관문 통과' : '⚠️ 조건부 최선안 (표본/관문 일부 주의)';
       top.appendChild(ttl);
       top.appendChild(gatePill);
@@ -317,10 +317,10 @@
       }
 
       var wd = cand.delta.winRatePct;
-      addMetricBox('승률 변화', baseM.winRatePct + '% → ' + cand.metrics.winRatePct + '% (' + (wd >= 0 ? '+' : '') + wd + '%p)', cand.metrics.winRatePct >= 50 ? '#34d399' : '#fbbf24');
-      addMetricBox('수익팩터 (PF)', baseM.profitFactor + 'x → ' + cand.metrics.profitFactor + 'x', cand.metrics.profitFactor >= 1.25 ? '#34d399' : '#fbbf24');
-      addMetricBox('누적 수익률 / MDD', (cand.metrics.totalReturnPct >= 0 ? '+' : '') + cand.metrics.totalReturnPct + '% / ' + cand.metrics.maxDrawdownPct + '%', cand.metrics.totalReturnPct >= 0 ? '#34d399' : '#f87171');
-      addMetricBox('Walk-Forward OOS (미공개 뒤35%)', '승률 ' + cand.walkForward.outOfSample.winRatePct + '% · PF ' + cand.walkForward.outOfSample.profitFactor + 'x (' + cand.walkForward.outOfSample.trades + '회)', cand.walkForward.outOfSample.winRatePct >= 50 ? '#38bdf8' : '#fbbf24');
+      addMetricBox('승률 변화', baseM.winRatePct + '% → ' + cand.metrics.winRatePct + '% (' + (wd >= 0 ? '+' : '') + wd + '%p)', cand.metrics.winRatePct >= 50 ? 'var(--fg-green)' : 'var(--fg-amber)');
+      addMetricBox('수익팩터 (PF)', baseM.profitFactor + 'x → ' + cand.metrics.profitFactor + 'x', cand.metrics.profitFactor >= 1.25 ? 'var(--fg-green)' : 'var(--fg-amber)');
+      addMetricBox('누적 수익률 / MDD', (cand.metrics.totalReturnPct >= 0 ? '+' : '') + cand.metrics.totalReturnPct + '% / ' + cand.metrics.maxDrawdownPct + '%', cand.metrics.totalReturnPct >= 0 ? 'var(--fg-green)' : 'var(--fg-red)');
+      addMetricBox('Walk-Forward OOS (미공개 뒤35%)', '승률 ' + cand.walkForward.outOfSample.winRatePct + '% · PF ' + cand.walkForward.outOfSample.profitFactor + 'x (' + cand.walkForward.outOfSample.trades + '회)', cand.walkForward.outOfSample.winRatePct >= 50 ? 'var(--fg-blue)' : 'var(--fg-amber)');
       card.appendChild(grid);
 
       /* 장착된 퀀트 보호막 칩 */

@@ -60,10 +60,10 @@
   }
 
   function badgeColors(badge) {
-    if (badge === '검증 후보') return { bg: 'rgba(16,185,129,0.22)', fg: '#6ee7b7', bd: 'rgba(52,211,153,0.6)' };
-    if (badge === '소표본 참고') return { bg: 'rgba(251,191,36,0.18)', fg: '#fcd34d', bd: 'rgba(251,191,36,0.5)' };
-    if (badge === '우위 없음') return { bg: 'rgba(248,113,113,0.16)', fg: '#fca5a5', bd: 'rgba(248,113,113,0.45)' };
-    return { bg: 'rgba(148,163,184,0.16)', fg: '#cbd5e1', bd: 'rgba(148,163,184,0.4)' };
+    if (badge === '검증 후보') return { bg: 'rgba(16,185,129,0.22)', fg: 'var(--fg-mint)', bd: 'rgba(52,211,153,0.6)' };
+    if (badge === '소표본 참고') return { bg: 'rgba(251,191,36,0.18)', fg: 'var(--fg-gold)', bd: 'rgba(251,191,36,0.5)' };
+    if (badge === '우위 없음') return { bg: 'rgba(248,113,113,0.16)', fg: 'var(--fg-rose)', bd: 'rgba(248,113,113,0.45)' };
+    return { bg: 'rgba(148,163,184,0.16)', fg: 'var(--fg-slate2)', bd: 'rgba(148,163,184,0.4)' };
   }
 
   function changeMeta(changeStatus) {
@@ -194,6 +194,7 @@
         var k = document.createElement('span');
         k.textContent = r[0];
         var v = document.createElement('strong');
+        // #fvgChartHud 는 다크/라이트 모두 짙은 배경(rgba(11,17,32,.88))이므로 밝은 색을 유지한다
         v.style.color = r[2] ? '#34d399' : '#fbbf24';
         v.textContent = r[1];
         line.appendChild(k);
@@ -389,14 +390,14 @@
     nameEl.textContent = (it.name || '') + ' (' + (it.code || '') + ') · ' + fmtMoney(it.price, mkt) + ' (' + (it.changePct >= 0 ? '+' : '') + (it.changePct != null ? it.changePct : 0) + '%)';
     left.appendChild(nameEl);
 
-    addPill(left, '일봉', 'background:rgba(99,102,241,0.2);color:#c7d2fe;border:1px solid rgba(129,140,248,0.4);font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;');
+    addPill(left, '일봉', 'background:rgba(99,102,241,0.2);color:var(--fg-indigosoft);border:1px solid rgba(129,140,248,0.4);font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;');
 
     var tierVal = it.qualityTier || it.tier || '-';
-    var tierCol = tierVal === 'A' ? '#6ee7b7' : (tierVal === 'B' ? '#7dd3fc' : (tierVal === 'C' ? '#fcd34d' : '#cbd5e1'));
+    var tierCol = tierVal === 'A' ? 'var(--fg-mint)' : (tierVal === 'B' ? 'var(--fg-sky)' : (tierVal === 'C' ? 'var(--fg-gold)' : 'var(--fg-slate2)'));
     addPill(left, '등급 ' + tierVal + (it.score != null ? ' · 구조점수 ' + it.score : ''), 'color:' + tierCol + ';');
 
     var cm = changeMeta(it.changeStatus);
-    if (cm) addPill(left, cm[0] + ' ' + cm[1], 'background:rgba(56,189,248,0.14);color:#bae6fd;font-size:10px;');
+    if (cm) addPill(left, cm[0] + ' ' + cm[1], 'background:rgba(56,189,248,0.14);color:var(--fg-cyansoft);font-size:10px;');
 
     if (it.newsCheck && it.newsCheck.badge) {
       var nb = document.createElement('span');
@@ -409,7 +410,7 @@
     statusBadge.className = 'conf-pill';
     var stActive = it.status === 'RETEST_NOW' || it.status === 'LIMIT_WAITING';
     statusBadge.style.background = it.status === 'RETEST_NOW' ? 'rgba(16,185,129,0.22)' : (it.status === 'LIMIT_WAITING' ? 'rgba(56,189,248,0.18)' : 'rgba(248,113,113,0.18)');
-    statusBadge.style.color = it.status === 'RETEST_NOW' ? '#6ee7b7' : (it.status === 'LIMIT_WAITING' ? '#7dd3fc' : '#fca5a5');
+    statusBadge.style.color = it.status === 'RETEST_NOW' ? 'var(--fg-mint)' : (it.status === 'LIMIT_WAITING' ? 'var(--fg-sky)' : 'var(--fg-rose)');
     statusBadge.textContent = it.statusLabel || it.status || '';
     top.appendChild(left);
     top.appendChild(statusBadge);
@@ -512,17 +513,17 @@
       b.appendChild(ke); b.appendChild(ve);
       grid.appendChild(b);
     }
-    addP(pGrid, '50% Midpoint 지정가', fmtMoney(p.entryMidpoint, mkt) + ' (괴리 ' + (it.fvgBox && it.fvgBox.distToMidPct >= 0 ? '+' : '') + (it.fvgBox ? it.fvgBox.distToMidPct : 0) + '%)', '#38bdf8');
-    addP(pGrid, 'SL 종가 손절 (ATR 버퍼)', fmtMoney(p.stopLoss, mkt) + ' (-' + (p.riskPct != null ? p.riskPct : '-') + '%)', '#f87171');
-    addP(pGrid, '1차 50% 분할·본절 (0.9R)', fmtMoney(p.tp1Split, mkt), '#fbbf24');
-    addP(pGrid, '최종 2.0R 고정 익절', fmtMoney(p.tp2Final, mkt) + ' (+' + (p.rewardPct != null ? p.rewardPct : '-') + '%)', '#34d399');
+    addP(pGrid, '50% Midpoint 지정가', fmtMoney(p.entryMidpoint, mkt) + ' (괴리 ' + (it.fvgBox && it.fvgBox.distToMidPct >= 0 ? '+' : '') + (it.fvgBox ? it.fvgBox.distToMidPct : 0) + '%)', 'var(--fg-blue)');
+    addP(pGrid, 'SL 종가 손절 (ATR 버퍼)', fmtMoney(p.stopLoss, mkt) + ' (-' + (p.riskPct != null ? p.riskPct : '-') + '%)', 'var(--fg-red)');
+    addP(pGrid, '1차 50% 분할·본절 (0.9R)', fmtMoney(p.tp1Split, mkt), 'var(--fg-amber)');
+    addP(pGrid, '최종 2.0R 고정 익절', fmtMoney(p.tp2Final, mkt) + ' (+' + (p.rewardPct != null ? p.rewardPct : '-') + '%)', 'var(--fg-green)');
     card.appendChild(pGrid);
 
     var v2Grid = document.createElement('div');
     v2Grid.className = 'sa-ind-grid';
     v2Grid.style.marginBottom = '8px';
-    addP(v2Grid, '비용 후 R:R (1.45R 구조)', p.rrAfterCost != null ? ('1 : ' + p.rrAfterCost) : '-', '#a5b4fc');
-    addP(v2Grid, '비용 후 손익분기(이론)', p.breakEvenWinRatePct != null ? (p.breakEvenWinRatePct + '%') : '-', '#a5b4fc');
+    addP(v2Grid, '비용 후 R:R (1.45R 구조)', p.rrAfterCost != null ? ('1 : ' + p.rrAfterCost) : '-', 'var(--fg-indigo)');
+    addP(v2Grid, '비용 후 손익분기(이론)', p.breakEvenWinRatePct != null ? (p.breakEvenWinRatePct + '%') : '-', 'var(--fg-indigo)');
     addP(v2Grid, 'ATR 거리 (지정가/손절)', (p.distToMidAtr != null ? p.distToMidAtr : '-') + ' / ' + (p.stopAtr != null ? p.stopAtr : '-') + ' ATR');
     addP(v2Grid, '왕복 비용', (p.costPct != null ? p.costPct : (mkt === 'US' ? 0.23 : 0.41)) + '% (' + mkt + ')');
     card.appendChild(v2Grid);
@@ -530,14 +531,14 @@
     if (it.invalidationText) {
       var inv = document.createElement('p');
       inv.className = 'field-hint';
-      inv.style.cssText = 'margin-bottom:4px;color:#fca5a5;';
+      inv.style.cssText = 'margin-bottom:4px;color:var(--fg-rose);';
       inv.textContent = '⛔ 무효화 조건: ' + it.invalidationText;
       card.appendChild(inv);
     }
     if (it.counterpoint) {
       var cp = document.createElement('p');
       cp.className = 'field-hint';
-      cp.style.cssText = 'margin-bottom:6px;color:#fcd34d;';
+      cp.style.cssText = 'margin-bottom:6px;color:var(--fg-gold);';
       cp.textContent = '⚠️ 반론: ' + it.counterpoint;
       card.appendChild(cp);
     }
@@ -822,7 +823,7 @@
         box.innerHTML = '';
 
         var h = document.createElement('div');
-        h.style.cssText = 'font-weight:800;font-size:13px;color:#6ee7b7;margin-bottom:8px;';
+        h.style.cssText = 'font-weight:800;font-size:13px;color:var(--fg-mint);margin-bottom:8px;';
         h.textContent = '📊 실제 5년(' + d.testedStocksCount + '종목) 단순 FVG vs 3단계 FVG vs 고도화 FVG Pro 비교 결과 (왕복비용 반영)';
         box.appendChild(h);
 
