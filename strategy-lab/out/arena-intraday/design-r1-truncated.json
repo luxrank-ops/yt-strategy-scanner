@@ -1,0 +1,46 @@
+{
+ "generatedAt": "2026-12-27T13:05:17.450Z",
+ "mode": "design",
+ "models": [
+  "claude-opus-5-6",
+  "gpt-6.3-astra"
+ ],
+ "runId": "intraday-mtf-2026-12-27",
+ "promptChars": 7215,
+ "arenaCalls": [
+  {
+   "model": "claude-opus-5-6",
+   "tag": "intraday-mtf-design",
+   "costUsd": 0.08079599999999999,
+   "finishReason": "length",
+   "at": "2026-12-27T13:04:47.440Z",
+   "contentChars": 0,
+   "parseError": "JSON 없음: "
+  },
+  {
+   "model": "gpt-6.3-astra",
+   "tag": "intraday-mtf-design",
+   "costUsd": 0.142104,
+   "finishReason": "length",
+   "at": "2026-12-27T13:05:17.450Z",
+   "contentChars": 5689,
+   "parseError": "Unterminated string in JSON at position 5689 (line 211 column 21)"
+  }
+ ],
+ "stopped": null,
+ "responses": [
+  {
+   "model": "claude-opus-5-6",
+   "parsed": null,
+   "parseError": "JSON 없음: ",
+   "raw": ""
+  },
+  {
+   "model": "gpt-6.3-astra",
+   "parsed": null,
+   "parseError": "Unterminated string in JSON at position 5689 (line 211 column 21)",
+   "raw": "{\n  \"params\": {\n    \"S5-1\": {\n      \"emaFast\": 9,\n      \"emaSlow\": 21,\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.15,\n      \"volRatio\": 1.3,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.5,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6,\n      \"aboveVwap\": true\n    },\n    \"S5-2\": {\n      \"breakoutLookback\": 12,\n      \"retestTolPct\": 0.15,\n      \"structureTolPct\": 0.3,\n      \"volRatio\": 1.2,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.5,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"S15-1\": {\n      \"squeezePctile\": 0.25,\n      \"boxBars\": 8,\n      \"morningEnd\": \"12:00\",\n      \"minBarInDay\": 3,\n      \"volRatio\": 1.2,\n      \"stopPct\": 1,\n      \"targetPct\": 1.8,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 8,\n      \"noEntryFirstBars\": 1,\n      \"noEntryLastBars\": 2\n    },\n    \"S15-2\": {\n      \"orbBars\": 1,\n      \"entryWindowBars\": 8,\n      \"volRatio\": 1.2,\n      \"requireVwapAbove\": true,\n      \"stopMode\": \"orLow\",\n      \"stopPct\": 1.2,\n      \"stopCapPct\": 1.2,\n      \"targetPct\": 1.8,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 12,\n      \"noEntryFirstBars\": 1,\n      \"noEntryLastBars\": 2\n    },\n    \"MTF-1\": {\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.15,\n      \"volRatio\": 1.3,\n      \"requireVwap5\": true,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.5,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"MTF-2\": {\n      \"pullbackLookback\": 3,\n      \"touchPct\": 0.15,\n      \"volRatio\": 1.3,\n      \"requireVwap5\": true,\n      \"stopPct\": 0.8,\n      \"tp1Pct\": 0.9,\n      \"trailPct\": 0.4,\n      \"targetPct\": 1.5,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    },\n    \"MTF-3\": {\n      \"trendMode\": \"SMA50_200\",\n      \"minRet20Pct\": -10,\n      \"minBarsIntoDay\": 3,\n      \"volRatio\": 1.2,\n      \"requireVwapAbove\": true,\n      \"maxDayGainPct\": 3,\n      \"stopPct\": 0.8,\n      \"targetPct\": 1.5,\n      \"tp1Pct\": 0,\n      \"trailPct\": 0,\n      \"maxHoldBars\": 24,\n      \"noEntryFirstBars\": 3,\n      \"noEntryLastBars\": 6\n    }\n  },\n  \"breakevenWinRatePct\": {\n    \"S5-1\": {\n      \"KR\": 52.61,\n      \"US\": 44.78\n    },\n    \"S5-2\": {\n      \"KR\": 52.61,\n      \"US\": 44.78\n    },\n    \"S15-1\": {\n      \"KR\": 50.36,\n      \"US\": 43.93\n    },\n    \"S15-2\": {\n      \"KR\": 53.67,\n      \"US\": 47.67\n    },\n    \"MTF-1\": {\n      \"KR\": 52.61,\n      \"US\": 44.78\n    },\n    \"MTF-2\": {\n      \"KR\": 60.5,\n      \"US\": 51.5\n    },\n    \"MTF-3\": {\n      \"KR\": 52.61,\n      \"US\": 44.78\n    }\n  },\n  \"expectedWinRatePct\": {\n    \"S5-1\": null,\n    \"S5-2\": null,\n    \"S15-1\": null,\n    \"S15-2\": null,\n    \"MTF-1\": null,\n    \"MTF-2\": null,\n    \"MTF-3\": null\n  },\n  \"ruleIssues\": [\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"실제 거래 결과와 수익률 분포가 제공되지 않아 전략별 기대승률을 통계적으로 추정할 근거가 없으며 손익분기 승률은 기대승률이 아니다.\",\n      \"fix\": \"expectedWinRatePct는 null로 유지하고 독립 OOS 거래의 비용 후 승률과 거래일 클러스터 신뢰구간을 별도로 산출하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"제시된 수집일·거래일 수·Yahoo API 제공 범위·결측 현황은 원자료가 없어 독립적으로 검증되지 않았다.\",\n      \"fix\": \"원본 응답과 요청 파라미터, 수집시각, 데이터 해시, 종목별 실제 거래일 수 및 결측률을 저장해 데이터 재현성을 확보하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"현재 선정된 대형주·인기 성장주·ETF 16종목은 사후 선정 및 생존편향 가능성이 있고 시장 전체를 대표하지 않는다.\",\n      \"fix\": \"표본 시작 전에 확정된 종목 목록임을 입증하거나 당시 시점의 편입·상장폐지 이력을 포함하는 유니버스를 사용하고 그렇지 않으면 결론을 해당 16종목에만 한정하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"US의 SPY·QQQ와 대형 기술주, KR의 반도체·바이오 종목은 공통 위험요인에 노출되므로 종목별 거래를 독립 표본으로 볼 수 없다.\",\n      \"fix\": \"날짜별 동시 거래를 묶어 재표집하고 시장·섹터·종목별 손익 집중도 및 동시 익스포저를 보고하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"KR 15:00~15:30 전체를 종가 동시호가로 설명한 것은 통상적인 KRX 정규장 구조와 불일치하며 15:00 종료 데이터는 정상적인 장 후반 연속매매 일부도 누락할 수 있다.\",\n      \"fix\": \"거래소별 실제 세션과 Yahoo 관측 가능 세션을 분리하고 KR 전략을 15:00 이전 청산으로 명시하여 정규장 전체 전략으로 해석하지 마라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"당일 마지막으로 관측된 봉을 사후적으로 찾아 종가 청산하거나 진입금지 구간을 계산하면 피드 중단과 결측 시 미래 데이터 가용성을 참조하게 된다.\",\n      \"fix\": \"사전 공지된 거래소 캘린더와 고정 데이터 종료시각으로 청산 및 진입금지 시각을 결정하고 예정 청산봉이 없으면 미체결 예외로 기록하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"당일 마지막 봉 종가를 확인한 뒤 동일 종가에 무조건 청산하는 것은 사전에 제출 가능한 주문이 없는 한 실행 불가능한 체결 가정이다.\",\n      \"fix\": \"예정 종료 한 봉 전까지 결정된 청산 주문을 다음 봉 시가에 체결하거나 사전 제출한 종가 주문의 실제 체결 가능성을 별도 모델링하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"maxHoldBars 도달 봉의 종가 청산은 보유시간 자체는 사전에 알 수 있지만 해당 종가 체결을 보장하지 않는다.\",\n      \"fix\": \"진입봉을 보유 1봉으로 정의하고 예약 시간청산 또는 다음 봉 시가 체결 중 하나를 모든 전략에 일관되게 적용하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"noEntryFirstBars와 noEntryLastBars를 신호봉 기준으로 적용하면 실제 다음 봉 진입이 금지 시간에 들어가거나 다음 거래일로 넘어갈 수 있다.\",\n      \"fix\": \"진입금지는 실제 체결 예정 봉의 거래소 현지시각과 세션 인덱스로 재검증하고 동일 세션의 다음 봉이 없으면 주문을 취소하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"누락된 분봉을 제거한 배열에서 단순히 i+1을 사용하면 수십 분 뒤의 시가가 정상적인 다음 봉 시가로 처리될 수 있다.\",\n      \"fix\": \"다음 봉 타임스탬프가 정확히 한 주기 뒤이며 동일 세션인지 확인하고 불연속 구간을 가로지르는 주문을 취소하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"blocking\",\n      \"finding\": \"보유 중 분봉이 누락되면 해당 구간의 손절·목표 터치 여부를 알 수 없고 정상 보유로 처리할 경우 손실을 과소평가할 수 있다.\",\n      \"fix\": \"보유 중 결측 거래를 별도 불확실 거래로 표시하고 정상 결과와 보수적 손실 시나리오 및 결측 제외 결과를 함께 보고하라.\"\n    },\n    {\n      \"strategy\": \"ALL\",\n      \"severity\": \"warning\",\n      \"finding\": \"종가"
+  }
+ ],
+ "normalized": {}
+}
