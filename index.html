@@ -1472,6 +1472,31 @@
       --indigo-soft: rgba(129, 140, 248, 0.16);
       --red: #f87171;
       --red-soft: rgba(248, 113, 113, 0.16);
+      /* v22.9: JS 인라인 스타일용 의미 색상 토큰(다크) — 라이트 모드에서 대비 확보된 색으로 자동 치환 */
+      --fg-blue: #38bdf8;
+      --fg-blue2: #60a5fa;
+      --fg-red: #f87171;
+      --fg-amber: #fbbf24;
+      --fg-green: #34d399;
+      --fg-indigo: #a5b4fc;
+      --fg-orange: #fb923c;
+      --fg-sky: #7dd3fc;
+      --fg-mint: #6ee7b7;
+      --fg-rose: #fca5a5;
+      --fg-gold: #fcd34d;
+      --fg-goldsoft: #fde68a;
+      --fg-lime: #86efac;
+      --fg-purple: #c084fc;
+      --fg-violet: #a78bfa;
+      --fg-violet2: #c4b5fd;
+      --fg-pink: #f472b6;
+      --fg-cyansoft: #bae6fd;
+      --fg-indigosoft: #c7d2fe;
+      --fg-yellow: #fde047;
+      --fg-slate: #94a3b8;
+      --fg-slate2: #cbd5e1;
+      --fg-slate3: #e2e8f0;
+      --fg-paper: #f1f5f9;
       --card-shadow: 0 14px 36px rgba(2, 6, 23, 0.48), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
       --card-bg: linear-gradient(180deg, rgba(17, 27, 48, 0.96), rgba(11, 18, 34, 0.98));
       --topbar-bg: rgba(8, 12, 22, 0.92);
@@ -1492,18 +1517,43 @@
       --text-0: #0f172a;
       --text-1: #1e293b;
       --text-2: #475569;
-      --text-3: #64748b;
+      --text-3: #556274;
       --accent: #059669;
       --accent-bright: #047857;
       --accent-soft: rgba(5, 150, 105, 0.11);
-      --blue: #0284c7;
+      --blue: #0369a1;
       --blue-soft: rgba(2, 132, 199, 0.11);
-      --amber: #d97706;
+      --amber: #92400e;
       --amber-soft: rgba(217, 119, 6, 0.11);
       --indigo: #4f46e5;
       --indigo-soft: rgba(79, 70, 229, 0.11);
-      --red: #dc2626;
+      --red: #b91c1c;
       --red-soft: rgba(220, 38, 38, 0.10);
+      /* v22.9: JS 인라인 스타일용 의미 색상 토큰(라이트) — WCAG AA(4.5:1) 이상 확보 */
+      --fg-blue: #0369a1;
+      --fg-blue2: #1d4ed8;
+      --fg-red: #b91c1c;
+      --fg-amber: #b45309;
+      --fg-green: #047857;
+      --fg-indigo: #3730a3;
+      --fg-orange: #c2410c;
+      --fg-sky: #075985;
+      --fg-mint: #065f46;
+      --fg-rose: #b91c1c;
+      --fg-gold: #92400e;
+      --fg-goldsoft: #92400e;
+      --fg-lime: #166534;
+      --fg-purple: #6b21a8;
+      --fg-violet: #5b21b6;
+      --fg-violet2: #5b21b6;
+      --fg-pink: #9d174d;
+      --fg-cyansoft: #075985;
+      --fg-indigosoft: #3730a3;
+      --fg-yellow: #854d0e;
+      --fg-slate: #475569;
+      --fg-slate2: #334155;
+      --fg-slate3: #334155;
+      --fg-paper: #1e293b;
       --card-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);
       --card-bg: #ffffff;
       --topbar-bg: rgba(255, 255, 255, 0.94);
@@ -2212,7 +2262,7 @@
       color: #f8fafc;
       border-color: rgba(15, 23, 42, 0.2);
     }
-    .di-sep { color: rgba(255, 255, 255, 0.24); }
+    .di-sep { color: rgba(255, 255, 255, 0.56); }
     .di-live-dot {
       width: 7px;
       height: 7px;
@@ -2920,7 +2970,7 @@
     .rj-badge { font-size: 9.5px; font-weight: 900; line-height: 1.2; padding: 1px 5px; border-radius: 999px; letter-spacing: 0.02em; white-space: nowrap; }
     .rj-badge.hidden { display: none !important; }
     .rj-new-badge { background: #10b981; color: #03130c; }
-    .rj-err-badge { background: #ef4444; color: #fff; }
+    .rj-err-badge { background: #b91c1c; color: #fff; }
     .rj-flash { outline: 2px solid rgba(52, 211, 153, 0.85); outline-offset: 2px; animation: rjFlash 1.8s ease-out 1; }
     @keyframes rjFlash {
       0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.7); }
@@ -2942,6 +2992,113 @@
     html[data-theme="light"] .rj-btn.is-ready { color: #065f46; background: #ecfdf5; }
     html[data-theme="light"] .rj-btn.is-new { color: #03130c; }
     html[data-theme="light"] .rj-btn.is-error { color: #991b1b; background: #fef2f2; }
+
+    /* ==========================================================================
+       v22.9 라이트 모드 WCAG AA 대비 전수 보정 (2026-12-28)
+       - 가시 텍스트 4.5:1 이상(큰 글자 3:1), 아이콘 3:1. 다크 모드 규칙은 별도 명시 외 불변.
+       ========================================================================== */
+    html[data-theme="light"] .btn-primary,
+    html[data-theme="light"] .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #34d399, #10b981);
+      border-color: rgba(4, 120, 87, 0.55);
+      color: #03150e;
+      text-shadow: none;
+    }
+    html[data-theme="light"] .btn-primary:active:not(:disabled) {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: #03150e;
+    }
+    html[data-theme="dark"] .btn-primary,
+    html[data-theme="dark"] .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #047857, #065f46);
+      color: #ffffff;
+    }
+    html[data-theme="light"] .btn:disabled { opacity: 0.82; }
+
+    /* 상단 상태 캡슐(라이트에서도 짙은 배경 유지) 내부 글자 */
+    html[data-theme="light"] .dynamic-island #diFxVal { color: #7dd3fc !important; }
+    html[data-theme="light"] .dynamic-island #diKillVal { color: #fde68a !important; }
+    html[data-theme="light"] .dynamic-island .di-sep { color: rgba(255, 255, 255, 0.56); }
+    html[data-theme="light"] .health-badge .h-state { opacity: 1; }
+
+    /* 상태 배지 */
+    html[data-theme="light"] .health-badge.ok { color: #065f46; }
+    html[data-theme="light"] .health-badge.warn,
+    html[data-theme="light"] .health-badge.wait { color: #92400e; }
+    html[data-theme="light"] .install-btn {
+      background: linear-gradient(135deg, #047857, #075985) !important;
+      color: #ffffff !important;
+    }
+
+    /* 섹션 번호 칩 */
+    html[data-theme="light"] .sec-num { color: #065f46; }
+    html[data-theme="light"] .theme-blue .sec-num { color: #075985; }
+    html[data-theme="light"] .theme-amber .sec-num { color: #92400e; }
+    html[data-theme="light"] .theme-indigo .sec-num { color: #3730a3; }
+
+    /* 정밀진단 결과 색상 */
+    html[data-theme="light"] .sa-chg-up { color: #b91c1c; }
+    html[data-theme="light"] .sa-chg-dn { color: #1d4ed8; }
+    html[data-theme="light"] .sa-regime.bull { color: #065f46; }
+    html[data-theme="light"] .sa-regime.rebound { color: #075985; }
+    html[data-theme="light"] .sa-regime.warn { color: #92400e; }
+    html[data-theme="light"] .sa-regime.bear { color: #b91c1c; }
+    html[data-theme="light"] .sa-regime.neutral { color: #334155; }
+    html[data-theme="light"] .ind-macd-up { color: #065f46; }
+    html[data-theme="light"] .grade-chip.active .cnt { color: #065f46; }
+    html[data-theme="light"] .stock-change.down { color: #b91c1c !important; }
+    html[data-theme="light"] .prompt-link { color: #0369a1; }
+    html[data-theme="light"] .disclaimer { color: #556274; }
+
+    /* 결과보기 버튼 상태 */
+    html[data-theme="light"] .rj-btn.is-idle { opacity: 0.82; color: #334155; }
+    html[data-theme="light"] .rj-btn.is-running { color: #075985; background: #e0f2fe; border-color: #0284c7; }
+    html[data-theme="light"] .rj-badge.rj-err-badge { background: #b91c1c; color: #ffffff; }
+    html[data-theme="light"] .pf-result-btn.is-empty { opacity: 0.82; color: #334155; }
+    html[data-theme="light"] .lib-jump-btn.is-empty { opacity: 0.82; color: #334155; }
+
+    /* 알림 모달 이동 배지 */
+    html[data-theme="light"] .alert-item-affordance { color: #065f46; background: #ecfdf5; border-color: rgba(5, 150, 105, 0.45); }
+
+    /* 매매법 메이커 */
+    html[data-theme="light"] .maker-btn-arena { color: #5b21b6; border-color: rgba(109, 40, 217, 0.5); }
+    html[data-theme="light"] .maker-step-label { color: #475569; }
+    html[data-theme="light"] .maker-step.is-done,
+    html[data-theme="light"] .maker-step.is-done .maker-step-label { color: #065f46; }
+    html[data-theme="light"] .maker-step.is-active,
+    html[data-theme="light"] .maker-step.is-active .maker-step-label { color: #075985; }
+    html[data-theme="light"] .maker-pill { background: #f1f5f9; color: #334155; border-color: rgba(15, 23, 42, 0.2); }
+    html[data-theme="light"] .maker-pill.is-ok { color: #065f46; border-color: rgba(5, 150, 105, 0.5); }
+    html[data-theme="light"] .maker-pill.is-warn { color: #b91c1c; border-color: rgba(185, 28, 28, 0.45); }
+    html[data-theme="light"] .maker-pill.is-oos { color: #92400e; border-color: rgba(180, 83, 9, 0.5); }
+    html[data-theme="light"] .maker-pill.is-arena { color: #5b21b6; border-color: rgba(109, 40, 217, 0.45); }
+    html[data-theme="light"] .maker-skill-blocked b,
+    html[data-theme="light"] .maker-rank-reasons { color: #b91c1c; }
+    html[data-theme="light"] .maker-empty { color: #556274; }
+    html[data-theme="light"] .maker-honest-note { color: #92400e; }
+
+    /* FVG 리포트 통계 박스 — JS 인라인 rgba(15,23,42,.35)를 라이트에서는 밝은 표면으로 */
+    html[data-theme="light"] .fvg-stats-box { background: #f1f5f9 !important; border-color: rgba(15, 23, 42, 0.14) !important; color: #334155 !important; }
+    html[data-theme="light"] .fvg-stats-box .field-hint { color: #475569 !important; opacity: 1 !important; }
+    html[data-theme="light"] .fvg-stats-box .conf-pill.fvg-badge { border-color: rgba(15, 23, 42, 0.18) !important; }
+
+    /* 매매 허브 C안: 어두운 카드 배경은 유지하되 카드 위 저대비 보라/분홍 글자만 밝게 */
+    html[data-theme="light"] #thStrategyTypeDesc { color: #f5f3ff !important; }
+    html[data-theme="light"] #thKisModeDesc strong { color: #7dd3fc !important; }
+    html[data-theme="light"] #thDayTradingOptions span[style*="color:#c084fc"] { color: #f5f3ff !important; }
+    html[data-theme="light"] #thDayTradingOptions span[style*="color:#a78bfa"] { color: #ddd6fe !important; }
+    html[data-theme="light"] #thDayTradingOptions span[style*="color:#f472b6"] { color: #fbcfe8 !important; }
+
+    /* 매매법 진화 막대 차트: 라이트에서는 밝은 표면 + 진한 글자로 */
+    html[data-theme="light"] #evoChartWrap svg { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.14) !important; }
+    html[data-theme="light"] #evoChartWrap svg text { fill: #334155 !important; }
+
+    /* 다크 모드 잔여 AA 미달 보정 (회귀 없이 개선) */
+    html[data-theme="dark"] .btn:disabled { opacity: 0.92; }
+    html[data-theme="dark"] .rj-btn.is-idle,
+    html[data-theme="dark"] .pf-result-btn.is-empty,
+    html[data-theme="dark"] .lib-jump-btn.is-empty { opacity: 0.78; }
+    html[data-theme="dark"] .theme-indigo .sec-num { color: #c7d2fe; }
   </style>
   <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -3155,7 +3312,7 @@
 
     <!-- ── 기능 구분선 05: FVG 시장 구조(SMC) 3단계 종목 선정 & 매일 16시 자동 리포트 (v21.0) ── -->
     <div class="app-section-divider first-divider theme-blue" data-app-group="fvg">
-      <span class="sec-num" style="background:linear-gradient(135deg,#6366f1,#10b981);">05</span>
+      <span class="sec-num" style="background:linear-gradient(135deg,#4338ca,#047857);color:#ffffff;">05</span>
       <div class="sec-title-wrap">
         <i data-lucide="candlestick-chart" class="lucide" style="color:#818cf8;"></i>
         <span class="sec-title">FVG 시장 구조(SMC) 종목 선정 &amp; 매일 16시 자동 리포트</span>
@@ -3167,7 +3324,7 @@
     <section class="card" id="fvgSmcCard" data-app-group="fvg" aria-labelledby="fvgSmcTitle">
       <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="step-pill" style="background:rgba(99,102,241,0.2);color:#c7d2fe;border-color:rgba(129,140,248,0.5);">v2.0 · 매일 16:00 KST 자동</span>
+          <span class="step-pill" style="background:rgba(99,102,241,0.2);color:var(--fg-indigosoft);border-color:rgba(129,140,248,0.5);">v2.0 · 매일 16:00 KST 자동</span>
           <h2 class="card-title" id="fvgSmcTitle">🎯 FVG 시장 구조(SMC) 3단계 고도화 종목 선정 &amp; 16시 리포트</h2>
         </div>
         <button type="button" class="btn btn-primary btn-sm hidden" id="btnDownloadFvgPdf">📄 16시 리포트 벡터 PDF 저장</button>
@@ -3726,7 +3883,7 @@
         </div>
         <div class="sa-ind-item">
           <span class="sa-ind-k">자동 배정액 / 총 주수</span>
-          <span class="sa-ind-v" id="thAllocOut" style="color:#34d399;">-</span>
+          <span class="sa-ind-v" id="thAllocOut" style="color:var(--fg-green);">-</span>
         </div>
         <div class="sa-ind-item">
           <span class="sa-ind-k">3차 분할 예상 평단가</span>
@@ -3784,7 +3941,7 @@
             <div id="thKisModeDesc" style="font-size:11px;color:#94a3b8;">원클릭으로 모의투자(VTS)와 실전투자(실주문)를 즉시 전환합니다.</div>
           </div>
           <div class="kis-toggle-btn-group" style="display:inline-flex;background:rgba(30,41,59,0.95);border-radius:8px;padding:3px;border:1px solid rgba(148,163,184,0.3);flex-shrink:0;">
-            <button type="button" id="btnThModePaper" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #0284c7, #0369a1);color:#ffffff;">
+            <button type="button" id="btnThModePaper" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:linear-gradient(135deg, #0369a1, #075985);color:#ffffff;">
               🧪 모의투자 (Paper)
             </button>
             <button type="button" id="btnThModeLive" class="kis-toggle-btn" style="padding:6px 14px;font-size:12px;font-weight:800;border-radius:6px;border:none;cursor:pointer;transition:all 0.2s;background:transparent;color:#94a3b8;">
@@ -4103,7 +4260,7 @@
         <div class="sa-ind-grid">
           <div class="sa-ind-item"><span class="sa-ind-k">승률 (승/패)</span><span class="sa-ind-v" id="btKpiWin">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">복리 누적 수익률</span><span class="sa-ind-v" id="btKpiRet">-</span></div>
-          <div class="sa-ind-item"><span class="sa-ind-k">최대 낙폭 (MDD)</span><span class="sa-ind-v" id="btKpiMdd" style="color:#f87171;">-</span></div>
+          <div class="sa-ind-item"><span class="sa-ind-k">최대 낙폭 (MDD)</span><span class="sa-ind-v" id="btKpiMdd" style="color:var(--fg-red);">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">손익비 (Profit Factor)</span><span class="sa-ind-v" id="btKpiPf">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">샤프지수 (Sharpe)</span><span class="sa-ind-v" id="btKpiSharpe">-</span></div>
           <div class="sa-ind-item"><span class="sa-ind-k">소르티노 (Sortino)</span><span class="sa-ind-v" id="btKpiSortino">-</span></div>
@@ -4116,7 +4273,7 @@
         <div id="btOptBanner" class="d-v3-box" style="border-color:rgba(129,140,248,0.55);background:linear-gradient(135deg, rgba(99,102,241,0.12), rgba(16,185,129,0.08));">
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
             <div>
-              <div style="font-weight:800;font-size:13.5px;color:#c7d2fe;" id="btOptBannerTitle">🧬 승률 50%+ 자동 업그레이드 연구소 (Walk-Forward 과적합 차단)</div>
+              <div style="font-weight:800;font-size:13.5px;color:var(--fg-indigosoft);" id="btOptBannerTitle">🧬 승률 50%+ 자동 업그레이드 연구소 (Walk-Forward 과적합 차단)</div>
               <div class="field-hint" id="btOptBannerSub" style="margin-top:2px;">60일선 상승 레짐 · 양봉 확인 · ATR 동적 손절 · 50% 분할익절+본절 보호 등 36개 퀀트 조합을 탐색해 미공개 구간(OOS)까지 검증합니다.</div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -4132,7 +4289,7 @@
           <div id="btOptStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:8px;"></div>
           <div id="btOptWrap" class="hidden" style="margin-top:10px;display:flex;flex-direction:column;gap:10px;">
             <div id="btOptDiagBox" class="d-v3-box" style="margin:0;border-color:rgba(248,113,113,0.45);"></div>
-            <div id="btOptSummary" class="field-hint" style="font-weight:700;color:#a5b4fc;"></div>
+            <div id="btOptSummary" class="field-hint" style="font-weight:700;color:var(--fg-indigo);"></div>
             <div id="btOptCards" style="display:flex;flex-direction:column;gap:10px;"></div>
           </div>
         </div>
@@ -8309,11 +8466,11 @@
             pb.appendChild(pv);
             pGrid.appendChild(pb);
           }
-          addPlanBox('권장 매수 밴드', fmtPrice(p.buyLow, mkt) + ' ~ ' + fmtPrice(p.buyHigh, mkt), '#34d399');
-          addPlanBox('1차 목표 매도 (+' + p.sellTargetPct + '%)', fmtPrice(p.sellTarget, mkt), '#fb923c');
-          addPlanBox('최종 익절 (+' + p.takeProfitPct + '%)', fmtPrice(p.takeProfit, mkt), '#38bdf8');
-          addPlanBox('손절 기준 (-' + p.stopLossPct + '%)', fmtPrice(p.stopLoss, mkt) + (p.atrStopRef ? ' (ATR ' + fmtPrice(p.atrStopRef, mkt) + ')' : ''), '#f87171');
-          addPlanBox('예상 손익비 (R:R)', p.rr ? ('1 : ' + p.rr) : '-', '#fde68a');
+          addPlanBox('권장 매수 밴드', fmtPrice(p.buyLow, mkt) + ' ~ ' + fmtPrice(p.buyHigh, mkt), 'var(--fg-green)');
+          addPlanBox('1차 목표 매도 (+' + p.sellTargetPct + '%)', fmtPrice(p.sellTarget, mkt), 'var(--fg-orange)');
+          addPlanBox('최종 익절 (+' + p.takeProfitPct + '%)', fmtPrice(p.takeProfit, mkt), 'var(--fg-blue)');
+          addPlanBox('손절 기준 (-' + p.stopLossPct + '%)', fmtPrice(p.stopLoss, mkt) + (p.atrStopRef ? ' (ATR ' + fmtPrice(p.atrStopRef, mkt) + ')' : ''), 'var(--fg-red)');
+          addPlanBox('예상 손익비 (R:R)', p.rr ? ('1 : ' + p.rr) : '-', 'var(--fg-goldsoft)');
           planCard.appendChild(pGrid);
 
           /* 3단계 분할 매수 제안 */
@@ -9490,7 +9647,7 @@
           var amtStr = mkt === 'US'
             ? '$' + pnlAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
             : Math.round(pnlAmt).toLocaleString('ko-KR') + '원';
-          pairs.push(['평가손익(평단 대비)', pfRePct(pnlPct) + ' · ' + amtStr, pnlAmt >= 0 ? '#f87171' : '#60a5fa']);
+          pairs.push(['평가손익(평단 대비)', pfRePct(pnlPct) + ' · ' + amtStr, pnlAmt >= 0 ? 'var(--fg-red)' : 'var(--fg-blue2)']);
         }
         if (item && pfReHasNum(item.targetPrice) && Number(item.targetPrice) > 0) pairs.push(['등록 목표가', pfRePrice(item.targetPrice, mkt)]);
         if (item && pfReHasNum(item.stopLoss) && Number(item.stopLoss) > 0) pairs.push(['등록 손절가', pfRePrice(item.stopLoss, mkt)]);
@@ -9532,11 +9689,11 @@
           }
           var p = best.plan || {};
           mSec.appendChild(pfReKVGrid([
-            ['권장 매수 밴드', pfRePrice(p.buyLow, mkt) + ' ~ ' + pfRePrice(p.buyHigh, mkt), '#34d399'],
-            ['1차 목표 매도' + (pfReHasNum(p.sellTargetPct) ? ' (+' + p.sellTargetPct + '%)' : ''), pfRePrice(p.sellTarget, mkt), '#fb923c'],
-            ['최종 익절' + (pfReHasNum(p.takeProfitPct) ? ' (+' + p.takeProfitPct + '%)' : ''), pfRePrice(p.takeProfit, mkt), '#38bdf8'],
-            ['손절 기준' + (pfReHasNum(p.stopLossPct) ? ' (-' + p.stopLossPct + '%)' : ''), pfRePrice(p.stopLoss, mkt) + (pfReHasNum(p.atrStopRef) ? ' (ATR ' + pfRePrice(p.atrStopRef, mkt) + ')' : ''), '#f87171'],
-            ['예상 손익비 (R:R)', pfReHasNum(p.rr) ? ('1 : ' + p.rr) : '-', '#fde68a']
+            ['권장 매수 밴드', pfRePrice(p.buyLow, mkt) + ' ~ ' + pfRePrice(p.buyHigh, mkt), 'var(--fg-green)'],
+            ['1차 목표 매도' + (pfReHasNum(p.sellTargetPct) ? ' (+' + p.sellTargetPct + '%)' : ''), pfRePrice(p.sellTarget, mkt), 'var(--fg-orange)'],
+            ['최종 익절' + (pfReHasNum(p.takeProfitPct) ? ' (+' + p.takeProfitPct + '%)' : ''), pfRePrice(p.takeProfit, mkt), 'var(--fg-blue)'],
+            ['손절 기준' + (pfReHasNum(p.stopLossPct) ? ' (-' + p.stopLossPct + '%)' : ''), pfRePrice(p.stopLoss, mkt) + (pfReHasNum(p.atrStopRef) ? ' (ATR ' + pfRePrice(p.atrStopRef, mkt) + ')' : ''), 'var(--fg-red)'],
+            ['예상 손익비 (R:R)', pfReHasNum(p.rr) ? ('1 : ' + p.rr) : '-', 'var(--fg-goldsoft)']
           ], 'pf-re-plan-grid'));
           if (best.matchedReasons && best.matchedReasons.length) {
             mSec.appendChild(h('h5', 'pf-re-subhead', '✅ 충족 조건'));
@@ -9715,9 +9872,9 @@
             pGrid.appendChild(b);
           }
           addBox('평단가 → 현재가', fmtPrice(rv.avgPrice, mkt) + ' → ' + fmtPrice(rv.currentPrice, mkt));
-          addBox('평가수익률 / 손익', (rv.pnlPct >= 0 ? '+' : '') + rv.pnlPct + '% (' + fmtPrice(rv.pnlAmount, mkt) + ')', rv.pnlPct >= 0 ? '#f87171' : '#60a5fa');
-          addBox('업그레이드 손절가', fmtPrice(up.stopLoss, mkt) + (up.trailingStop ? ' (트레일링)' : ''), '#f87171');
-          addBox('업그레이드 1차/최종 목표', fmtPrice(up.target1, mkt) + ' / ' + fmtPrice(up.finalTarget, mkt), '#34d399');
+          addBox('평가수익률 / 손익', (rv.pnlPct >= 0 ? '+' : '') + rv.pnlPct + '% (' + fmtPrice(rv.pnlAmount, mkt) + ')', rv.pnlPct >= 0 ? 'var(--fg-red)' : 'var(--fg-blue2)');
+          addBox('업그레이드 손절가', fmtPrice(up.stopLoss, mkt) + (up.trailingStop ? ' (트레일링)' : ''), 'var(--fg-red)');
+          addBox('업그레이드 1차/최종 목표', fmtPrice(up.target1, mkt) + ' / ' + fmtPrice(up.finalTarget, mkt), 'var(--fg-green)');
           card.appendChild(pGrid);
 
           var subInfo = h('p', 'field-hint', '📌 비중·실행 지침: ' + (up.positionAdvice || '-') + (rv.supplyDemand ? (' | 🏛️ 수급: ' + rv.supplyDemand.verdict) : (' | OBV: ' + (rv.indicators?.obvTrend || '중립'))));
@@ -10471,12 +10628,12 @@
         var desc = $('thKisModeDesc');
 
         if (btnPaper) {
-          btnPaper.style.background = !isLive ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+          btnPaper.style.background = !isLive ? 'linear-gradient(135deg, #0369a1, #075985)' : 'transparent';
           btnPaper.style.color = !isLive ? '#ffffff' : '#94a3b8';
           btnPaper.style.boxShadow = !isLive ? '0 0 10px rgba(2, 132, 199, 0.4)' : 'none';
         }
         if (btnLive) {
-          btnLive.style.background = isLive ? 'linear-gradient(135deg, #ef4444, #b91c1c)' : 'transparent';
+          btnLive.style.background = isLive ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'transparent';
           btnLive.style.color = isLive ? '#ffffff' : '#94a3b8';
           btnLive.style.boxShadow = isLive ? '0 0 10px rgba(239, 68, 68, 0.4)' : 'none';
         }
@@ -10605,7 +10762,7 @@
           btnDay.style.color = isDay ? '#ffffff' : '#94a3b8';
         }
         if (btnSwing) {
-          btnSwing.style.background = !isDay ? 'linear-gradient(135deg, #0284c7, #0369a1)' : 'transparent';
+          btnSwing.style.background = !isDay ? 'linear-gradient(135deg, #0369a1, #075985)' : 'transparent';
           btnSwing.style.color = !isDay ? '#ffffff' : '#94a3b8';
         }
         if (titleEl) titleEl.textContent = isDay ? '매매 유형: 단타 (분봉·당일청산)' : '매매 유형: 스윙 (일봉·추세보유)';
