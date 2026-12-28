@@ -95,5 +95,16 @@ npx wrangler deploy
 - **안전성**: 모든 모달 문자열은 `textContent`/DOM API로만 렌더링(XSS 차단), `confirm()`/`prompt()` 미사용, 거래 로직·PIN·텔레그램 시크릿 무변경.
 - **테스트**: `tests/portfolio-reanalyze-result.spec.mjs`(Playwright 390px 1개 — 빈 괄호 숨김·버튼 순서·빈 상태 토스트·⏳ 분석 중·NEW 반짝임·모달 내용·isNew 해제·재열람·새로고침 유지·오류/재시도·XSS 0·가로 넘침 0·콘솔/페이지 에러 0). 실행: `node --test tests/portfolio-reanalyze-result.spec.mjs`
 
+## (v22.8) 📈 보관함 ‘종목이동’ 버튼(반짝임) + 추천 종목 섹션 점프
+- **보관함 카드 버튼**: 저장된 매매법 카드(`#libList .lib-item`)에 **`[불러오기] [바로 스캔] [📈 종목이동] [삭제]`** 순서로 버튼을 배치합니다(390px 자연 줄바꿈, 가로 넘침 없음).
+  - 스캔 전: `📈 종목이동`이 흐린 점선 상태(`aria-disabled`)로 표시되고, 탭하면 토스트 `먼저 ‘바로 스캔’을 실행해 주세요`를 안내합니다(dead click 없음).
+  - `바로 스캔` 실행 중: 해당 카드 버튼이 **`⏳ 스캔 중…`**(disabled)로 바뀌고 보관함 상태 문구·토스트로 진행 상황을 알려줍니다. 종목이동 버튼도 실행 중에는 잠깁니다.
+  - 완료: 전략 ID 기준 `localStorage`(`yt_lib_scan_results_v1`)에 `matchedCount`·`scannedAt`·`topTickers[]`·`isNew: true` 경량 메타를 저장하고, **`📈 종목이동` + `N종목` + `NEW` 배지**가 `@keyframes resultSparkle`·`resultShimmer` 반짝임으로 빛납니다(`prefers-reduced-motion: reduce` 정지). 전략 삭제 시 해당 기록도 정리합니다.
+  - 0건: 반짝임 없이 차분한 앰버 **`0건`** 배지로 정직하게 표시합니다(과장 없음).
+  - 스캔 실패: 성공으로 속이지 않고 오류 사유를 저장해 **`⚠️ 오류`** 배지로 표시하며, 탭하면 저장된 오류 사유를 토스트로 보여줍니다.
+- **종목이동 동작**: `isNew: false`로 바꿔 반짝임을 멈추고(이후에도 밝은 활성 상태 유지), 스캐너 탭으로 전환해 `#step3Card` 추천 종목 카드로 부드럽게 스크롤·펄스 링(`libScanPulse`) 강조 후 `‘매매법명’ 추천 N종목으로 이동했어요` 토스트를 보여줍니다. 이전 세션 저장 결과만 있고 메모리에 없는 경우에는 전략을 다시 불러와 새로 스캔한 뒤 같은 방식으로 이동합니다(빈/다른 전략 결과에 떨어지지 않음).
+- **안전성**: 모든 문자열은 `textContent`/DOM API로만 렌더링(XSS 차단), `confirm()`/`prompt()` 미사용, 거래 로직·PIN·텔레그램 시크릿 무변경.
+- **테스트**: `tests/library-scan-jump.spec.mjs`(Playwright 390px — 버튼 순서·빈 상태 토스트·⏳ 스캔 중·NEW 반짝임·isNew 해제·추천 종목 이동/강조·0건·오류·새로고침 후 재스캔 이동·삭제 시 기록 정리·가로 넘침 0·콘솔/페이지 에러 0). 실행: `node --test tests/library-scan-jump.spec.mjs`
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
