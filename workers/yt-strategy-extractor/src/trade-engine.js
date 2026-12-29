@@ -1298,7 +1298,32 @@ export async function handleKisPositions(request, env, jsonResponse) {
   const closeCutoffReached = kstMinuteOfDay(nowMs) >= cutoffMinute;
   const absStop = Math.abs(stopLossPct);
   const absTake = Math.abs(takeProfitPct);
+  // [v22.18] 실계좌 보유(qty > 0) vs 종료 종목(qty === 0) 엄격 분리 —
+  //  KIS inquire-balance output1 에는 청산 후 0주로 남은 종목도 내려온다.
+  //  그런 종목에 CLOSE_CUTOFF 같은 거짓 청산 신호를 붙이거나 보유·청산 카운트에 넣지 않는다.
   const positions = holdRes.holdings.map((p) => {
+    const holdingKnownZero = p.holdingQty !== null && p.holdingQty <= 0;
+    const sellableKnownZero = p.sellableQty !== null && p.sellableQty <= 0;
+    const isClosed = holdingKnownZero && (sellableKnownZero || p.sellableQty === null);
+    if (isClosed) {
+      return {
+        ...p,
+        action: 'CLOSED',
+        closed: true,
+        exitCheck: {
+          stopLossPct: absStop,
+          takeProfitPct: absTake,
+          closeCutoffKst,
+          stopLossTriggered: false,
+          takeProfitTriggered: false,
+          closeCutoffReached: false,
+          exitReasons: [],
+          exitSignal: 'CLOSED',
+          exitRecommended: false,
+          closed: true,
+        },
+      };
+    }
     const stopLossTriggered = p.avgPrice > 0 && p.pnlPct <= -absStop;
     const takeProfitTriggered = p.avgPrice > 0 && p.pnlPct >= absTake;
     const exitReasons = [];
@@ -1307,6 +1332,8 @@ export async function handleKisPositions(request, env, jsonResponse) {
     if (closeCutoffReached) exitReasons.push('CLOSE_CUTOFF');
     return {
       ...p,
+      action: exitReasons[0] || 'HOLD',
+      closed: false,
       exitCheck: {
         stopLossPct: absStop,
         takeProfitPct: absTake,
@@ -1317,19 +1344,27 @@ export async function handleKisPositions(request, env, jsonResponse) {
         exitReasons,
         exitSignal: exitReasons[0] || 'HOLD',
         exitRecommended: exitReasons.length > 0,
+        closed: false,
       },
     };
   });
-  const totalEvalAmountKrw = positions.reduce((s, p) => s + (Number(p.evalAmountKrw) || 0), 0);
-  const totalPnlAmountKrw = positions.reduce((s, p) => s + (Number(p.pnlAmountKrw) || 0), 0);
+  const openPositions = positions.filter((p) => !p.closed);
+  const closedPositions = positions.filter((p) => p.closed);
+  const exitSignalCount = openPositions.filter((p) => p.exitCheck.exitRecommended).length;
+  const totalEvalAmountKrw = openPositions.reduce((s, p) => s + (Number(p.evalAmountKrw) || 0), 0);
+  const totalPnlAmountKrw = openPositions.reduce((s, p) => s + (Number(p.pnlAmountKrw) || 0), 0);
   return jsonResponse({
     ok: true,
     kis,
     policy: { stopLossPct: absStop, takeProfitPct: absTake, closeCutoffKst, kstNow },
     positions,
+    closedPositions,
     summary: {
-      count: positions.length,
-      exitCandidateCount: positions.filter((p) => p.exitCheck.exitRecommended).length,
+      count: openPositions.length,
+      holdingCount: openPositions.length,
+      closedCount: closedPositions.length,
+      exitCandidateCount: exitSignalCount,
+      exitSignalCount,
       totalEvalAmountKrw,
       totalPnlAmountKrw,
     },

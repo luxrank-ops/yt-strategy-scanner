@@ -1313,21 +1313,117 @@
       flex-direction: column;
       gap: 6px;
     }
-    /* [v22.14] 📡 한투 실계좌 보유종목 자동 연동 패널 (다크·라이트 공통 토큰 사용) */
+    /* [v22.14→v22.18] 📡 한투 실계좌 보유종목 자동 연동 패널 (다크·라이트 공통 토큰 사용)
+       v22.18: 헤더 1줄(제목+새로고침 인라인) · 메타 1줄 · 종료 종목 1줄 카드+[삭제] */
     .kis-pos-panel {
-      margin-top: 10px;
-      padding: 12px 14px;
+      margin-top: 8px;
+      padding: 10px 12px;
       border-radius: 14px;
       border: 1px solid rgba(56, 189, 248, 0.42);
       background: rgba(8, 15, 30, 0.72);
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
-    .kis-pos-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-    .kis-pos-head > div { min-width: 0; }
-    .kis-pos-title { margin: 0; font-size: 14px; font-weight: 800; color: var(--text-0); }
-    .kis-pos-meta { margin-top: 2px; font-size: 11.5px; line-height: 1.45; color: var(--text-2); overflow-wrap: anywhere; }
+    .kis-pos-head { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .kis-pos-title {
+      margin: 0;
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-0);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #btnKisLivePositionsRefresh { flex: 0 0 auto; min-height: 38px; padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+    .kis-pos-meta {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kis-pos-summary { font-size: 12px; font-weight: 800; line-height: 1.4; color: var(--text-1); overflow-wrap: anywhere; }
+    .kis-pos-summary.has-alert { color: var(--fg-red); }
+    .kis-pos-empty { margin: 0; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--text-2); }
+    .kis-pos-closed {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 48px;
+      padding: 2px 4px 2px 10px;
+      border-radius: 12px;
+      border: 1px dashed var(--line-strong);
+      background: rgba(148, 163, 184, 0.06);
+      min-width: 0;
+    }
+    .kis-pos-closed-info { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+    .kis-pos-closed-name {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--text-1);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .kis-pos-closed-code { flex: 0 0 auto; font-size: 11px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+    .kis-pos-closed-tag {
+      flex: 0 0 auto;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--text-3);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+    .kis-pos-del-btn {
+      flex: 0 0 auto;
+      min-height: 44px;
+      min-width: 56px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: transparent;
+      color: var(--fg-red);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .kis-pos-del-btn:active { background: var(--red-soft); }
+    .kis-pos-restore {
+      align-self: flex-start;
+      min-height: 36px;
+      padding: 0 2px;
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 11.5px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+    .kis-pos-restore:active { color: var(--text-0); }
+    html[data-theme="light"] .kis-pos-closed { background: #f1f5f9 !important; border-color: rgba(15, 23, 42, 0.24) !important; }
+    html[data-theme="light"] .kis-pos-del-btn { color: #b91c1c; border-color: rgba(185, 28, 28, 0.4); }
+    html[data-theme="light"] .kis-pos-meta,
+    html[data-theme="light"] .kis-pos-empty,
+    html[data-theme="light"] .kis-pos-restore { color: #475569; }
+    html[data-theme="light"] .kis-pos-closed-name { color: #1e293b; }
+    html[data-theme="light"] .kis-pos-closed-tag,
+    html[data-theme="light"] .kis-pos-closed-code { color: #475569; }
+    /* [v22.18] 수동 등록 매수 메모 폼 — 세로 여백·패딩 슬림화 */
+    #portfolioSection > .inner-divider { margin: 12px 0 8px; padding-top: 10px; }
+    #portfolioSection > .pf-form-grid { gap: 6px 8px; margin-top: 0; }
+    #portfolioSection > .sa-search-row { gap: 6px; margin-top: 6px; }
+    #portfolioSection .pf-holdings-list { margin-top: 8px; }
     .kis-pos-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px; }
     .kis-pos-item {
       padding: 10px 12px;
@@ -3698,22 +3794,23 @@
       </div>
       <p class="card-desc">매매전략을 참고해 매수한 종목을 등록하면 폰·PC 클라우드에 자동 동기화됩니다. 정규장 종료 후 <strong>외국인·기관 수급, 글로벌 8대 시황, 미국 이벤트</strong>를 종합 분석해 익일 매매전략을 업그레이드하고 <strong>한글 A4 PDF</strong>로 내려받을 수 있습니다.</p>
 
-      <!-- [v22.14] 📡 한투(KIS) 실계좌 보유종목 자동 연동 — 읽기 전용(GET /api/auto-trade/positions · 주문 전송 없음) -->
+      <!-- [v22.14→v22.18] 📡 한투(KIS) 실계좌 보유종목 자동 연동 — 읽기 전용(GET /api/auto-trade/positions · 주문 전송 없음)
+           · 보유 0주 종료 종목은 컴팩트 1줄 + [삭제](localStorage 숨김 · [숨긴 종료 N건 복원]) -->
       <div id="kisLivePositionsPanel" class="kis-pos-panel" aria-labelledby="kisLivePositionsTitle">
         <div class="kis-pos-head">
-          <div>
-            <h3 class="kis-pos-title" id="kisLivePositionsTitle">📡 한투 실계좌 보유종목 (자동 연동)</h3>
-            <p class="kis-pos-meta" id="kisLivePositionsMeta">PIN 잠금 해제 후 한투 실계좌 보유종목을 자동으로 불러옵니다.</p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btnKisLivePositionsRefresh">🔄 실계좌 새로고침</button>
+          <h3 class="kis-pos-title" id="kisLivePositionsTitle">📡 한투 실계좌 보유종목</h3>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnKisLivePositionsRefresh" aria-label="실계좌 보유종목 새로고침">🔄 새로고침</button>
         </div>
+        <p class="kis-pos-meta" id="kisLivePositionsMeta">PIN 잠금 해제 후 한투 실계좌 보유종목을 자동으로 불러옵니다.</p>
+        <div id="kisLivePositionsSummary" class="kis-pos-summary hidden" aria-live="polite"></div>
+        <p id="kisLivePositionsEmpty" class="kis-pos-empty hidden">보유 0종목 · 현금 대기 중</p>
         <div id="kisLivePositionsStatus" class="notice hidden" role="status" aria-live="polite"></div>
         <div id="kisLivePositionsLocked" class="kis-pos-locked hidden">
           <p>🔒 PIN 잠금 해제 후 실계좌 보유종목을 불러옵니다.</p>
           <button type="button" class="btn btn-primary btn-sm" id="btnKisLivePositionsUnlock">PIN 해제</button>
         </div>
         <div id="kisLivePositionsList" class="kis-pos-list"></div>
-        <p id="kisLivePositionsEmpty" class="field-hint hidden">현재 보유 중인 실계좌 종목이 없습니다.</p>
+        <button type="button" class="kis-pos-restore hidden" id="kisLivePositionsRestore">숨긴 종료 0건 복원</button>
       </div>
 
       <div class="inner-divider">
@@ -9500,6 +9597,92 @@
         return fmtPrice(v, 'KR');
       }
 
+      /* [v22.18] 실계좌 보유(qty > 0) vs 종료 종목(qty === 0) 엄격 분리
+         - KIS inquire-balance output1 에는 청산 후 0주로 남은 종목이 내려온다 → 거대한 청산신호 카드 금지.
+         - 종료 종목은 컴팩트 1줄 + [삭제](localStorage 숨김) · [숨긴 종료 N건 복원] */
+      var KIS_CLOSED_HIDDEN_LS_KEY = 'yt_scanner_kis_closed_hidden_v1';
+      var KIS_CLOSED_HIDDEN_MAX = 200;
+
+      function kisLivePosIsClosed(p) {
+        if (!p || typeof p !== 'object') return false;
+        if (p.closed === true || p.action === 'CLOSED') return true;
+        var q = p.holdingQty;
+        var s = p.sellableQty;
+        var qZero = kisLivePosIsNum(q) && q <= 0;
+        var sZero = (s === null || s === undefined) || (kisLivePosIsNum(s) && s <= 0);
+        return qZero && sZero;
+      }
+
+      function loadKisClosedHidden() {
+        var raw = readLS(KIS_CLOSED_HIDDEN_LS_KEY);
+        if (!raw) return {};
+        try {
+          var parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+          var out = {};
+          Object.keys(parsed).forEach(function (code) {
+            var key = String(code || '').trim();
+            if (!key) return;
+            var v = parsed[code];
+            out[key] = {
+              code: key,
+              name: (v && typeof v.name === 'string') ? v.name : '',
+              hiddenAt: (v && typeof v.hiddenAt === 'string') ? v.hiddenAt : ''
+            };
+          });
+          return out;
+        } catch (e) { return {}; }
+      }
+
+      function saveKisClosedHidden(map) {
+        var clean = (map && typeof map === 'object') ? map : {};
+        var codes = Object.keys(clean);
+        if (codes.length > KIS_CLOSED_HIDDEN_MAX) {
+          codes.sort(function (a, b) {
+            return String(clean[a].hiddenAt || '').localeCompare(String(clean[b].hiddenAt || ''));
+          });
+          codes.slice(0, codes.length - KIS_CLOSED_HIDDEN_MAX).forEach(function (c) { delete clean[c]; });
+        }
+        return writeLS(KIS_CLOSED_HIDDEN_LS_KEY, JSON.stringify(clean));
+      }
+
+      function hideKisClosedPosition(p) {
+        var code = String((p && p.code) || '').trim();
+        if (!code) return;
+        var map = loadKisClosedHidden();
+        map[code] = {
+          code: code,
+          name: String((p && (p.name || p.code)) || code).slice(0, 50),
+          hiddenAt: new Date().toISOString()
+        };
+        saveKisClosedHidden(map);
+        renderKisLivePositions();
+      }
+
+      function restoreKisClosedPositions() {
+        var map = loadKisClosedHidden();
+        var list = Array.isArray(kisLivePosState.positions) ? kisLivePosState.positions : [];
+        list.forEach(function (p) {
+          if (p && kisLivePosIsClosed(p) && p.code) delete map[String(p.code)];
+        });
+        saveKisClosedHidden(map);
+        renderKisLivePositions();
+      }
+
+      /* ready 응답 기준으로 현재 종료 종목에 없는 숨김 기록은 정리(재매수·목록 이탈 시 stale 방지) */
+      function pruneKisClosedHidden(positions) {
+        var map = loadKisClosedHidden();
+        var closedCodes = {};
+        (Array.isArray(positions) ? positions : []).forEach(function (p) {
+          if (p && typeof p === 'object' && kisLivePosIsClosed(p) && p.code) closedCodes[String(p.code)] = true;
+        });
+        var changed = false;
+        Object.keys(map).forEach(function (code) {
+          if (!closedCodes[code]) { delete map[code]; changed = true; }
+        });
+        if (changed) saveKisClosedHidden(map);
+      }
+
       function kisLivePosExitBadge(ec) {
         var reasons = ec && Array.isArray(ec.exitReasons)
           ? ec.exitReasons.filter(function (r) { return typeof r === 'string' && r; })
@@ -9518,8 +9701,14 @@
       /* 수동 등록 메모(#pfEmpty)와 실계좌 보유(#kisLivePositionsPanel)를 구분하는 안내 문구 */
       function pfEmptyHintText() {
         var base = '아직 수동 등록한 매수 종목 메모가 없습니다. 위에서 직접 등록하거나, 임의 종목 정밀 분석 결과에서 [💼 이 전략으로 매수 등록] 버튼을 눌러 간편하게 추가해 보세요.';
-        if (kisLivePosState.status === 'ready' && kisLivePosState.positions.length > 0) {
-          return '수동 등록한 매수 메모가 없습니다. 실계좌 보유종목 ' + kisLivePosState.positions.length + '건은 위 📡 한투 실계좌 보유종목 영역에 자동으로 표시됩니다 — 이 목록은 직접 등록한 매수 메모만 관리합니다.';
+        var openCount = 0;
+        if (kisLivePosState.status === 'ready') {
+          (kisLivePosState.positions || []).forEach(function (p) {
+            if (p && typeof p === 'object' && !kisLivePosIsClosed(p)) openCount += 1;
+          });
+        }
+        if (openCount > 0) {
+          return '수동 등록한 매수 메모가 없습니다. 실계좌 보유종목 ' + openCount + '건은 위 📡 한투 실계좌 보유종목 영역에 자동으로 표시됩니다 — 이 목록은 직접 등록한 매수 메모만 관리합니다.';
         }
         return base;
       }
@@ -9535,9 +9724,11 @@
         if (!panel) return;
         refreshPfEmptyHint();
         var metaEl = $('kisLivePositionsMeta');
+        var summaryEl = $('kisLivePositionsSummary');
         var statusEl = $('kisLivePositionsStatus');
         var lockedEl = $('kisLivePositionsLocked');
         var listEl = $('kisLivePositionsList');
+        var restoreEl = $('kisLivePositionsRestore');
         var emptyEl = $('kisLivePositionsEmpty');
         var refreshBtn = $('btnKisLivePositionsRefresh');
         var unlockBtn = $('btnKisLivePositionsUnlock');
@@ -9549,19 +9740,21 @@
         if (lockedEl) lockedEl.classList.add('hidden');
         if (listEl) listEl.innerHTML = '';
         if (emptyEl) emptyEl.classList.add('hidden');
+        if (summaryEl) { summaryEl.className = 'kis-pos-summary hidden'; summaryEl.textContent = ''; }
+        if (restoreEl) { restoreEl.classList.add('hidden'); restoreEl.textContent = ''; }
         if (unlockBtn) unlockBtn.textContent = 'PIN 해제';
 
         if (stStatus === 'idle') {
-          if (metaEl) metaEl.textContent = 'PIN 잠금 해제 후 한투 실계좌 보유종목을 자동으로 불러옵니다.';
+          if (metaEl) { metaEl.textContent = 'PIN 잠금 해제 후 실계좌 보유종목을 자동으로 불러옵니다.'; metaEl.removeAttribute('title'); }
           return;
         }
         if (stStatus === 'loading') {
-          if (metaEl) metaEl.textContent = '한투 실계좌 보유종목을 불러오는 중…';
+          if (metaEl) metaEl.textContent = '실계좌 보유종목을 불러오는 중…';
           if (statusEl) { statusEl.className = 'notice wait'; statusEl.textContent = '🔄 한투 실계좌 보유종목 조회 중…'; }
           return;
         }
         if (stStatus === 'locked') {
-          if (metaEl) metaEl.textContent = 'PIN 잠금 해제가 필요합니다. 아래 [PIN 해제]를 누르면 바로 다시 불러옵니다.';
+          if (metaEl) { metaEl.textContent = 'PIN 잠금 해제가 필요합니다. 아래 [PIN 해제]를 누르면 바로 다시 불러옵니다.'; metaEl.removeAttribute('title'); }
           if (lockedEl) {
             var msgEl = lockedEl.querySelector('p');
             if (msgEl) msgEl.textContent = '🔒 PIN 잠금 해제 후 실계좌 보유종목을 불러옵니다.';
@@ -9571,7 +9764,7 @@
           return;
         }
         if (stStatus === 'pin_required') {
-          if (metaEl) metaEl.textContent = 'PIN 보안 잠금 설정이 필요합니다.';
+          if (metaEl) { metaEl.textContent = 'PIN 보안 잠금 설정이 필요합니다.'; metaEl.removeAttribute('title'); }
           if (lockedEl) {
             var msgEl2 = lockedEl.querySelector('p');
             if (msgEl2) msgEl2.textContent = '🔒 ' + (st.error || 'PIN 보안 잠금을 먼저 설정해야 실계좌 보유종목을 불러옵니다.');
@@ -9581,36 +9774,73 @@
           return;
         }
         if (stStatus === 'unconfigured') {
-          if (metaEl) metaEl.textContent = '한투(KIS) 계좌가 연결되어 있지 않습니다.';
+          if (metaEl) { metaEl.textContent = '한투(KIS) 계좌가 연결되어 있지 않습니다.'; metaEl.removeAttribute('title'); }
           if (statusEl) { statusEl.className = 'notice warn'; statusEl.textContent = '🔌 ' + (st.error || 'KIS 계좌가 연결되어 있지 않습니다.'); }
           return;
         }
         if (stStatus === 'error') {
-          if (metaEl) metaEl.textContent = '한투 실계좌 보유종목을 불러오지 못했습니다.';
-          if (statusEl) { statusEl.className = 'notice err'; statusEl.textContent = '⚠️ ' + (st.error || '한투 실계좌 보유종목을 불러오지 못했습니다.'); }
+          if (metaEl) { metaEl.textContent = '실계좌 보유종목을 불러오지 못했습니다.'; metaEl.removeAttribute('title'); }
+          if (statusEl) { statusEl.className = 'notice err'; statusEl.textContent = '⚠️ ' + (st.error || '실계좌 보유종목을 불러오지 못했습니다.'); }
           return;
         }
         if (stStatus === 'ready') {
-          var list = Array.isArray(st.positions) ? st.positions : [];
+          var all = (Array.isArray(st.positions) ? st.positions : []).filter(function (p) { return p && typeof p === 'object'; });
           var summary = st.summary || {};
           var policy = st.policy || {};
           var kis = st.kis || {};
-          var metaParts = [];
-          if (kis.modeLabel) metaParts.push('[' + kis.modeLabel + ']');
-          if (kis.maskedAccount) metaParts.push('계좌 ' + kis.maskedAccount);
-          metaParts.push('보유 ' + (kisLivePosIsNum(summary.count) ? summary.count : list.length) + '종목');
-          if (kisLivePosIsNum(summary.totalPnlAmountKrw)) metaParts.push('총 평가손익 ' + (summary.totalPnlAmountKrw > 0 ? '+' : '') + summary.totalPnlAmountKrw.toLocaleString('ko-KR') + '원');
-          if (kisLivePosIsNum(summary.exitCandidateCount) && summary.exitCandidateCount > 0) metaParts.push('청산 신호 ' + summary.exitCandidateCount + '건');
-          if (kisLivePosIsNum(policy.stopLossPct) && kisLivePosIsNum(policy.takeProfitPct)) metaParts.push('기준 손절 -' + policy.stopLossPct + '% / 익절 +' + policy.takeProfitPct + '%' + (policy.closeCutoffKst ? (' / 장마감 ' + policy.closeCutoffKst + ' KST') : ''));
-          if (st.checkedAt) metaParts.push('조회 ' + fmtKstFull(st.checkedAt).slice(11) + ' KST');
-          if (metaEl) metaEl.textContent = metaParts.join(' · ') + ' — 읽기 전용(주문 전송 없음)';
+          var openList = [];
+          var closedAll = [];
+          all.forEach(function (p) { if (kisLivePosIsClosed(p)) closedAll.push(p); else openList.push(p); });
+          var hiddenMap = loadKisClosedHidden();
+          var closedVisible = closedAll.filter(function (p) { return !hiddenMap[String(p.code || '').trim()]; });
+          var hiddenCount = closedAll.length - closedVisible.length;
 
-          if (!list.length) {
-            if (emptyEl) { emptyEl.textContent = '현재 보유 중인 실계좌 종목이 없습니다.'; emptyEl.classList.remove('hidden'); }
-            return;
+          /* 1줄 핵심 메타: 계좌 ****-0-01 · 21:29 조회 · 읽기 전용 (상세 기준은 title) */
+          var metaBits = [];
+          if (kis.maskedAccount) metaBits.push('계좌 ' + kis.maskedAccount);
+          if (st.checkedAt) metaBits.push(fmtKstFull(st.checkedAt).slice(11, 16) + ' 조회');
+          metaBits.push('읽기 전용');
+          if (metaEl) {
+            metaEl.textContent = metaBits.join(' · ');
+            var detailBits = [];
+            if (kis.modeLabel) detailBits.push('[' + kis.modeLabel + ']');
+            detailBits.push('보유 ' + openList.length + '종목');
+            if (kisLivePosIsNum(policy.stopLossPct) && kisLivePosIsNum(policy.takeProfitPct)) {
+              detailBits.push('기준 손절 -' + policy.stopLossPct + '% / 익절 +' + policy.takeProfitPct + '%' + (policy.closeCutoffKst ? (' / 장마감 ' + policy.closeCutoffKst + ' KST') : ''));
+            }
+            if (st.checkedAt) detailBits.push('조회 ' + fmtKstFull(st.checkedAt).slice(11) + ' KST');
+            detailBits.push('읽기 전용(주문 전송 없음)');
+            metaEl.setAttribute('title', detailBits.join(' · '));
           }
-          list.forEach(function (p) {
-            if (!p || typeof p !== 'object') return;
+
+          /* 보유 종목 요약 1줄 / 보유 0종목이면 1줄 컴팩트 상태만 */
+          var exitCount = openList.filter(function (p) { return p.exitCheck && p.exitCheck.exitRecommended; }).length;
+          if (kisLivePosIsNum(summary.exitSignalCount)) exitCount = summary.exitSignalCount;
+          else if (kisLivePosIsNum(summary.exitCandidateCount)) exitCount = summary.exitCandidateCount;
+          if (summaryEl) {
+            if (openList.length > 0) {
+              var sumBits = ['보유 ' + openList.length + '종목'];
+              var pnlTotal = summary.totalPnlAmountKrw;
+              if (!kisLivePosIsNum(pnlTotal)) {
+                pnlTotal = 0;
+                openList.forEach(function (p) { pnlTotal += (Number(p.pnlAmountKrw) || 0); });
+              }
+              sumBits.push('총 평가손익 ' + (pnlTotal > 0 ? '+' : '') + pnlTotal.toLocaleString('ko-KR') + '원');
+              if (exitCount > 0) sumBits.push('청산 신호 ' + exitCount + '건');
+              summaryEl.textContent = sumBits.join(' · ');
+              summaryEl.className = 'kis-pos-summary' + (exitCount > 0 ? ' has-alert' : '');
+              summaryEl.classList.remove('hidden');
+            }
+          }
+          if (emptyEl) {
+            if (openList.length === 0) {
+              emptyEl.textContent = '보유 0종목 · 현금 대기 중';
+              emptyEl.classList.remove('hidden');
+            }
+          }
+
+          /* 보유 종목 카드(기존 레이아웃 유지) */
+          openList.forEach(function (p) {
             var badge = kisLivePosExitBadge(p.exitCheck);
             var card = h('div', 'kis-pos-item' + (badge.isAlert ? ' kis-pos-alert' : ''));
             card.setAttribute('data-kis-pos-code', String(p.code || ''));
@@ -9641,6 +9871,29 @@
             card.appendChild(badgeEl);
             if (listEl) listEl.appendChild(card);
           });
+
+          /* 종료 종목(qty 0) — 컴팩트 1줄 + [삭제](터치 44px+, 확인창 없음 → 숨김·복원으로 되돌림) */
+          closedVisible.forEach(function (p) {
+            var code = String(p.code || '').trim();
+            var row = h('div', 'kis-pos-closed');
+            row.setAttribute('data-kis-closed-code', code);
+            var info = h('div', 'kis-pos-closed-info');
+            info.appendChild(h('span', 'kis-pos-closed-name', String(p.name || code || '종목')));
+            info.appendChild(h('span', 'kis-pos-closed-code', code));
+            info.appendChild(h('span', 'kis-pos-closed-tag', '종료 0주'));
+            row.appendChild(info);
+            var delBtn = h('button', 'kis-pos-del-btn', '삭제');
+            delBtn.type = 'button';
+            delBtn.setAttribute('aria-label', String(p.name || code || '종목') + ' 종료 종목 삭제');
+            delBtn.addEventListener('click', function () { hideKisClosedPosition(p); });
+            row.appendChild(delBtn);
+            if (listEl) listEl.appendChild(row);
+          });
+
+          if (restoreEl && hiddenCount > 0) {
+            restoreEl.textContent = '숨긴 종료 ' + hiddenCount + '건 복원';
+            restoreEl.classList.remove('hidden');
+          }
         }
       }
 
@@ -9681,6 +9934,7 @@
               }
               st.status = 'ready';
               st.positions = data.positions;
+              pruneKisClosedHidden(data.positions);
               st.summary = data.summary || null;
               st.policy = data.policy || null;
               st.kis = data.kis || null;
@@ -12132,6 +12386,7 @@
         /* [v22.14] 📡 한투 실계좌 보유종목 자동 연동 — 새로고침 버튼 · PIN 해제 버튼 · 앱 시작 자동 조회 */
         renderKisLivePositions();
         if ($('btnKisLivePositionsRefresh')) $('btnKisLivePositionsRefresh').addEventListener('click', function () { refreshKisLivePositions(true); });
+        if ($('kisLivePositionsRestore')) $('kisLivePositionsRestore').addEventListener('click', restoreKisClosedPositions);
         if ($('btnKisLivePositionsUnlock')) $('btnKisLivePositionsUnlock').addEventListener('click', function () {
           if (window.__ytSecurity && typeof window.__ytSecurity.openModal === 'function') {
             window.__ytSecurity.openModal(kisLivePosState.status === 'pin_required' ? 'setup' : 'unlock');
