@@ -74,6 +74,8 @@ import {
   handleAuthDisable,
   requireAuthIfEnabled,
 } from './security.js';
+// [v22.15] 페이퍼 캔들 엔진(가상 원장 전용 · 실주문 0줄 · paper_candle:* KV 격리)
+import { handlePaperCandleStatus, handlePaperCandleTick } from './candle-engine.js';
 import {
   handleTradeStatus,
   handleKillSwitch,
@@ -3306,6 +3308,7 @@ export default {
           'GET /api/trade/status', 'POST /api/trade/kill-switch', 'POST /api/trade/mode', 'POST /api/trade/mode',
           'GET /api/paper-trade', 'POST /api/paper-trade/config', 'POST /api/paper-trade/buy', 'POST /api/paper-trade/evaluate', 'DELETE /api/paper-trade/:id',
           'GET /api/auto-trade/balance', 'GET /api/auto-trade/positions', 'POST /api/auto-trade/positions', 'POST /api/auto-trade/sell', 'GET /api/auto-trade/rules', 'POST /api/auto-trade/rules', 'PATCH /api/auto-trade/rules/:id', 'DELETE /api/auto-trade/rules/:id', 'POST /api/auto-trade/execute',
+          'GET /api/paper-candle/status', 'POST /api/paper-candle/tick',
           'GET /api/evolution', 'POST /api/evolution/promote', 'POST /api/evolution/rollback', 'POST /api/evolution/self-test',
         ],
       });
@@ -3336,6 +3339,8 @@ export default {
       url.pathname.startsWith('/api/auto-trade') ||
       url.pathname === '/api/trade/kill-switch' ||
       url.pathname === '/api/trade/mode' ||
+      // [v22.15] 페이퍼 캔들 상태(읽기) — 틱(POST)은 핸들러 내부에서 PIN JWT 또는 내부 크론 토큰을 자체 검증한다.
+      (url.pathname.startsWith('/api/paper-candle') && url.pathname !== '/api/paper-candle/tick') ||
       url.pathname.startsWith('/api/alerts') ||
       (url.pathname === '/api/hf/config' && method !== 'GET') ||
       (url.pathname.startsWith('/api/strategies') && method !== 'GET') ||
@@ -3468,6 +3473,16 @@ export default {
     if (url.pathname === '/api/auto-trade/execute') {
       if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
       try { return await handleExecuteAutoTrade(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+
+    // ── v22.15 페이퍼 캔들 엔진(가상 원장 전용 · 실주문 0%) ──
+    if (url.pathname === '/api/paper-candle/status') {
+      if (method !== 'GET') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePaperCandleStatus(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
+    }
+    if (url.pathname === '/api/paper-candle/tick') {
+      if (method !== 'POST') return jsonResponse({ error: 'method_not_allowed' }, 405);
+      try { return await handlePaperCandleTick(request, env, jsonResponse); } catch (e) { return jsonResponse({ error: 'internal_error', message: String(e?.message || e).slice(0, 300) }, 500); }
     }
 
     if (url.pathname === '/api/portfolio') {
