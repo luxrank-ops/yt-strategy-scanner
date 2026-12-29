@@ -245,6 +245,8 @@
           if ($('libRefreshBtn')) $('libRefreshBtn').click();
           /* [v22.12] 잠금 해제 직후 열려 있는 KIS 잔고 영역을 바로 다시 조회한다. */
           if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshBalance === 'function') { try { window.__ytKisBridge.refreshBalance(); } catch (e) {} }
+          /* [v22.14] 잠금 해제 직후 한투 실계좌 보유종목(#kisLivePositionsPanel)도 바로 다시 조회한다. */
+          if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshLivePositions === 'function') { try { window.__ytKisBridge.refreshLivePositions(); } catch (e) {} }
         }, 700);
       })
       .catch(function (err) {
