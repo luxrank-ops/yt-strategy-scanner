@@ -43,11 +43,27 @@
       if (isExtractorCall) {
         var tok = getStoredToken();
         if (tok) {
-          var headers = new Headers(nextInit.headers || (typeof input !== 'string' && input && input.headers ? input.headers : undefined));
-          if (!headers.has('Authorization')) {
-            headers.set('Authorization', 'Bearer ' + tok);
+          /* [v22.12] 미니앱 WebView fetch 브리지가 Headers 인스턴스를 보존하지 않을 수 있어
+             평문 객체 헤더로 Authorization + 보조 헤더 X-Yt-Auth 를 함께 보낸다.
+             (app.py 프록시가 Authorization 이 비면 X-Yt-Auth 를 Authorization 으로 받는다) */
+          var srcHeaders = nextInit.headers || (typeof input !== 'string' && input && input.headers ? input.headers : null);
+          var plain = {};
+          if (srcHeaders) {
+            try {
+              if (typeof srcHeaders.forEach === 'function') {
+                srcHeaders.forEach(function (v, k) { plain[k] = v; });
+              } else {
+                Object.keys(srcHeaders).forEach(function (k) { plain[k] = srcHeaders[k]; });
+              }
+            } catch (e) {}
           }
-          nextInit.headers = headers;
+          var hasAuth = false;
+          Object.keys(plain).forEach(function (k) { if (String(k).toLowerCase() === 'authorization') hasAuth = true; });
+          if (!hasAuth) {
+            plain['Authorization'] = 'Bearer ' + tok;
+            plain['X-Yt-Auth'] = 'Bearer ' + tok;
+          }
+          nextInit.headers = plain;
         }
       }
 
@@ -152,7 +168,7 @@
     if (!origFetch) return;
     var headers = {};
     var tok = getStoredToken();
-    if (tok) headers['Authorization'] = 'Bearer ' + tok;
+    if (tok) { headers['Authorization'] = 'Bearer ' + tok; headers['X-Yt-Auth'] = 'Bearer ' + tok; }
 
     origFetch(EXTRACTOR_API + '/api/auth/status', { headers: headers, cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -227,6 +243,8 @@
           closeSecurityModal();
           if ($('btnRefreshTradeCenter')) $('btnRefreshTradeCenter').click();
           if ($('libRefreshBtn')) $('libRefreshBtn').click();
+          /* [v22.12] 잠금 해제 직후 열려 있는 KIS 잔고 영역을 바로 다시 조회한다. */
+          if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshBalance === 'function') { try { window.__ytKisBridge.refreshBalance(); } catch (e) {} }
         }, 700);
       })
       .catch(function (err) {

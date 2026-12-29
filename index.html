@@ -10237,7 +10237,7 @@
         var parts = [];
         label.textContent = 'KIS 잔고 · 주문가능금액';
         apply.textContent = '잔고를 투자금으로';
-        meta.classList.toggle('kis-balance-error', status === 'error' || status === 'locked' || status === 'pin_required');
+        meta.classList.toggle('kis-balance-error', status === 'error' || status === 'locked' || status === 'pin_required' || status === 'exchange_required');
         apply.disabled = true;
         if (status === 'loading') {
           value.textContent = '조회 중…'; meta.textContent = 'KIS 계좌 잔고를 확인하는 중입니다.'; return;
@@ -10246,7 +10246,13 @@
           value.textContent = '미연동'; meta.textContent = tradeState.kisBalanceError || 'KIS 계좌가 연결되어 있지 않습니다.'; return;
         }
         if (status === 'locked') {
-          value.textContent = '보안 잠금'; meta.textContent = 'PIN을 해제한 뒤 잔고를 확인해 주세요.'; return;
+          /* [v22.12] 401(토큰 없음/만료)은 '조회 실패'가 아니라 PIN 잠금 해제 안내로 분명히 보여 준다. */
+          value.textContent = '🔒 PIN 잠금 해제 필요';
+          meta.textContent = tradeState.kisBalanceError || '보안 잠금 창에서 PIN을 입력하면 잔고가 자동으로 다시 조회됩니다.'; return;
+        }
+        if (status === 'exchange_required') {
+          value.textContent = '거래소 선택 필요';
+          meta.textContent = tradeState.kisBalanceError || '미국 종목은 "미국 거래소 (필수)"에서 NASDAQ·NYSE·AMEX 중 하나를 선택하면 잔고를 조회합니다.'; return;
         }
         if (status === 'pin_required') {
           value.textContent = 'PIN 설정 필요'; meta.textContent = tradeState.kisBalanceError || '실주문·민감 거래 기능은 PIN 보안 잠금을 먼저 설정해야 합니다.'; return;
@@ -10313,28 +10319,54 @@
         params.set('code', String(stock.code || stock.symbol || ''));
         if (stock.price) params.set('price', String(stock.price));
         if (stock.market === 'US') {
+          /* [v22.12] 스캐너 미국 유니버스는 exchange='US'라 드롭다운이 비어 400 exchange_required가 났다.
+             거래소가 비면 종목의 상장 거래소 기본값으로 채우고, 모르는 종목만 드롭다운 선택을 안내한다. */
           var usEx = selectedUsExchange('US');
-          if (usEx) params.set('exchange', usEx);
+          if (!usEx) {
+            usEx = defaultUsExchange(stock);
+            if (usEx && $('thKisExchange')) $('thKisExchange').value = usEx;
+          }
+          if (!usEx) {
+            tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'exchange_required';
+            tradeState.kisBalanceError = '미국 종목은 "미국 거래소 (필수)"에서 NASDAQ·NYSE·AMEX 중 하나를 선택하면 잔고를 조회합니다.';
+            resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint();
+            return Promise.resolve();
+          }
+          params.set('exchange', usEx);
         } else if (stock.exchange) params.set('exchange', String(stock.exchange));
-        return safeFetch(EXTRACTOR_URL + '/api/auto-trade/balance?' + params.toString(), { cache: 'no-store' })
-          .then(function (r) {
-            return r.json().catch(function () { return {}; }).then(function (data) {
-              if (requestId !== tradeState.kisBalanceRequest) return;
-              if (data && data.kis) setTradeKisMode(data.kis);
-              if (requestId !== tradeState.kisBalanceRequest) return;
-              if (r.status === 401) { tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'locked'; tradeState.kisBalanceError = ''; resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint(); return; }
-              if (r.status === 428) { tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'pin_required'; tradeState.kisBalanceError = (data && data.message) || 'PIN 보안 잠금을 먼저 설정해 주세요.'; resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint(); return; }
-              if (!r.ok || !data || !data.ok || !data.balance) {
-                tradeState.kisBalanceStatus = data && data.error === 'kis_not_configured' ? 'unconfigured' : 'error';
-                if (tradeState.kisBalanceStatus === 'unconfigured') { tradeState.kisBalance = null; resetAutoKisSeed(); }
-                tradeState.kisBalanceError = data && data.message ? String(data.message) : 'KIS 잔고를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.';
-                renderKisBalance(); renderKisBudgetHint(); return;
+        function requestOnce(attempt) {
+          return safeFetch(EXTRACTOR_URL + '/api/auto-trade/balance?' + params.toString(), { cache: 'no-store' })
+            .then(function (r) {
+              /* [v22.12] KIS 일시 502/503/504 는 한 번만 자동 재시도 */
+              if (!r.ok && attempt === 0 && (r.status === 502 || r.status === 503 || r.status === 504)) {
+                return new Promise(function (resolve) { setTimeout(resolve, 700); }).then(function () { return requestOnce(1); });
               }
-              tradeState.kisBalance = data.balance; tradeState.kisBalanceStatus = 'ready'; tradeState.kisBalanceError = '';
-              syncKisSeedFromBalance(); renderKisBalance(); renderKisBudgetHint();
-              if (tradeState.activeTab === 'C') recalcTradeHub();
+              return r.json().catch(function () { return {}; }).then(function (data) {
+                if (requestId !== tradeState.kisBalanceRequest) return;
+                if (data && data.kis) setTradeKisMode(data.kis);
+                if (requestId !== tradeState.kisBalanceRequest) return;
+                if (r.status === 401) {
+                  tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'locked';
+                  tradeState.kisBalanceError = '🔒 PIN 잠금 해제가 필요합니다. 보안 잠금 창에서 PIN을 입력하면 잔고가 자동으로 다시 조회됩니다.';
+                  resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint();
+                  try { if (window.__ytSecurity && typeof window.__ytSecurity.openModal === 'function') window.__ytSecurity.openModal('unlock'); } catch (e) {}
+                  return;
+                }
+                if (r.status === 428) { tradeState.kisBalance = null; tradeState.kisBalanceStatus = 'pin_required'; tradeState.kisBalanceError = (data && data.message) || 'PIN 보안 잠금을 먼저 설정해 주세요.'; resetAutoKisSeed(); renderKisBalance(); renderKisBudgetHint(); return; }
+                if (!r.ok || !data || !data.ok || !data.balance) {
+                  var errCode = data && data.error;
+                  tradeState.kisBalanceStatus = errCode === 'kis_not_configured' ? 'unconfigured' : (errCode === 'exchange_required' ? 'exchange_required' : 'error');
+                  if (tradeState.kisBalanceStatus === 'unconfigured' || tradeState.kisBalanceStatus === 'exchange_required') { tradeState.kisBalance = null; resetAutoKisSeed(); }
+                  tradeState.kisBalanceError = data && data.message ? String(data.message) : 'KIS 잔고를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.';
+                  renderKisBalance(); renderKisBudgetHint(); return;
+                }
+                tradeState.kisBalance = data.balance; tradeState.kisBalanceStatus = 'ready'; tradeState.kisBalanceError = '';
+                syncKisSeedFromBalance(); renderKisBalance(); renderKisBudgetHint();
+                if (tradeState.activeTab === 'C') recalcTradeHub();
+              });
             });
-          })
+        }
+        return requestOnce(0)
           .catch(function () {
             if (requestId !== tradeState.kisBalanceRequest) return;
             tradeState.kisBalanceStatus = 'error'; tradeState.kisBalanceError = 'KIS 잔고를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요.';
@@ -10554,6 +10586,15 @@
         if (s === 'AMEX' || s === 'ASE') return 'AMEX';
         return '';
       }
+      /* [v22.12] 스캐너 미국 유니버스 8종의 실제 상장 거래소 — exchange 가 'US' 처럼 뭉뚱그려져 있을 때만 사용한다. */
+      var US_LISTING_EXCHANGE = { NVDA: 'NASD', AAPL: 'NASD', MSFT: 'NASD', AMZN: 'NASD', META: 'NASD', GOOGL: 'NASD', TSLA: 'NASD', AMD: 'NASD' };
+      function defaultUsExchange(st) {
+        var o = st || {};
+        var preset = normalizeUsExchange(o.exchange);
+        if (preset) return preset;
+        var code = String(o.code || o.symbol || '').trim().toUpperCase().split('.')[0];
+        return US_LISTING_EXCHANGE[code] || '';
+      }
       function selectedUsExchange(mkt) {
         if (String(mkt || '').toUpperCase() !== 'US') return '';
         var el = $('thKisExchange');
@@ -10566,7 +10607,7 @@
         if (wrap) wrap.style.display = isUs ? '' : 'none';
         var sel = $('thKisExchange');
         if (isUs && sel && !sel.value) {
-          var preset = normalizeUsExchange(st.exchange);
+          var preset = defaultUsExchange(st);
           if (preset) sel.value = preset;
         }
       }
@@ -10766,6 +10807,11 @@
         }
       };
 
+      /* [v22.12] PIN 잠금 해제 직후 잔고 자동 재조회용 브릿지 */
+      window.__ytKisBridge = {
+        refreshBalance: function () { try { refreshKisBalance(true); } catch (e) {} }
+      };
+
       /* [v22.6] 알림 결과 항목 → 이동 대상 바텀시트용 안전 브릿지 (기존 상태·모달 로직 무변경) */
       window.__ytAlertNavBridge = {
         openStockByTicker: function (code, name) {
@@ -10926,6 +10972,10 @@
         if ($('thAllocMode')) $('thAllocMode').addEventListener('change', recalcTradeHub);
         if ($('thKisBalanceApply')) $('thKisBalanceApply').addEventListener('click', applyKisBalanceToInvestment);
         if ($('thKisBalanceRefresh')) $('thKisBalanceRefresh').addEventListener('click', function () { refreshKisBalance(true); });
+        /* [v22.12] 미국 거래소를 고르면 즉시 그 거래소 기준으로 잔고를 다시 조회한다. */
+        if ($('thKisExchange')) $('thKisExchange').addEventListener('change', function () {
+          if (tradeState.activeStock && tradeState.activeStock.market === 'US') refreshKisBalance(true);
+        });
         if ($('thKisBudget')) $('thKisBudget').addEventListener('input', function () { tradeState.kisBudgetSource = 'manual'; renderKisBudgetHint(); });
         if ($('thKisQty')) $('thKisQty').addEventListener('input', function () { tradeState.kisQtyManual = true; });
         if ($('btnSecLockNow')) $('btnSecLockNow').addEventListener('click', function () {
