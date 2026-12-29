@@ -1090,32 +1090,695 @@ export async function handleKisBalance(request, env, jsonResponse) {
   });
 }
 
-/** KIS 주문 POST 공통 처리 — 접수 여부 불명(UNKNOWN)과 확정 거절(REJECTED)을 구분한다. */
-async function postKisOrder(url, headers, payload) {
-  let res;
+// ==========================================
+// [v22.14] KIS 국내주식 매도(TTTC0801U / VTTC0801U) + 보유종목(positions) 조회
+//  · 실전 매도 tr_id: TTTC0801U / 모의 매도 tr_id: VTTC0801U (order-cash)
+//  · 안전 가드: 킬스위치(423) → PIN/JWT(401/428) → 모드·자격증명 → 입력 검증 →
+//    실전 2단계 확인 → DO 원자 락(모의·실전 모두 필수) → KIS 실제 보유수량 재조회·검증(공매도 절대 차단) →
+//    MAX_ORDER_KRW 상한 → DO 멱등성 저널(PENDING/ACCEPTED/UNKNOWN) → 전송
+//  · dryRun: true — KIS 주문 전송 없이 (읽기 전용 잔고 검증 + 상한 검증) 페이로드·검증 결과만 반환
+//  · 감사 로그: ORDER_SELL_SUBMITTED / ORDER_SELL_BLOCKED / ORDER_SELL_FAILED
+//  · v22.14-rc2 (Arena 교차감사 P0/P1 반영): 멱등성 저널·잔고검증 락 내부 재조회·ord_psbl_qty 필수·
+//    MAX_ORDER_KRW 적용·지정가 호가단위 정확 일치(내림 금지)·잔고 연속조회·전략 관찰전용 게이트·감사로그 누락 보완
+// ==========================================
+
+const KIS_HOLDINGS_MAX_PAGES = 10;
+
+/** [v22.14] 음이 아닌 안전 정수 파싱 — 누락·형식 오류는 null(확인 불가). */
+function parseKisNonNegInt(value) {
+  if (typeof value === 'number') return Number.isSafeInteger(value) && value >= 0 ? value : null;
+  if (typeof value !== 'string') return null;
+  const clean = value.replace(/,/g, '').trim();
+  if (!/^\d+$/.test(clean)) return null;
+  const n = Number(clean);
+  return Number.isSafeInteger(n) ? n : null;
+}
+
+/**
+ * [v22.14] KIS 국내 잔고(inquire-balance) output1 → 보유 종목 배열. 계좌·키는 포함하지 않는다.
+ *  · holdingQty / sellableQty: 파싱 불가·누락 시 null(0으로 단정하거나 보유수량으로 대체하지 않는다).
+ */
+export function parseKisDomesticHoldings(data) {
+  const rows = Array.isArray(data?.output1) ? data.output1 : [];
+  const num = (v) => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+    if (typeof v !== 'string') return null;
+    const clean = v.replace(/,/g, '').trim();
+    if (!clean) return null;
+    const n = Number(clean);
+    return Number.isFinite(n) ? n : null;
+  };
+  return rows.filter((r) => r && typeof r === 'object' && !Array.isArray(r)).map((r) => {
+    const code = String(r.pdno || '').trim();
+    const holdingQty = parseKisNonNegInt(r.hldg_qty);
+    const sellableRaw = parseKisNonNegInt(r.ord_psbl_qty);
+    const sellableQty = sellableRaw === null ? null : Math.min(sellableRaw, holdingQty === null ? sellableRaw : holdingQty);
+    const avgPrice = num(r.pchs_avg_pric) ?? 0;
+    const evalAmount = num(r.evlu_amt);
+    let currentPrice = num(r.prpr) ?? 0;
+    if (!(currentPrice > 0) && holdingQty > 0 && evalAmount !== null) currentPrice = Math.round((evalAmount / holdingQty) * 100) / 100;
+    const pnlPctRaw = num(r.evlu_pfls_rt);
+    const pnlPct = pnlPctRaw !== null ? pnlPctRaw : (avgPrice > 0 && currentPrice > 0 ? Math.round(((currentPrice - avgPrice) / avgPrice) * 10000) / 100 : 0);
+    return {
+      code,
+      name: String(r.prdt_name || code).slice(0, 50),
+      holdingQty,
+      sellableQty,
+      avgPrice,
+      currentPrice,
+      evalAmountKrw: Math.round(evalAmount ?? 0),
+      pnlAmountKrw: Math.round(num(r.evlu_pfls_amt) ?? 0),
+      pnlPct,
+    };
+  }).filter((p) => p.code);
+}
+
+/** [v22.14] KIS 국내 잔고 1페이지 조회 — tr_cont 헤더와 다음 페이지 컨텍스트를 함께 반환한다. */
+async function fetchKisHoldingsPage(creds, isLive, token, params) {
+  const base = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+  const url = new URL('/uapi/domestic-stock/v1/trading/inquire-balance', base);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload) });
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        authorization: `Bearer ${token}`,
+        appkey: creds.appKey,
+        appsecret: creds.appSecret,
+        tr_id: isLive ? 'TTTC8434R' : 'VTTC8434R',
+        custtype: 'P',
+      },
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || String(data.rt_cd) !== '0') return { ok: false };
+    const trCont = String(res.headers.get('tr_cont') || '').trim().toUpperCase();
+    return { ok: true, data, trCont };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * [v22.14] KIS 국내 잔고 전체 페이지 조회.
+ *  · output1 누락·스키마 오류·중간 페이지 실패·컨텍스트 누락·페이지 상한 초과는 모두 실패로 본다(부분 잔고를 완전한 잔고로 쓰지 않는다).
+ */
+async function loadKisDomesticHoldings(creds, isLive, token) {
+  const account = kisAccountParts(creds.accountNo);
+  if (!account) return { ok: false, error: 'kis_account_invalid' };
+  const baseParams = {
+    CANO: account.cano, ACNT_PRDT_CD: account.product,
+    AFHR_FLPR_YN: 'N', OFL_YN: '', INQR_DVSN: '02', UNPR_DVSN: '01',
+    FUND_STTL_ICLD_YN: 'N', FNCG_AMT_AUTO_RDPT_YN: 'N', PRCS_DVSN: '00',
+  };
+  let fk = '';
+  let nk = '';
+  const rows = [];
+  for (let page = 0; page < KIS_HOLDINGS_MAX_PAGES; page += 1) {
+    const res = await fetchKisHoldingsPage(creds, isLive, token, { ...baseParams, CTX_AREA_FK100: fk, CTX_AREA_NK100: nk });
+    if (!res.ok) return { ok: false, error: 'kis_holdings_unavailable' };
+    // rt_cd 0 인데 output1 배열이 없으면 '빈 계좌'가 아니라 응답 스키마 오류다.
+    if (!Array.isArray(res.data.output1)) return { ok: false, error: 'kis_holdings_unavailable' };
+    rows.push(...res.data.output1);
+    if (res.trCont !== 'M') return { ok: true, account, holdings: parseKisDomesticHoldings({ output1: rows }) };
+    const nextFk = String(res.data.ctx_area_fk100 || '').trim();
+    const nextNk = String(res.data.ctx_area_nk100 || '').trim();
+    if ((!nextFk && !nextNk) || (nextFk === fk && nextNk === nk)) {
+      return { ok: false, error: 'kis_holdings_unavailable' };
+    }
+    fk = nextFk;
+    nk = nextNk;
+  }
+  return { ok: false, error: 'kis_holdings_unavailable' };
+}
+
+/** [v22.14] "HH:MM"(KST) → 자정 기준 분. 형식 오류면 null. */
+function parseKstHhmm(value) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(value || '').trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** [v22.14] 현재 KST 시각의 자정 기준 분. */
+function kstMinuteOfDay(nowMs = Date.now()) {
+  const kst = new Date(nowMs + 9 * 60 * 60 * 1000);
+  return kst.getUTCHours() * 60 + kst.getUTCMinutes();
+}
+
+/** [v22.14] 현재 KST 시각 "HH:MM". */
+function kstHhmm(nowMs = Date.now()) {
+  const m = kstMinuteOfDay(nowMs);
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/**
+ * [v22.14] GET|POST /api/auto-trade/positions — KIS 국내 보유종목 읽기 전용 조회 + 손절/익절/장마감 기준 자동 점검.
+ *  · 주문 전송 없음. KIS inquire-balance output1 만 파싱한다.
+ *  · 손절/익절 기준(stopLossPct · takeProfitPct · closeCutoffKst)은 쿼리(또는 POST 본문)로 조정 가능(기본 5%·10%·15:20 KST).
+ */
+export async function handleKisPositions(request, env, jsonResponse) {
+  let body = {};
+  if (request && request.method === 'POST') {
+    try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonResponse({ error: 'invalid_json' }, 400);
+  }
+  const url = new URL(request.url);
+  const q = (k) => (url.searchParams.get(k) !== null ? url.searchParams.get(k) : body?.[k]);
+  const rawMarket = String(q('market') || 'KR').toUpperCase().trim();
+  if (rawMarket === 'US') return jsonResponse({ ok: false, error: 'unsupported_market', message: '보유종목 조회는 현재 국내주식만 지원합니다.' }, 400);
+  const numParam = (value, fallback) => {
+    if (value === null || value === undefined || value === '') return fallback;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : NaN;
+  };
+  const stopLossPct = numParam(q('stopLossPct'), 5);
+  const takeProfitPct = numParam(q('takeProfitPct'), 10);
+  if (!Number.isFinite(stopLossPct) || stopLossPct <= 0 || stopLossPct > 100 || !Number.isFinite(takeProfitPct) || takeProfitPct <= 0 || takeProfitPct > 1000) {
+    return jsonResponse({ error: 'invalid_exit_policy', message: '손절/익절 기준(stopLossPct·takeProfitPct)이 올바르지 않습니다.' }, 400);
+  }
+  const cutoffRaw = q('closeCutoffKst');
+  const closeCutoffKst = cutoffRaw === null || cutoffRaw === undefined || cutoffRaw === '' ? '15:20' : String(cutoffRaw).trim();
+  const cutoffMinute = parseKstHhmm(closeCutoffKst);
+  if (cutoffMinute === null) return jsonResponse({ error: 'invalid_exit_policy', message: 'closeCutoffKst는 HH:MM(24시간, KST) 형식이어야 합니다.' }, 400);
+
+  const modeOverride = await kvGet(env, 'kis_mode_override', null);
+  const kis = getKisConfigStatus(env, modeOverride);
+  if (kis.mode === 'simulation') {
+    return jsonResponse({ ok: false, error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않습니다. 서버의 KIS 연결 설정을 확인해 주세요.', kis }, 503);
+  }
+  const creds = resolveKisCredentials(env, kis.mode);
+  if (!creds.hasCredentials) {
+    const credError = kis.mode === 'live' ? 'live_credentials_missing' : 'paper_credentials_missing';
+    return jsonResponse({ ok: false, error: credError, message: kis.mode === 'live' ? '실전 모드에 필요한 KIS 실전 자격증명이 없습니다.' : '모의투자 모드에 필요한 KIS 모의투자 자격증명이 없습니다.', kis }, 503);
+  }
+  if (!kisAccountParts(creds.accountNo)) {
+    return jsonResponse({ ok: false, error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요. 계좌번호 8자리와 상품코드 2자리를 사용합니다.', kis }, 503);
+  }
+  // PIN 미설정 시 보유종목(민감 API) 조회를 fail-closed 로 차단한다.
+  const pinDenied = await requirePinEnabled(env, jsonResponse, request);
+  if (pinDenied) return pinDenied;
+
+  const isLive = kis.mode === 'live';
+  let token;
+  try { token = await getKisAccessToken(env, isLive); }
+  catch { return jsonResponse({ ok: false, error: 'kis_holdings_unavailable', message: 'KIS 보유종목 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.', kis }, 502); }
+  const holdRes = await loadKisDomesticHoldings(creds, isLive, token);
+  if (!holdRes.ok) {
+    if (holdRes.error === 'kis_account_invalid') return jsonResponse({ ok: false, error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요.', kis }, 503);
+    return jsonResponse({ ok: false, error: 'kis_holdings_unavailable', message: 'KIS 보유종목 조회에 실패했습니다. 잠시 후 다시 시도해 주세요.', kis }, 502);
+  }
+
+  const nowMs = Date.now();
+  const kstNow = kstHhmm(nowMs);
+  const closeCutoffReached = kstMinuteOfDay(nowMs) >= cutoffMinute;
+  const absStop = Math.abs(stopLossPct);
+  const absTake = Math.abs(takeProfitPct);
+  const positions = holdRes.holdings.map((p) => {
+    const stopLossTriggered = p.avgPrice > 0 && p.pnlPct <= -absStop;
+    const takeProfitTriggered = p.avgPrice > 0 && p.pnlPct >= absTake;
+    const exitReasons = [];
+    if (stopLossTriggered) exitReasons.push('STOP_LOSS');
+    if (takeProfitTriggered) exitReasons.push('TAKE_PROFIT');
+    if (closeCutoffReached) exitReasons.push('CLOSE_CUTOFF');
+    return {
+      ...p,
+      exitCheck: {
+        stopLossPct: absStop,
+        takeProfitPct: absTake,
+        closeCutoffKst,
+        stopLossTriggered,
+        takeProfitTriggered,
+        closeCutoffReached,
+        exitReasons,
+        exitSignal: exitReasons[0] || 'HOLD',
+        exitRecommended: exitReasons.length > 0,
+      },
+    };
+  });
+  const totalEvalAmountKrw = positions.reduce((s, p) => s + (Number(p.evalAmountKrw) || 0), 0);
+  const totalPnlAmountKrw = positions.reduce((s, p) => s + (Number(p.pnlAmountKrw) || 0), 0);
+  return jsonResponse({
+    ok: true,
+    kis,
+    policy: { stopLossPct: absStop, takeProfitPct: absTake, closeCutoffKst, kstNow },
+    positions,
+    summary: {
+      count: positions.length,
+      exitCandidateCount: positions.filter((p) => p.exitCheck.exitRecommended).length,
+      totalEvalAmountKrw,
+      totalPnlAmountKrw,
+    },
+    checkedAt: new Date().toISOString(),
+  });
+}
+
+/**
+ * [v22.14] POST /api/auto-trade/sell — 국내주식 KIS 매도 주문 (실전 TTTC0801U / 모의 VTTC0801U).
+ *  · 필수 가드: 킬스위치(423) / PIN·JWT(401·428) / 모드별 자격증명 / 입력 검증(수량·orderType·지정가 호가단위·dryRun 타입) /
+ *    전략 관찰전용 게이트(전략 참조 시) / 실전 2단계 확인 / DO 원자 락(모의·실전 필수) /
+ *    락 획득 후 KIS 보유수량 재조회·검증(공매도 절대 차단) / MAX_ORDER_KRW 상한 / DO 멱등성 저널 /
+ *    주문 fetch 타임아웃(30초, 락 TTL 60초보다 짧게).
+ *  · dryRun: true — 주문 전송 없이 읽기 전용 잔고·상한 검증 결과와 마스킹된 전송 페이로드만 반환.
+ */
+export async function handleKisSellOrder(request, env, jsonResponse) {
+  let body;
+  try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json' }, 400); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonResponse({ error: 'invalid_json' }, 400);
+
+  const rawLabel = String(body?.name || body?.code || body?.symbol || '-').trim().slice(0, 50);
+  const [modeOverrideRes, killSwitchRes] = await Promise.all([
+    kvGetChecked(env, 'kis_mode_override', null),
+    kvGetChecked(env, 'trade_kill_switch', { active: false }),
+  ]);
+  // [fail-closed] 킬스위치를 확인할 수 없으면 매도도 차단한다.
+  if (!killSwitchRes.ok) {
+    await appendAuditLog(env, { type: 'ORDER_SELL_BLOCKED', status: 'KILL_SWITCH_UNKNOWN', message: `킬스위치 상태 조회 실패로 매도 차단 (${rawLabel})` });
+    return jsonResponse({ error: 'kill_switch_unavailable', message: '🔴 킬스위치 상태를 확인할 수 없어 매도 주문을 차단했습니다. 잠시 후 다시 시도해 주세요.' }, 503);
+  }
+  // [안전장치 1] 긴급 킬스위치 — 매수·매도 모두 즉시 차단(423).
+  if (killSwitchRes.value && killSwitchRes.value.active === true) {
+    await appendAuditLog(env, { type: 'ORDER_SELL_BLOCKED', status: 'KILL_SWITCH', message: `킬스위치 가동 중으로 매도 차단됨 (${rawLabel})` });
+    return jsonResponse({ error: 'kill_switch_active', message: '🔴 긴급 킬스위치가 활성화되어 모든 매도 주문이 차단되었습니다. 먼저 킬스위치를 해제해 주세요.' }, 423);
+  }
+  if (!modeOverrideRes.ok) {
+    await appendAuditLog(env, { type: 'ORDER_SELL_BLOCKED', status: 'MODE_UNKNOWN', message: `매매 모드 조회 실패로 매도 차단 (${rawLabel})` });
+    return jsonResponse({ error: 'mode_unavailable', message: '🔴 매매 모드 상태를 확인할 수 없어 매도 주문을 차단했습니다.' }, 503);
+  }
+  if (!hasKv(env)) {
+    return jsonResponse({ error: 'kv_unavailable', message: '🔴 안전장치 저장소가 연결되지 않아 매도 주문을 차단했습니다.' }, 503);
+  }
+
+  // [PIN/JWT] 매도는 실제·모의 계좌 주문이므로 PIN 보안 잠금 필수(fail-closed 428·401).
+  const pinDenied = await requirePinEnabled(env, jsonResponse, request);
+  if (pinDenied) return pinDenied;
+
+  // 매도 차단 응답은 모두 ORDER_SELL_BLOCKED 감사로그를 남긴다.
+  const blocked = async (status, message, payload, httpStatus) => {
+    await appendAuditLog(env, { type: 'ORDER_SELL_BLOCKED', status, message });
+    return jsonResponse(payload, httpStatus);
+  };
+
+  const kis = getKisConfigStatus(env, modeOverrideRes.value);
+  if (kis.mode === 'simulation') {
+    return blocked('KIS_NOT_CONFIGURED', `KIS 계좌 미연동으로 매도 차단 (${rawLabel})`, { error: 'kis_not_configured', message: 'KIS 계좌가 연결되어 있지 않아 매도 주문을 실행할 수 없습니다. 모의·실전 KIS 자격증명을 확인해 주세요.', kis }, 409);
+  }
+  const sellCreds = resolveKisCredentials(env, kis.mode);
+  if (!sellCreds.hasCredentials) {
+    const credError = kis.mode === 'live' ? 'live_credentials_missing' : 'paper_credentials_missing';
+    return blocked(credError.toUpperCase(), `${kis.mode === 'live' ? '실전' : '모의'} 자격증명이 없어 매도 차단 (${rawLabel})`, {
+      error: credError,
+      message: kis.mode === 'live'
+        ? '🔴 실전 모드에 필요한 KIS 실전 자격증명(KIS_LIVE_APP_KEY·KIS_LIVE_APP_SECRET·KIS_LIVE_ACCOUNT_NO)이 없어 매도 주문을 차단했습니다.'
+        : '🔴 모의투자 모드에 필요한 KIS 모의투자 자격증명(KIS_PAPER_* 또는 레거시 KIS_*)이 없어 매도 주문을 차단했습니다.',
+      credentialSource: kis.credentialSource,
+      credentialWarning: sellCreds.warning,
+    }, 409);
+  }
+  if (!kisAccountParts(sellCreds.accountNo)) {
+    return blocked('KIS_ACCOUNT_INVALID', `KIS 계좌번호 형식 오류로 매도 차단 (${rawLabel})`, { ok: false, error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요. 계좌번호 8자리와 상품코드 2자리를 사용합니다.', kis }, 503);
+  }
+
+  // ── 입력 검증 (국내주식 전용) ──
+  // [P0 수정] dryRun 은 불리언만 허용 — 문자열 "true" 등이 실제 주문으로 전환되지 않는다.
+  if (Object.prototype.hasOwnProperty.call(body, 'dryRun') && typeof body.dryRun !== 'boolean') {
+    return blocked('INVALID_DRY_RUN', `dryRun 타입 오류로 매도 차단 (${rawLabel})`, { error: 'invalid_dry_run', message: 'dryRun은 true/false 불리언만 허용됩니다.' }, 400);
+  }
+  const isDryRun = body?.dryRun === true;
+  const rawMarket = String(body?.market || 'KR').toUpperCase().trim();
+  if (rawMarket === 'US') {
+    return blocked('UNSUPPORTED_MARKET', `해외주식 매도 미지원 차단 (${rawLabel})`, { error: 'unsupported_market', message: '매도 주문 API는 현재 국내주식(TTTC0801U / VTTC0801U)만 지원합니다. 해외주식 매도는 아직 지원하지 않습니다.' }, 400);
+  }
+  const code = canonicalCode(body?.code || body?.symbol, 'KR');
+  const symbolCanon = canonicalCode(body?.symbol, 'KR');
+  if (code && symbolCanon && symbolCanon !== code) {
+    return blocked('SYMBOL_MISMATCH', `종목코드·심볼 불일치로 매도 차단 (${rawLabel})`, { error: 'symbol_mismatch', message: '종목코드(code)와 심볼(symbol)이 서로 다른 종목입니다. 다시 확인해 주세요.' }, 400);
+  }
+  if (!/^\d{6}$/.test(code)) {
+    return blocked('INVALID_ORDER', `국내주식 종목코드 오류로 매도 차단 (${rawLabel})`, { error: 'invalid_order', message: '국내주식 종목코드 6자리(예: 005930)가 필요합니다.' }, 400);
+  }
+  const qtyNum = Number(body?.quantity);
+  if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
+    return blocked('INVALID_ORDER', `매도 수량 오류로 차단 (${rawLabel})`, { error: 'invalid_order', message: '매도 수량(quantity)은 1주 이상의 정수여야 합니다.' }, 400);
+  }
+  const qty = new Decimal(qtyNum);
+  const otRaw = String(body?.orderType ?? body?.ordDvsn ?? '').trim().toLowerCase();
+  const orderType = (otRaw === '00' || otRaw === 'limit') ? '00' : ((otRaw === '01' || otRaw === 'market') ? '01' : null);
+  if (!orderType) {
+    return blocked('INVALID_ORDER_TYPE', `orderType 오류로 매도 차단 (${rawLabel})`, { error: 'invalid_order_type', message: "orderType은 '00'(지정가) 또는 '01'(시장가)만 허용됩니다.", allowedOrderTypes: ['00', '01'] }, 400);
+  }
+  const orderTypeLabel = orderType === '00' ? '지정가' : '시장가';
+  let orderPrice = new Decimal(0);
+  if (orderType === '00') {
+    const pRaw = Number(body?.price);
+    if (!Number.isFinite(pRaw) || pRaw <= 0) {
+      return blocked('INVALID_PRICE', `지정가 누락·오류로 매도 차단 (${rawLabel})`, { error: 'invalid_price', message: '지정가 매도(orderType 00)는 0보다 큰 price가 필수입니다.' }, 400);
+    }
+    // [P1 수정] 매도 지정가는 내림하지 않는다 — KRX 호가단위에 정확히 맞는 가격만 허용한다(요청 최저가 훼손 금지).
+    const pDec = new Decimal(pRaw);
+    const tick = krxTickSize(pRaw);
+    if (!pDec.isInteger() || !pDec.mod(tick).eq(0)) {
+      return blocked('INVALID_PRICE', `호가단위 불일치로 매도 차단 (${rawLabel} price=${pRaw})`, {
+        error: 'invalid_price',
+        message: `지정가(${pRaw})가 KRX 호가단위(${tick}원)에 맞지 않습니다. 예: ${pDec.minus(pDec.mod(tick)).toFixed(0)}원 또는 ${pDec.minus(pDec.mod(tick)).plus(tick).toFixed(0)}원.`,
+        tickSize: tick,
+      }, 400);
+    }
+    orderPrice = pDec;
+  }
+  const clientCapRaw = body?.maxOrderKrw;
+  if (clientCapRaw !== undefined && clientCapRaw !== null && clientCapRaw !== '') {
+    const c = Number(clientCapRaw);
+    if (!Number.isFinite(c) || c <= 0) {
+      return blocked('INVALID_BUDGET', `maxOrderKrw 오류로 매도 차단 (${rawLabel})`, { error: 'invalid_budget', message: 'maxOrderKrw는 0보다 큰 금액이어야 합니다.' }, 400);
+    }
+  }
+
+  // [P0/P1 수정] 전략 참조가 있는 매도는 매수와 같은 관찰전용 정책 게이트를 거친다(정책 조회 실패도 fail-closed).
+  const strategyRefId = String(body?.strategyId || body?.strategy_id || body?.savedStrategyId || body?.strategy?.id || '').trim();
+  const strategyRefName = String(body?.strategyName || body?.strategy?.name || '').trim();
+  if (strategyRefId || strategyRefName) {
+    const policyGate = await evaluateStrategyOrderPolicy(env, { strategyId: strategyRefId, strategyName: strategyRefName });
+    if (policyGate.blocked) {
+      return blocked(
+        policyGate.error === OBSERVATION_ONLY_BLOCK_REASON ? 'OBSERVATION_ONLY' : 'STRATEGY_POLICY_UNKNOWN',
+        `매매법 실행 자격 차단(매도): ${policyGate.matchedName || policyGate.strategyName || '-'} (${rawLabel}) ${policyGate.reasons.join(', ')}`,
+        { error: policyGate.error, reason: policyGate.error, message: policyGate.message, reasons: policyGate.reasons, strategyName: policyGate.strategyName, matchedStrategyId: policyGate.matchedId },
+        policyGate.status,
+      );
+    }
+  }
+
+  const isLive = kis.mode === 'live';
+  const trId = isLive ? 'TTTC0801U' : 'VTTC0801U';
+  const orderEndpoint = '/uapi/domestic-stock/v1/trading/order-cash';
+  const baseUrl = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+
+  // ── KIS 실제 보유수량 검증 (공매도 절대 차단 — 서버(KIS 잔고) 기준) ──
+  const verifyHoldings = async () => {
+    let token;
+    try { token = await getKisAccessToken(env, isLive); }
+    catch {
+      return { ok: false, response: await blocked('TOKEN_UNAVAILABLE', `KIS 토큰 발급 실패로 매도 차단 (${rawLabel})`, { error: 'kis_holdings_unavailable', message: 'KIS 인증 토큰을 발급하지 못해 보유수량을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.' }, 502) };
+    }
+    const holdRes = await loadKisDomesticHoldings(sellCreds, isLive, token);
+    if (!holdRes.ok) {
+      if (holdRes.error === 'kis_account_invalid') {
+        return { ok: false, response: await blocked('KIS_ACCOUNT_INVALID', `KIS 계좌번호 형식 오류로 매도 차단 (${rawLabel})`, { error: 'kis_account_invalid', message: 'KIS 계좌번호 형식을 확인해 주세요.', kis }, 503) };
+      }
+      return { ok: false, response: await blocked('HOLDINGS_UNKNOWN', `보유수량 확인 실패로 매도 차단 (${rawLabel})`, { error: 'kis_holdings_unavailable', message: '🔴 KIS 보유수량을 확인할 수 없어 매도 주문을 차단했습니다. 잠시 후 다시 시도해 주세요.' }, 502) };
+    }
+    const holding = holdRes.holdings.find((h) => h.code === code) || null;
+    const name = String(holding?.name || body?.name || code).trim().slice(0, 50);
+    if (!holding) {
+      return { ok: false, response: await blocked('SHORT_SELL_BLOCKED', `🛑 공매도 차단: ${name}(${code}) 보유 수량 없음(요청 ${qty.toString()}주)`, {
+        ok: false, error: 'insufficient_holdings', reason: 'short_sell_blocked',
+        message: `🛑 보유 수량이 없어 매도를 차단했습니다(요청 ${qty.toString()}주 · 보유 0주). 공매도는 허용되지 않습니다.`,
+        code, requestedQty: qtyNum, holdingQty: 0, sellableQty: 0,
+      }, 400) };
+    }
+    const holdingQty = holding.holdingQty;
+    const sellableQty = holding.sellableQty;
+    // [P0 수정] ord_psbl_qty 누락·파싱 실패를 보유수량으로 대체(fail-open)하지 않고 차단한다.
+    if (holdingQty === null || sellableQty === null) {
+      return { ok: false, response: await blocked('HOLDINGS_UNVERIFIABLE', `매도가능수량 확인 불가로 매도 차단 (${name}(${code}))`, {
+        ok: false, error: 'kis_holdings_unavailable', reason: 'sellable_qty_unverifiable',
+        message: '🔴 KIS 잔고의 보유수량/주문가능수량(ord_psbl_qty) 값을 확인할 수 없어 매도 주문을 차단했습니다.',
+        code, holdingQty, sellableQty,
+      }, 502) };
+    }
+    if (sellableQty <= 0 || qty.gt(sellableQty)) {
+      let reasonMsg;
+      if (sellableQty <= 0 && holdingQty > 0) reasonMsg = `보유 ${holdingQty}주가 미체결 매도 주문 등으로 묶여 매도가능수량이 0주여서 매도를 차단했습니다.`;
+      else if (sellableQty <= 0) reasonMsg = `보유 수량이 없어 매도를 차단했습니다(요청 ${qty.toString()}주 · 보유 0주). 공매도는 허용되지 않습니다.`;
+      else reasonMsg = `요청 ${qty.toString()}주가 매도가능수량 ${sellableQty}주(보유 ${holdingQty}주)를 초과하여 공매도 방지를 위해 차단했습니다.`;
+      return { ok: false, response: await blocked('SHORT_SELL_BLOCKED', `🛑 공매도 차단: ${name}(${code}) ${reasonMsg}`, {
+        ok: false, error: 'insufficient_holdings', reason: 'short_sell_blocked', message: `🛑 ${reasonMsg}`,
+        code, requestedQty: qtyNum, holdingQty, sellableQty,
+      }, 400) };
+    }
+    return { ok: true, token, holding, name, holdingQty, sellableQty, account: holdRes.account };
+  };
+
+  const makeOrderPayload = (v) => ({
+    CANO: v.account.cano,
+    ACNT_PRDT_CD: v.account.product,
+    PDNO: code,
+    ORD_DVSN: orderType,
+    ORD_QTY: qty.toString(),
+    ORD_UNPR: orderType === '01' ? '0' : orderPrice.toFixed(0),
+  });
+
+  const makePreview = (v) => {
+    const payload = makeOrderPayload(v);
+    const refPriceBase = v.holding.currentPrice > 0 ? v.holding.currentPrice : v.holding.avgPrice;
+    // 시장가 예상금액은 현재가(없으면 평단가) 기준 보수적 추정치 — 상한 검증에도 사용한다.
+    const estimatedAmountKrw = orderType === '01'
+      ? (refPriceBase > 0 ? new Decimal(refPriceBase).mul(qty).round().toNumber() : null)
+      : orderPrice.mul(qty).round().toNumber();
+    return {
+      trId, endpoint: orderEndpoint, mode: kis.mode, isLive, code, name: v.name, side: 'SELL',
+      orderType, orderTypeLabel, quantity: qtyNum,
+      price: orderType === '01' ? null : orderPrice.toNumber(),
+      estimatedAmountKrw,
+      holdingQty: v.holdingQty, sellableQty: v.sellableQty, remainingSellableQty: v.sellableQty - qtyNum,
+      payload: { ...payload, CANO: '********' },
+    };
+  };
+
+  // ── [P0 수정] MAX_ORDER_KRW 상한 검증 (매수 경로와 동일한 서버 정책) ──
+  const checkOrderCap = async (v) => {
+    const rulesRes = await kvGetChecked(env, 'auto_trade_rules_v1', []);
+    if (!rulesRes.ok) {
+      return blocked('RULES_UNKNOWN', `자동매매 규칙·상한 조회 실패로 매도 차단 (${v.name}(${code}))`, { error: 'rules_unavailable', message: '🔴 자동매매 규칙·상한을 확인할 수 없어 매도 주문을 차단했습니다.' }, 503);
+    }
+    const rules = Array.isArray(rulesRes.value) ? rulesRes.value : [];
+    const matchedRule = rules.find((r) => {
+      if (!r || r.enabled === false) return false;
+      if (String(r.market || 'KR').toUpperCase() === 'US') return false;
+      return canonicalCode(r.code, 'KR') === code || canonicalCode(r.symbol, 'KR') === code;
+    });
+    const envCap = Number(env?.MAX_ORDER_KRW) > 0 ? Number(env.MAX_ORDER_KRW) : 1500000;
+    const serverCap = Math.min(envCap, matchedRule && Number(matchedRule.maxOrderKrw) > 0 ? Number(matchedRule.maxOrderKrw) : Infinity);
+    const clientCap = Number(body?.maxOrderKrw) > 0 ? Number(body.maxOrderKrw) : Infinity;
+    const maxOrderKrw = new Decimal(Math.min(serverCap, clientCap));
+    const preview = makePreview(v);
+    if (preview.estimatedAmountKrw === null) {
+      return blocked('LIMIT_UNVERIFIABLE', `시장가 매도 예상금액 산정 불가로 상한 확인 차단 (${v.name}(${code}))`, { error: 'max_order_unverifiable', message: '🔴 시장가 매도는 현재가 기준 예상금액으로 MAX_ORDER_KRW 상한을 검증하는데 KIS 잔고에 현재가·평단가가 없어 상한을 확인할 수 없습니다. 지정가로 요청해 주세요.' }, 400);
+    }
+    if (new Decimal(preview.estimatedAmountKrw).gt(maxOrderKrw)) {
+      return blocked('LIMIT_EXCEEDED', `1회 매도 상한 초과 차단: ${v.name}(${code}) ${preview.estimatedAmountKrw.toLocaleString('ko-KR')}원 > 상한 ${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원`, {
+        error: 'max_order_exceeded',
+        message: `🛡️ 1회 최대 주문 상한(${maxOrderKrw.toNumber().toLocaleString('ko-KR')}원)을 초과(${preview.estimatedAmountKrw.toLocaleString('ko-KR')}원)하여 매도가 차단되었습니다. 수량을 나누어 여러 번 매도해 주세요.`,
+        estimatedAmountKrw: preview.estimatedAmountKrw, maxOrderKrw: maxOrderKrw.toNumber(),
+      }, 400);
+    }
+    return null;
+  };
+
+  // ── dryRun: 락·멱등성 저널 없이 읽기 전용 잔고·상한 검증 후 미리보기 반환 (주문 POST 없음) ──
+  if (isDryRun) {
+    const v = await verifyHoldings();
+    if (!v.ok) return v.response;
+    const capErr = await checkOrderCap(v);
+    if (capErr) return capErr;
+    const preview = makePreview(v);
+    await appendAuditLog(env, { type: 'ORDER_SELL_DRYRUN', status: 'OK', message: `[매도 드라이런] ${v.name}(${code}) ${qty.toString()}주 ${orderType === '01' ? '시장가' : `@ ${orderPrice.toFixed(0)}원`} (${kis.mode})` });
+    return jsonResponse({ ok: true, dryRun: true, sell: preview, kis });
+  }
+
+  // ── 실전 매도 2단계 최종 확인(매수 경로와 동일) ──
+  if (isLive && String(body?.confirmLive || '') !== 'LIVE_ORDER_CONFIRMED') {
+    return blocked('LIVE_CONFIRM_REQUIRED', `실전 매도 2단계 최종 확인 누락으로 차단 (${rawLabel} ${qty.toString()}주)`, { error: 'live_confirm_required', message: '실전 매도 주문은 2단계 최종 확인(confirmLive: "LIVE_ORDER_CONFIRMED")이 필요합니다.' }, 400);
+  }
+
+  // ── [안전장치 2] DO 원자 락 + 멱등성 저널 (모의·실전 모두 DO 코디네이터 필수) ──
+  if (!hasCoordinator(env)) {
+    return blocked('ATOMIC_GUARD_UNAVAILABLE', `매도 원자적 락 미바인딩으로 차단 (${rawLabel})`, { error: 'atomic_guard_unavailable', message: '🔴 매도 주문은 원자적 주문 락·멱등성 저널(Durable Object 코디네이터)이 연결되어야만 실행할 수 있습니다.' }, 503);
+  }
+  const idemRaw = (request && request.headers && typeof request.headers.get === 'function')
+    ? (request.headers.get('Idempotency-Key') || body?.idempotencyKey || '')
+    : (body?.idempotencyKey || '');
+  const idemInput = String(idemRaw || '').trim();
+  if (idemInput && !/^[A-Za-z0-9_.:-]{8,96}$/.test(idemInput)) {
+    return blocked('INVALID_IDEMPOTENCY_KEY', `멱등성 키 형식 오류로 매도 차단 (${rawLabel})`, { error: 'invalid_idempotency_key', message: '멱등성 키(Idempotency-Key / idempotencyKey)는 영문·숫자·._:- 조합 8~96자여야 합니다.' }, 400);
+  }
+  const sellFingerprint = hashText(['SELL', kis.mode, code, qty.toString(), orderType, orderType === '01' ? '0' : orderPrice.toString()].join('|'));
+  const idemKey = idemInput || `sell-${sellFingerprint}`;
+  const idemTtlMs = idemInput ? 24 * 60 * 60 * 1000 : 60000;
+  const idemHoldMs = 24 * 60 * 60 * 1000;
+  const idemOwner = `sell-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const idemMeta = { code, market: 'KR', qty: qty.toString(), price: orderType === '01' ? '0' : orderPrice.toString(), mode: kis.mode, source: idemInput ? 'client' : 'auto' };
+
+  const replayFromJournal = (prev) => {
+    if (!prev || typeof prev !== 'object') return null;
+    if (prev.fingerprint && prev.fingerprint !== sellFingerprint) {
+      return jsonResponse({ error: 'idempotency_key_conflict', message: '같은 멱등성 키가 다른 주문 내용(종목·수량·가격·모드)에 이미 사용되었습니다. 새 주문은 새 키로 요청해 주세요.' }, 409);
+    }
+    if (prev.state === 'ACCEPTED') {
+      return jsonResponse({ ok: true, idempotentReplay: true, idempotencyKey: idemKey, order: prev.order || null });
+    }
+    if (prev.state === 'UNKNOWN') {
+      return jsonResponse({ error: 'kis_sell_order_unknown', idempotentReplay: true, message: `같은 멱등성 키의 이전 매도 주문 응답을 확인하지 못했습니다(자동 재전송 금지). 체결 내역을 확인한 뒤 수동으로 처리해 주세요: ${prev.message || ''}`.trim() }, 502);
+    }
+    return jsonResponse({ error: 'order_in_progress', idempotentReplay: true, message: '같은 멱등성 키의 매도 주문이 이미 처리 중이거나 직전 결과가 확정되지 않았습니다. 체결 내역을 확인한 뒤 수동으로 처리해 주세요.' }, 409);
+  };
+
+  const begun = await idemBegin(env, idemKey, idemOwner, sellFingerprint, 15000, idemMeta);
+  if (!begun.ok) {
+    await idemFinishRetry(env, idemKey, idemOwner, 'RELEASED', {}, null, 2);
+    return jsonResponse({ error: 'order_idempotency_unavailable', message: '매도 중복 방지 기록(원자적 코디네이터)을 확인하지 못해 주문을 차단했습니다.' }, 503);
+  }
+  if (begun.status === 'conflict') {
+    return jsonResponse({ error: 'idempotency_key_conflict', message: '같은 멱등성 키가 다른 주문 내용(종목·수량·가격·모드)에 이미 사용되었습니다. 새 주문은 새 키로 요청해 주세요.' }, 409);
+  }
+  if (begun.status === 'existing') {
+    return replayFromJournal(begun.existing) || jsonResponse({ error: 'order_in_progress', idempotentReplay: true, message: '같은 멱등성 키의 매도 주문이 이미 처리 중입니다. 체결 내역을 확인해 주세요.' }, 409);
+  }
+
+  const releaseReservation = async () => { await idemFinishRetry(env, idemKey, idemOwner, 'RELEASED', {}, null, 3); };
+  const lockKey = `sell_order_lock:${code}`;
+  const lockOwner = `sell-lock-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  const lockTtlMs = 60000;
+  const lockRes = await claimCoordinatorLock(env, lockKey, lockOwner, lockTtlMs);
+  if (!lockRes.ok) {
+    await releaseReservation();
+    return blocked('LOCK_UNAVAILABLE', `매도 중복 방지 락 확인 실패로 차단 (${rawLabel})`, { error: 'order_lock_unavailable', message: '중복 매도 방지 락(원자적 코디네이터)을 확인하지 못해 주문을 차단했습니다.' }, 503);
+  }
+  if (!lockRes.acquired) {
+    await releaseReservation();
+    return blocked('DUPLICATE_SELL', `60초 이내 중복 매도 차단: ${rawLabel} ${qty.toString()}주`, { error: 'duplicate_sell_blocked', message: '🛡️ 60초 이내 동일 종목 중복 매도가 감지되어 안전장치가 차단했습니다.' }, 409);
+  }
+  // 배포 전환기 보호: 구버전이 KV에 남긴 활성 매도 락도 확인한다.
+  const legacyRes = await kvGetChecked(env, lockKey, null);
+  if (!legacyRes.ok) {
+    await releaseOrderLock(env, lockKey, lockOwner);
+    await releaseReservation();
+    return blocked('LOCK_UNAVAILABLE', `매도 중복 방지 락 조회 실패로 차단 (${rawLabel})`, { error: 'order_lock_unavailable', message: '중복 매도 방지 락을 확인하지 못해 주문을 차단했습니다.' }, 503);
+  }
+  const legacy = legacyRes.value;
+  const legacyActive = Boolean(legacy && typeof legacy === 'object' && legacy.released !== true && legacy.dual !== true
+    && (Number(legacy.expiresAt) > Date.now() || (Number(legacy.ts) > 0 && Date.now() - Number(legacy.ts) < lockTtlMs)));
+  if (legacyActive) {
+    await releaseOrderLock(env, lockKey, lockOwner);
+    await releaseReservation();
+    return blocked('DUPLICATE_SELL', `60초 이내 중복 매도 차단(레거시 락): ${rawLabel} ${qty.toString()}주`, { error: 'duplicate_sell_blocked', message: '🛡️ 60초 이내 동일 종목 중복 매도가 감지되어 안전장치가 차단했습니다.' }, 409);
+  }
+  await kvPut(env, lockKey, { ts: Date.now(), expiresAt: Date.now() + lockTtlMs, code, owner: lockOwner, dual: true });
+
+  // [P0 수정] 잔고 재조회·검증은 락 획득 이후에 수행한다(오래된 잔고로 주문하는 TOCTOU 방지).
+  const v = await verifyHoldings();
+  if (!v.ok) {
+    await releaseOrderLock(env, lockKey, lockOwner);
+    await releaseReservation();
+    return v.response;
+  }
+  const capErr = await checkOrderCap(v);
+  if (capErr) {
+    await releaseOrderLock(env, lockKey, lockOwner);
+    await releaseReservation();
+    return capErr;
+  }
+
+  // KIS 전송 직전: 15초 예약을 24시간 PENDING 으로 승격한다. 승격 실패 시 전송하지 않는다.
+  const promoted = await idemFinishRetry(env, idemKey, idemOwner, 'PENDING', {}, Date.now() + idemHoldMs, 3);
+  if (!(promoted.ok && promoted.updated === true)) {
+    await releaseReservation();
+    await releaseOrderLock(env, lockKey, lockOwner);
+    if (!promoted.ok) {
+      return jsonResponse({ error: 'order_guard_unavailable', message: '매도 멱등성 기록(원자적 코디네이터)을 갱신하지 못해 주문을 전송하지 않았습니다.' }, 503);
+    }
+    return jsonResponse({ error: 'order_in_progress', message: '같은 멱등성 키의 매도 주문이 이미 다른 요청에서 처리 중입니다.' }, 409);
+  }
+
+  const finishJournal = async (state, extra = {}) => {
+    const patch = {};
+    if (extra.order) patch.order = extra.order;
+    if (extra.message !== undefined) patch.message = String(extra.message || '').slice(0, 240);
+    const expiresAt = state === 'UNKNOWN' ? (Date.now() + idemHoldMs) : (Date.now() + idemTtlMs);
+    const res = await idemFinishRetry(env, idemKey, idemOwner, state, patch, expiresAt, 3);
+    return Boolean(res.ok && res.updated === true);
+  };
+
+  // ── KIS 매도 주문 전송 (비멱등 POST — 자동 재전송 없음, 30초 타임아웃 → UNKNOWN) ──
+  //    [P1 수정] 이 try/catch 는 postKisOrder 호출만 감싼다. 접수 후처리(저널·감사로그)는 catch 밖에서 격리한다.
+  let kisRes;
+  try {
+    kisRes = await postKisOrder(`${baseUrl}${orderEndpoint}`, {
+      'Content-Type': 'application/json; charset=utf-8',
+      authorization: `Bearer ${v.token}`,
+      appkey: sellCreds.appKey,
+      appsecret: sellCreds.appSecret,
+      tr_id: trId,
+    }, makeOrderPayload(v), { timeoutMs: 30000 });
   } catch (e) {
-    const err = new Error(String(e?.message || e));
-    err.kisOutcome = 'UNKNOWN';
-    throw err;
+    const errMsg = String(e?.message || e).slice(0, 200);
+    // postKisOrder 는 모든 예외에 kisOutcome(UNKNOWN/REJECTED)을 설정한다. 명시적 REJECTED/NOT_SENT 만 확정 실패로 본다.
+    const definiteFail = e?.kisOutcome === 'REJECTED' || e?.kisOutcome === 'NOT_SENT';
+    await appendAuditLog(env, { type: 'ORDER_SELL_FAILED', status: definiteFail ? 'FAILED' : 'UNKNOWN_ORDER', message: `${v.name}(${code}) ${qty.toString()}주 매도 주문 ${definiteFail ? '오류' : '응답 불명(재전송 금지)'}: ${errMsg}` });
+    if (definiteFail) {
+      await releaseReservation();
+      await releaseOrderLock(env, lockKey, lockOwner);
+      return jsonResponse({ error: 'kis_sell_order_failed', message: `KIS 매도 주문 처리 실패: ${errMsg}` }, 502);
+    }
+    // 접수 여부 불명: 저널을 UNKNOWN(24h)으로 고정하고 락을 유지해 자동·수동 재전송을 모두 막는다.
+    await finishJournal('UNKNOWN', { message: errMsg });
+    return jsonResponse({ error: 'kis_sell_order_unknown', idempotencyKey: idemKey, message: `KIS 매도 주문 응답을 확인하지 못했습니다(자동 재전송 금지). 체결 내역을 확인한 뒤 수동으로 처리해 주세요: ${errMsg}` }, 502);
   }
-  let text = '';
-  try { text = await res.text(); } catch { const err = new Error('KIS 응답 본문 읽기 실패'); err.kisOutcome = 'UNKNOWN'; throw err; }
-  let d = null;
-  try { d = text ? JSON.parse(text) : null; } catch { d = null; }
-  // [v22.2] KIS 업무 코드(rt_cd)가 명시적으로 확인된 경우에만 확정 거절(REJECTED)로 본다.
-  // rt_cd 누락·비정상 구조·5xx·비JSON 응답은 접수 여부를 알 수 없으므로 UNKNOWN으로 둔다.
-  const explicitReject = Boolean(d && typeof d === 'object' && typeof d.rt_cd === 'string' && d.rt_cd !== '' && d.rt_cd !== '0');
-  if (!res.ok) {
-    const err = new Error(d?.msg1 || `KIS HTTP ${res.status}`);
-    err.kisOutcome = res.status >= 500 || !explicitReject ? 'UNKNOWN' : 'REJECTED';
-    throw err;
+
+  // ── 접수 성공 후처리 (주문 성공을 실패로 오분류하지 않도록 별도 처리, 락·저널은 유지) ──
+  const msg = `✅ [KIS ${isLive ? '실전' : '모의'} 매도 주문 접수] ${v.name}(${code}) ${qty.toString()}주 ${orderType === '01' ? '시장가' : `@ ${orderPrice.toFixed(0)}원`} (주문번호 ${kisRes.output?.ODNO || '-'})`;
+  const orderSummary = {
+    orderId: kisRes.output?.ODNO || '', trId, mode: kis.mode, code, name: v.name, side: 'SELL',
+    orderType, orderTypeLabel, quantity: qtyNum,
+    price: orderType === '01' ? null : orderPrice.toNumber(),
+    lockBackend: 'durable-object', idempotencyKey: idemKey, message: msg,
+  };
+  const journalOk = await finishJournal('ACCEPTED', { order: orderSummary });
+  if (!journalOk) await appendAuditLog(env, { type: 'ORDER_JOURNAL_FAILED', status: 'WARN', message: `KIS 매도 접수 후 멱등성 저널 기록 실패(재요청은 fail-closed 유지): ${v.name}(${code}) ${qty.toString()}주` });
+  await appendAuditLog(env, { type: 'ORDER_SELL_SUBMITTED', status: kis.mode.toUpperCase(), message: msg });
+  return jsonResponse({ ok: true, idempotencyKey: idemKey, order: orderSummary });
+}
+
+/** KIS 주문 POST 공통 처리 — 접수 여부 불명(UNKNOWN)과 확정 거절(REJECTED)을 구분한다. */
+async function postKisOrder(url, headers, payload, opts = {}) {
+  // [v22.14] opts.timeoutMs 가 주어지면 주문 fetch·본문 읽기에 타임아웃을 건다(타임아웃은 kisOutcome UNKNOWN).
+  //  · 기존 매수 호출(opts 없음)은 동작이 그대로다.
+  const timeoutMs = Number(opts && opts.timeoutMs) > 0 ? Number(opts.timeoutMs) : 0;
+  const controller = timeoutMs ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    let res;
+    try {
+      res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(payload), ...(controller ? { signal: controller.signal } : {}) });
+    } catch (e) {
+      const err = new Error(String(e?.message || e));
+      err.kisOutcome = 'UNKNOWN';
+      throw err;
+    }
+    let text = '';
+    try { text = await res.text(); } catch { const err = new Error('KIS 응답 본문 읽기 실패'); err.kisOutcome = 'UNKNOWN'; throw err; }
+    let d = null;
+    try { d = text ? JSON.parse(text) : null; } catch { d = null; }
+    // [v22.2] KIS 업무 코드(rt_cd)가 명시적으로 확인된 경우에만 확정 거절(REJECTED)로 본다.
+    // rt_cd 누락·비정상 구조·5xx·비JSON 응답은 접수 여부를 알 수 없으므로 UNKNOWN으로 둔다.
+    const explicitReject = Boolean(d && typeof d === 'object' && typeof d.rt_cd === 'string' && d.rt_cd !== '' && d.rt_cd !== '0');
+    if (!res.ok) {
+      const err = new Error(d?.msg1 || `KIS HTTP ${res.status}`);
+      err.kisOutcome = res.status >= 500 || !explicitReject ? 'UNKNOWN' : 'REJECTED';
+      throw err;
+    }
+    if (!d || typeof d !== 'object') { const err = new Error('KIS 응답 형식 오류'); err.kisOutcome = 'UNKNOWN'; throw err; }
+    if (typeof d.rt_cd !== 'string' || d.rt_cd === '') { const err = new Error('KIS 응답 결과 코드 누락'); err.kisOutcome = 'UNKNOWN'; throw err; }
+    if (d.rt_cd !== '0') { const err = new Error(d.msg1 || 'KIS 주문 거절'); err.kisOutcome = 'REJECTED'; throw err; }
+    return d;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
-  if (!d || typeof d !== 'object') { const err = new Error('KIS 응답 형식 오류'); err.kisOutcome = 'UNKNOWN'; throw err; }
-  if (typeof d.rt_cd !== 'string' || d.rt_cd === '') { const err = new Error('KIS 응답 결과 코드 누락'); err.kisOutcome = 'UNKNOWN'; throw err; }
-  if (d.rt_cd !== '0') { const err = new Error(d.msg1 || 'KIS 주문 거절'); err.kisOutcome = 'REJECTED'; throw err; }
-  return d;
 }
 
 /** POST /api/auto-trade/execute — 6중 안전장치 검증 후 시뮬레이션 또는 KIS 공식 주문 실행 */
