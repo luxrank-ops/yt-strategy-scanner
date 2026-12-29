@@ -1,0 +1,12 @@
+{
+  "mode": "redteam",
+  "generatedAt": "2026-12-29T02:45:00Z",
+  "runId": "arena-fresh-2026-12-29",
+  "model": "gpt-6.3-astra",
+  "status": "blocked_402",
+  "error": "Arena 1차 설계 호출이 HTTP 402 insufficient_credits_for_request 로 거부됨(키 유효, 계정 잔액 부족). RULES §2(402 재시도 금지)에 따라 2차 호출은 생략하고 내부 보강 감사로 대체(out/arena-fresh-report-2026-12-29.md §7).",
+  "costUsd": 0,
+  "runSpentUsd": 0,
+  "capUsd": 1.0,
+  "alternative": "내부 레드팀 감사 — out/arena-fresh-report-2026-12-29.md §7 (보강 감사: raw WF · END_OF_WINDOW 제외 · 동시보유 · ex-top3 · 생존편향 · FDR)"
+}

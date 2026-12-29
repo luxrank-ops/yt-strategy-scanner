@@ -1,0 +1,116 @@
+{
+  "meta": {
+    "runId": "arena-fresh-2026-12-29",
+    "createdAt": "2026-12-29T02:10:00Z",
+    "title": "신규 가설 5개 사전 등록 (경제적 메커니즘 분화 — Arena 402 대체 내부 설계)",
+    "designSource": "subagent 자체 설계 — Arena 1차 설계 호출(claude-opus-5-6)은 HTTP 402 insufficient_credits_for_request 로 거부되어 호출 불가(RULES §2: Arena 단계 생략·파이프라인 계속). 키 유효(GET /v1/models 200), 계정 잔액 부족.",
+    "registrationPolicy": "사전 등록 — 로컬 백테스트 실행 전에 규칙·파라미터 고정(이 데이터로 최적화하지 않음). 파라미터는 문헌 대표값·라운드 넘버.",
+    "priorCoverage": "기존 1,819 테스트 = 탐색 격자·변이 1,720(8개 단기 기술적 패턴 계열: TREND_PULLBACK·MACD_CROSS·BB_REVERSION·DONCHIAN_BREAKOUT·RSI_REVERSAL·SQUEEZE_BREAKOUT·MOMENTUM_52W·ENSEMBLE) + 정식 후보 87 + 문헌 정통 원형 12(CQ01~CQ12).",
+    "distinctAxes": "저변동성 이상(교차단면 변동성 순위) · 잔차 모멘텀(시장베타 조정) · 계절성(턴오브먼스 달력) · 횡단면 위험조정 상대강도(주간 리밸런스) · 변동성 관리 방어적 국면 전환 — 모두 기존 1,819 테스트에 없던 축.",
+    "fdrFamily": "누적 BH-FDR = 기존 1,819 + 이번 신규 5 = 1,824 (정식 후보만 99 + 5 = 104는 참고)",
+    "safety": "실주문 0 · main 머지 0 · 라이브 배포 0 · KV 쓰기 0 · Draft PR 전용"
+  },
+  "candidates": [
+    {
+      "id": "FR-01",
+      "name": "저변동성 × 추세 (Low-Vol Trend)",
+      "family": "FRESH_LOWVOL_TREND",
+      "market": "ALL",
+      "mechanism": "low_volatility_anomaly",
+      "thesis": "투자자들이 복권형 고변동 종목을 과대 선호해 저변동 종목이 위험조정 초과수익을 얻는다(저변동성 이상). 종가>SMA200 추세 필터로 하락 추세 종목의 함정을 피한다.",
+      "source": "Baker, Bradley & Wurgler (2011) Benchmarks as Limits to Arbitrage: Understanding the Low-Volatility Anomaly, FAJ 67(1); Blitz & van Vliet (2007) The Volatility Effect, JPM 34(1)",
+      "params": {
+        "signalType": "FRESH_LOWVOL_TREND",
+        "volWindow": 20,
+        "volRankMaxPct": 30,
+        "exitVolRankPct": 50,
+        "trendSma": 200
+      },
+      "rules": "월말 종가 판정: 종가 > SMA200 & 20일 실현변동성 교차단면 백분위 ≤ 30(하위 30%) → 익일 시가 매수. 월말 종가가 SMA200 아래이거나 변동성 백분위 > 50이면 익일 시가 청산. 손절 없음. 위험단위 ATR14%×√21.",
+      "expectedTradesPerYear": 95,
+      "falsifiablePrediction": "WF OOS 기대R ≤ 0 또는 PF < 1.15 또는 MC p > 0.20 이면 가설 기각.",
+      "limitations": "20일 실현변동성은 20일 변동성 프리미엄·지속성의 거친 대리이며, 37개 대형주만 포함한 생존편향 유니버스·단일 종목 순차 시뮬레이터(동시보유 가중 미반영)다."
+    },
+    {
+      "id": "FR-02",
+      "name": "잔차 모멘텀 (Residual Momentum)",
+      "family": "FRESH_RESIDUAL_MOMENTUM",
+      "market": "ALL",
+      "mechanism": "residual_momentum",
+      "thesis": "시장베타로 설명되는 모멘텀을 제거한 기업 고유(잔차) 수익률에 정보 과소반응이 남아 있다. 베타 조정 잔차 12-1개월 수익률의 정보비율 상위 종목을 월간 보유한다.",
+      "source": "Blitz, Huij & Martens (2011) Residual momentum, Journal of Empirical Finance 18(3); Grundy & Martin (2001) Understanding the Nature of the Risks and Rewards to Momentum Investing, RFS 14(1)",
+      "params": {
+        "signalType": "FRESH_RESIDUAL_MOMENTUM",
+        "lookbackDays": 252,
+        "skipDays": 21,
+        "rankMinPct": 80,
+        "exitRankPct": 50,
+        "trendSma": 200
+      },
+      "rules": "월말 판정: 형성창(최근 252거래일 중 마지막 21일 제외 = 231일)의 시장 베타(같은 창의 일간수익률 OLS)로 잔차수익률 e_t = r_t − β·r_m,t 를 계산, 정보비율 mean(e)/sd(e)의 교차단면 백분위 ≥ 80 & 종가 > SMA200 → 익일 시가 매수. 월말에 백분위 < 50 또는 종가 < SMA200이면 익일 시가 청산. 손절 없음. 위험단위 ATR14%×√21.",
+      "expectedTradesPerYear": 70,
+      "falsifiablePrediction": "WF OOS 기대R ≤ 0 또는 PF < 1.15 또는 MC p > 0.20 이면 가설 기각.",
+      "limitations": "Fama-French 3요인 대신 시장 단일요인 잔차만 사용했고, 베타를 형성창 내에서 한 번만 추정했으며, 5년·37종목 표본이라 잔차 모멘텀의 횡단면 분산이 작다."
+    },
+    {
+      "id": "FR-03",
+      "name": "턴오브먼스 계절성 (Turn-of-Month)",
+      "family": "FRESH_TOM_SEASONALITY",
+      "market": "ALL",
+      "mechanism": "seasonality",
+      "thesis": "월말~월초 며칠에 유동성·급여·연금 자금 유입과 기관 리밸런싱이 집중돼 양의 수익률이 편중된다(턴오브먼스 효과). 상승 추세 종목에만 적용해 방어한다.",
+      "source": "Ariel (1987) A monthly effect in stock returns, JFE 18(1); Lakonishok & Smidt (1988) Are Seasonal Anomalies Real? A Ninety-Year Perspective, RFS 1(4); McConnell & Xu (2008) Equity Returns at the Turn of the Month, FAJ 64(2)",
+      "params": {
+        "signalType": "FRESH_TOM_SEASONALITY",
+        "entryDayBeforeMonthEnd": 1,
+        "holdFirstDays": 3,
+        "trendSma": 200
+      },
+      "rules": "거래소 달력 기준 월말 직전 거래일(월내 순번 = 월내 거래일 수 − 1) 종가에 종가 > SMA200이면 → 익일 시가(월 마지막 거래일) 매수. 다음 달 3번째 거래일 종가 → 익일 시가 청산. 손절 없음. 위험단위 ATR14%.",
+      "expectedTradesPerYear": 250,
+      "falsifiablePrediction": "왕복비용 0.41% 차감 후 WF OOS 기대R ≤ 0 또는 PF < 1.15 또는 MC p > 0.20 이면 가설 기각.",
+      "limitations": "5년 표본은 60개 월말 에피소드뿐이며(진입월 클러스터 60개), 보유 4~5거래일마다 0.41% 왕복비용이 발생해 비용에 취약하다."
+    },
+    {
+      "id": "FR-04",
+      "name": "횡단면 위험조정 상대강도 (주간 리밸런스)",
+      "family": "FRESH_CS_RS_WEEKLY",
+      "market": "ALL",
+      "mechanism": "cross_sectional_rotation",
+      "thesis": "중기(6개월) 승자 종목이 단기 변동성 대비 높은 위험조정 수익률을 내고 횡단면 순위가 이어진다. 변동성으로 정규화해 고변동 종목의 순위 왜곡을 줄이고 주간 리밸런스로 순위 변화에 빠르게 반응한다.",
+      "source": "Jegadeesh & Titman (1993) Returns to Buying Winners and Selling Losers, JF 48(1); Moskowitz & Grinblatt (1999) Do Industries Explain Momentum?, JF 54(4)",
+      "params": {
+        "signalType": "FRESH_CS_RS_WEEKLY",
+        "lookbackDays": 126,
+        "volWindow": 20,
+        "rankMinPct": 90,
+        "exitRankPct": 50,
+        "trendSma": 200
+      },
+      "rules": "거래소 달력 기준 주 마지막 거래일 종가 판정: rsScore = ROC126 / 20일 실현변동성(연환산)의 교차단면 백분위 ≥ 90 & 종가 > SMA200 → 익일 시가 매수. 주 마지막 거래일에 백분위 < 50 또는 종가 < SMA200이면 익일 시가 청산. 손절 없음. 위험단위 ATR14%×√21.",
+      "expectedTradesPerYear": 110,
+      "falsifiablePrediction": "WF OOS 기대R ≤ 0 또는 PF < 1.15 또는 MC p > 0.20 이면 가설 기각.",
+      "limitations": "주간 리밸런스는 회전율이 높고, 37종목 교차단면은 순위 노이즈가 크며, CQ01(월간 ROC252 상위 10%·현금문턱)과 기간·정규화가 다르지만 모멘텀 계열 인접성이 있다."
+    },
+    {
+      "id": "FR-05",
+      "name": "변동성 관리 방어적 국면 전환 모멘텀",
+      "family": "FRESH_DEFENSIVE_REGIME",
+      "market": "ALL",
+      "mechanism": "vol_target_regime",
+      "thesis": "모멘텀은 고변동 국면에서 급락·반전이 커서 변동성을 관리하면 위험조정 성과가 개선된다. 시장 변동성이 직전 1년 백분위 80% 이하이고 시장이 200일선 위일 때만 추세·모멘텀 종목을 보유하고, 아니면 현금으로 방어한다.",
+      "source": "Moreira & Muir (2017) Volatility-Managed Portfolios, JF 72(4); Barroso & Santa-Clara (2015) Momentum Has Its Moments, JFE 116(1)",
+      "params": {
+        "signalType": "FRESH_DEFENSIVE_REGIME",
+        "benchVolPctMax": 80,
+        "trendSma": 200,
+        "rocDays": 126,
+        "minRocPct": 0
+      },
+      "rules": "월말 판정: 시장 벤치마크(KR ^KS11 / US ^GSPC) 종가 > SMA200 & 벤치마크 20일 실현변동성의 직전 252일 백분위 ≤ 80 → 위험선호. 위험선호일 때 종목 종가 > SMA200 & ROC126 > 0이면 익일 시가 매수. 월말에 위험선호가 아닐 때, 또는 종목이 SMA200 아래·ROC126 ≤ 0이면 익일 시가 청산. 손절 없음. 위험단위 ATR14%×√21.",
+      "expectedTradesPerYear": 45,
+      "falsifiablePrediction": "WF OOS 기대R ≤ 0 또는 PF < 1.15 또는 MC p > 0.20 이면 가설 기각.",
+      "limitations": "파이프라인의 시장 국면 스위치(BEAR·HIGH_VOLATILITY 0% 노출)가 이미 유사한 방어를 하므로 OOS/WF에서는 중복 효과가 크고, 원형의 변동성 비례 노출(역변동성 가중)은 단일 종목 가중 엔진에서 구현하지 못했다."
+    }
+  ]
+}
