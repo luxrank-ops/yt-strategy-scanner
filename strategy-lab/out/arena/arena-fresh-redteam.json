@@ -1,12 +1,353 @@
 {
-  "mode": "redteam",
-  "generatedAt": "2026-12-29T02:45:00Z",
+ "mode": "redteam",
+ "runId": "arena-fresh-2026-12-29",
+ "status": "completed",
+ "generatedAt": "2026-12-29T02:25:47Z",
+ "title": "Arena 상위모델 레드팀 교차감사 — FR-01·FR-04·FR-02 (2026-12-29, 충전 후 재실행)",
+ "focusQuestions": [
+  "① END_OF_WINDOW 의존 해결을 위한 일별 시가평가 설계 — 폴드 경계 강제청산(END_OF_WINDOW)을 없앨 연속 시뮬레이션·일별 평가손익 설계(가중·노출 상한, 비용 귀속, 경계 처리, 보고 지표)와 제출된 MTM 감사(src/mtm-eval.mjs)의 결함.",
+  "② BH-FDR 누적 가족(N=1,824) 하의 정당한 검증 경로 — 규칙 완화 없이 전진 관찰·페이퍼 원장으로 가는 최소 표본·기간·판정 기준, 사전 등록 항목, 새 가족 정의의 정당성과 함정.",
+  "③ 실전 투입 전 최우선 1~2개 후보(FR-01 vs FR-04 vs FR-02) 판정 — MTM·연속 시뮬레이션 결과까지 반영한 1순위·2순위와 실전 전 필수 통과 조건."
+ ],
+ "summary": {
+  "verdict": {
+   "gpt-6.3-astra": "needs_fix",
+   "claude-opus-5-6": "needs_fix"
+  },
+  "bestCandidateId": {
+   "gpt-6.3-astra": "FR-01",
+   "claude-opus-5-6": "FR-01"
+  },
+  "paperRanking": {
+   "gpt-6.3-astra": [
+    "FR-01",
+    "FR-02"
+   ],
+   "claude-opus-5-6": [
+    "FR-01",
+    "FR-02"
+   ]
+  },
+  "recommendedStatus": {
+   "gpt-6.3-astra": "HOLD",
+   "claude-opus-5-6": "HOLD"
+  },
+  "adoptCount": {
+   "gpt-6.3-astra": 0,
+   "claude-opus-5-6": 0
+  },
+  "unanimous": {
+   "verdict_needs_fix": true,
+   "adopt_0": true,
+   "first_pick_FR01": true,
+   "second_pick_FR02": true,
+   "FR04_demoted": true
+  }
+ },
+ "models": {
+  "gpt-6.3-astra": {
+   "model": "gpt-6.3-astra",
+   "returnedModel": "gpt-6.3-astra",
+   "finishReason": "stop",
+   "costUsdFinalCall": 0.236234,
+   "usage": {
+    "cache_creation_input_tokens": 14397,
+    "completion_tokens": 2306,
+    "cost": 0.236234,
+    "cost_details": {
+     "upstream_inference_completions_cost": 0.09224,
+     "upstream_inference_cost": 0.236234,
+     "upstream_inference_prompt_cost": 0.14399399999999998
+    },
+    "prompt_tokens": 14400,
+    "prompt_tokens_details": {
+     "cache_write_tokens": 14397,
+     "cached_tokens": 0,
+     "cached_write_tokens": 14397
+    },
+    "total_tokens": 16706
+   },
+   "parsed": {
+    "verdict": "needs_fix",
+    "blocking": [
+     {
+      "id": "전체",
+      "area": "survivorship",
+      "finding": "2026년 말 대형주를 과거에 소급 적용해 미래 생존·성장 정보가 횡단면 순위와 수익률에 유입된다.",
+      "fix": "상장폐지·신규상장·당시 편입종목을 포함한 PIT 유니버스로 전면 재검증한다."
+     },
+     {
+      "id": "전체",
+      "area": "statistics",
+      "finding": "진입월 12~16개 클러스터와 장기 중첩보유로 독립 표본이 부족하며, 부트스트랩 손실확률은 귀무가설 검정 p값이 아니다.",
+      "fix": "귀무가설 중심화 일별 포트폴리오 블록 부트스트랩으로 검정하고 블록 길이 민감도를 확인한다."
+     },
+     {
+      "id": "전체",
+      "area": "fdr",
+      "finding": "상위 3개 모두 전체 가족 q=0.6542이며, 보고서의 BH 통과 구조적 불가능 주장은 순위 효과를 누락했다.",
+      "fix": "유효한 검정 p값으로 1,824개 전체 BH를 재계산하고 기존 임계값을 유지한다."
+     },
+     {
+      "id": "전체",
+      "area": "execution",
+      "finding": "일별 동적 가중치 변경의 실제 주문·회전비용과 한미 시장 간 신호 확정시각의 인과성이 입증되지 않았다.",
+      "fix": "UTC 기준 신호·주문·체결 원장과 실제 수량 기반 자본계정을 재구축한다."
+     },
+     {
+      "id": "전체",
+      "area": "fit",
+      "finding": "기존 순차복리 평가는 최대 180~220% 노출을 허용하며, MTM 성과와 낙폭이 크게 불일치한다.",
+      "fix": "총노출 100% 이하 일별 MTM을 공식 게이트의 성과·위험·통계 검정 기준으로 통일한다."
+     }
+    ],
+    "warnings": [
+     "FR-01·FR-04의 EOW 단순 제외는 장기 승자까지 제거하는 선택편향이다. 연속 시뮬레이션이 우선이다.",
+     "FR-02는 IS 대비 WF 기대R 86.9% 하락, 24거래·12클러스터뿐이다. 고정 파라미터라도 선택편향은 남는다.",
+     "슬리피지 2배 스트레스는 통과했지만 개장 경매 충격·환전·거래정지·부분체결·동적 재조정 비용은 미검증이다.",
+     "무손절 후보에는 손절 순서 문제가 없지만 기존 기준선은 갭 시가 체결과 동일봉 손절·익절 충돌의 보수적 처리가 필요하다.",
+     "제공된 2026년 12월까지의 가격·결과는 원자료와 코드 없이 독립 재현하지 못했다. 판정은 제공 집계치에 조건부다."
+    ],
+    "bestCandidateId": "FR-01",
+    "beatsBaseline": [
+     {
+      "id": "FR-01",
+      "vs": "L5-O5",
+      "why": "기존 WF 거래 기준 PF 3.16 대 1.45, 기대R 0.582 대 0.171, 양수 폴드 모두 3개.",
+      "caveat": "동일 MTM 재평가와 초과수익 검정 전에는 실계좌 우위로 인정할 수 없다."
+     },
+     {
+      "id": "FR-02",
+      "vs": "CQ03",
+      "why": "기존 WF PF 2.59 대 1.46, 홀드아웃 정책 PF 3.78 대 1.46.",
+      "caveat": "24거래 대 334거래이며 보유기간과 위험단위가 달라 통계적 우위는 미확립이다."
+     }
+    ],
+    "adoptCount": 0,
+    "recommendedStatus": "HOLD",
+    "summary": "ADOPT 0 유지. FR-01·FR-02만 전진 페이퍼 대상으로 선정하며, 생존편향·검정 타당성·체결회계 결함을 해결하기 전 실전 자본은 0원이다.",
+    "whatWouldChangeVerdict": "PIT 유니버스와 인과적 체결 원장으로 기존 후보까지 동일 MTM 재평가하고, 독립 전진 표본에서 사전등록한 비용·위험·초과수익 기준과 기존 전체 가족 FDR 게이트를 통과해야 한다.",
+    "focus": {
+     "dailyMtmDesign": "전일 종가 보유수량으로 익일 시가까지의 갭 손익을 계산하고, 시가 체결 후 실제 수량으로 종가까지 평가한다. NAV=현금+보유수량×종가의 합이며 환율·배당·기업행동을 반영한다. 신규 목표비중은 min(20%,1/N)에 국면계수를 적용하고 총노출 100%를 제한한다. 변경 주문마다 실제 거래대금 기준 비용을 부과한다. 폴드 경계에서 수량·현금·원가를 이월하고 날짜별 손익만 분할한다. 최종 WF 이후 손익은 WF에 귀속하지 않는다. 홀드아웃은 사전등록된 이월 또는 독립 현금 시작 방식으로 구분한다. CAGR·Sharpe·MDD·회전율·평균/최대 노출·비용·벤치마크 초과수익을 보고한다.",
+     "dailyMtmAuditCritique": "연속 MTM 도입은 적절하지만 매일 1/N을 적용하면 암묵적 재조정이 발생한다. 청산일 왕복비용만 차감하면 재조정 비용과 미청산 진입비용이 누락될 수 있다. 신규 포지션에 전일 종가→시가 수익을 귀속하거나 당일 종가 정보로 당일 가중치를 결정하면 룩어헤드다. FR-02 eqFull 평균노출 51%와 시장참여 97.3%의 차이는 국면축소 계산을 대조해야 한다. FR-04 기존 MDD −10.32%가 cap20에서 −30.14%로 악화됐다. EOW 연장 결과는 홀드아웃 침범 여부를 확인하고, 침범분은 진단용으로만 사용한다. 거래별 연장과 연속 포트폴리오 성과를 혼용하지 않는다.",
+     "fdrValidationPath": "BH 임계값은 0.05×k/1824다. 2.74e−5는 1위 기준이며 4위는 1.096e−4이므로 q 하한 0.1824는 보편적이지 않다. 현재 q=0.6542는 명백한 실패다. 귀무가설 중심화 검정과 (b+1)/(B+1) 보정, 최소 100만회 재표집으로 전체 가족을 재평가한다. 독립 전진 원장에 최소 36개월·100완료거래·30진입월을 요구하고 사전 검정력 80% 미달이면 연장한다. 가설·비용·벤치마크·표본종료·검정법·중간조회 규칙을 동결한다. 신규 가족은 미관측 미래 데이터에 대한 독립 확증시험으로 사전등록할 때만 정당하다. 기존 실패를 소급 삭제하거나 신규 가족으로 기존 게이트를 대체하지 않는다.",
+     "paperRanking": [
+      "FR-01",
+      "FR-02"
+     ],
+     "paperPick1Reason": "FR-01은 연속 정책 PF 3.28, WF cap20 Sharpe 1.48·MDD −11.74%, 3/3 양수 폴드로 상대적으로 안정적이다. 다만 WF 55.56%·홀드아웃 13.51%는 등가중 매수후보유 108.57%·31.91%에 모두 뒤진다. FR-02는 WF Sharpe 1.71, 홀드아웃 47.71%로 2순위지만 12클러스터·홀드아웃 MDD −28.22%·최대 13종목이 약점이다. FR-04는 WF cap20 Sharpe 0.61·MDD −30.14%, 연속 정책 PF 2.27로 강등한다. 월간 후보의 낮은 회전율은 추정일 뿐 실제 주문 원장으로 확인해야 한다. 세 후보 모두 생존편향에서 자유롭지 않다.",
+     "gatesBeforeLive": [
+      "PIT 종목군·상장폐지·배당·환율 반영, 한미 거래소별 종가 확정 후 다음 거래 가능 시가 체결을 원장으로 검증한다.",
+      "총노출 ≤100%, 종목당 ≤20%, 주문당 최근 20일 평균 거래대금의 ≤1%를 사전 제한하고 개장 경매 유동성도 별도 검증한다.",
+      "왕복 0.41% 및 0.61% 스트레스에 실제 재조정·환전·시장충격 비용을 추가하고 스트레스 순기대수익과 PF>1을 요구한다.",
+      "최소 36개월·100완료거래·30진입월의 변경 없는 전진 페이퍼를 확보하고 검정력 부족 시 사전등록 방식으로 관찰을 연장한다.",
+      "동일 위험·통화·비용 기준 벤치마크 대비 순초과수익의 단측 95% 신뢰하한>0, MTM MDD ≤20%, Sharpe ≥1을 추가 요구한다.",
+      "기존 v1.1 하드·소프트 차단 모두 해소하고 유효한 MC p≤0.05 및 누적 BH-FDR q≤0.05를 충족한다."
+     ]
+    }
+   },
+   "parseError": null,
+   "attempts": [
+    {
+     "ts": "2026-12-29T02:22:14.156Z",
+     "attempts": 1,
+     "promptTokens": 14400,
+     "completionTokens": 2306,
+     "costUsd": 0.236234,
+     "finishReason": "stop",
+     "contentChars": 4168,
+     "status": 200
+    }
+   ],
+   "file": "out/arena/arena-fresh-redteam-gpt-6.3-astra.json"
+  },
+  "claude-opus-5-6": {
+   "model": "claude-opus-5-6",
+   "returnedModel": "claude-opus-5-6",
+   "finishReason": "stop",
+   "costUsdFinalCall": 0.1633606,
+   "usage": {
+    "completion_tokens": 7948,
+    "cost": 0.1633606,
+    "cost_details": {
+     "upstream_inference_completions_cost": 0.15896,
+     "upstream_inference_cost": 0.1633606,
+     "upstream_inference_prompt_cost": 0.004400600000000001
+    },
+    "prompt_tokens": 21927,
+    "prompt_tokens_details": {
+     "cached_tokens": 21923
+    },
+    "total_tokens": 29875
+   },
+   "parsed": {
+    "verdict": "needs_fix",
+    "blocking": [
+     {
+      "id": "전체",
+      "area": "survivorship",
+      "finding": "2026-12 대형주 37종목을 2022년부터 소급 적용했다. 추세·모멘텀 후보는 사후 승자를 고르기 쉬워 절대수익과 PF가 부풀려진다.",
+      "fix": "상장폐지·편출 종목을 포함한 PIT 유니버스로 규칙 변경 없이 재실행하고, 같은 유니버스 등가중 대비 초과수익으로 판정한다."
+     },
+     {
+      "id": "전체",
+      "area": "statistics",
+      "finding": "진입월 클러스터는 12~16개뿐이고 평균 47~81일 보유로 인접 월 손익이 겹친다. 독립성이 깨져 p가 과소평가됐을 수 있다.",
+      "fix": "연속 MTM 일별 초과수익에 블록 길이 3~6개월의 정상 블록 부트스트랩을 적용하고, 귀무 중심화 p를 보고한다."
+     },
+     {
+      "id": "FR-01",
+      "area": "statistics",
+      "finding": "MTM cap20 수익이 WF 55.6% 대 B&H 108.6%, 홀드아웃 13.5% 대 31.9%다. 평균노출을 맞춰 어림해도 두 구간 모두 열위다.",
+      "fix": "게이트 귀무가설을 기대값 0이 아니라 노출 일치 등가중 B&H 대비 알파 0으로 바꿔 병행 보고한다."
+     },
+     {
+      "id": "FR-04",
+      "area": "execution",
+      "finding": "거래기준 +145%·MDD -10.3%가 MTM cap20에서 +28.7%·MDD -30.1%로 무너진다. 최대 9종목×20%로 이론 노출이 180%다.",
+      "fix": "거래 순차복리 지표를 폐기하고, 현금 제약이 있는 단일 계좌 MTM의 수익·MDD로 점수를 다시 산정한다."
+     },
+     {
+      "id": "FR-02",
+      "area": "fit",
+      "finding": "WF 24건 중 17건(71%)이 강제청산이고 연속 정책은 21건뿐이다. IS PF 31.29에서 2.59로 급락했고 폴드는 2/3만 양(+)이다.",
+      "fix": "PIT·더 긴 기간으로 표본을 늘리고, 상위 3개 거래 제외와 종목 단위 제외 민감도를 필수 보고한다."
+     }
+    ],
+    "warnings": [
+     "기대R은 보유기간이 달라 직접 비교할 수 없다. 보유일당 기대수익은 FR-01 0.128%, L5-O5 0.126%로 사실상 같다.",
+     "국면 스위치가 WF MTM 샤프를 모두 낮췄다(FR-01 1.77→1.48, FR-04 1.76→0.61). 결과를 보고 raw로 바꾸면 사후 선택이다.",
+     "비용은 주된 약점이 아니다(FR-01 스트레스 PF 3.03). 다만 ADV 참여율, 시가 갭·상하한가 미체결, 환전비용은 제시되지 않았다.",
+     "FR-01·02·04는 손절이 없어 손절 순서 문제는 없지만 갭·개별종목 꼬리위험이 제한되지 않는다.",
+     "익일 시가 규칙 자체에서 명백한 룩어헤드는 안 보인다. 코드 미검토라 KR·US 달력 정렬과 백분위 산출 시점은 확인이 필요하다."
+    ],
+    "bestCandidateId": "FR-01",
+    "beatsBaseline": [
+     {
+      "id": "FR-01",
+      "vs": "L5-O5",
+      "why": "WF PF 3.16 대 1.45, 홀드아웃 PF 1.88 대 1.53, MC p 0.0215 대 0.0523으로 우위다.",
+      "caveat": "보유일당 기대수익은 비슷하고 홀드아웃 MDD는 -16.4% 대 -9.4%로 나쁘다. L5-O5의 MTM 결과도 없다."
+     },
+     {
+      "id": "FR-02",
+      "vs": "L5-O5",
+      "why": "홀드아웃 PF 3.78 대 1.53이며, MTM 47.7%로 B&H 31.9%도 넘었다.",
+      "caveat": "홀드아웃 18건, WF 최대 거래 기여 26.8%, 홀드아웃 MTM MDD -28.2%로 소수 승자 의존이 크다."
+     }
+    ],
+    "adoptCount": 0,
+    "recommendedStatus": "HOLD",
+    "summary": "ADOPT 0. FR-01은 가장 안정적이나 B&H 대비 알파가 없고, FR-02는 초과수익이 보이나 표본이 부족하다. 둘 다 페이퍼 관찰까지만 허용한다.",
+    "whatWouldChangeVerdict": "PIT 유니버스의 연속 MTM에서 노출 일치 B&H 대비 알파의 95% 하한이 0을 넘고, 상위 3개 거래를 빼도 PF가 1.2 이상이며, 사전 등록한 전진 관찰에서 같은 방향이 재현되면 재심한다.",
+    "focus": {
+     "dailyMtmDesign": "①단일 현금계좌로 전 기간을 1회 연속 실행하고 폴드는 일별 수익률을 나누는 보고 구간으로만 쓴다. ②일손익: 진입일은 시가→종가, 보유일은 종가→종가, 청산일은 전일 종가→시가. ③비중은 진입 시 min(20%, 잔여현금)으로 고정하고 총노출은 100% 이하로 둔다. 신호 초과 시 우선순위를 사전 등록한다. ④비용은 매수·매도 측별로 체결일에 차감하고 비중조정 거래에도 부과한다. ⑤구간 말 미청산분은 평가손익으로 두고 가상 청산비용 차감값을 병기한다. 홀드아웃은 이월분과 신규 진입분을 분리한다. ⑥보고: CAGR, 샤프, MDD, 평균노출, 회전율, 노출 일치 B&H 대비 알파·IR, 블록 부트스트랩 구간, 상위 3개 거래 제외 결과.",
+     "dailyMtmAuditCritique": "①1/n_open 비중은 보유 수가 바뀔 때마다 재조정을 뜻하는데 비용은 청산 시 1회뿐이라 재조정 비용이 빠진다. ②eqfull은 항상 100% 노출이라 했지만 FR-02는 시장참여일 97.3%에 평균노출 51%다. 국면 축소 때문으로 보이나 정의에 없다. ③자연청산 연장은 평균 70~119일이 더 붙어 마지막 폴드가 홀드아웃 가격을 쓸 수 있으므로 WF 근거로 쓰면 안 된다. ④EOW 제외 PF도 편향이다. 열린 승자를 제거하는 중도절단이라 FR-01은 1.11이지만 연장하면 4.57이다. 두 값 모두 판정값이 아니며 연속 MTM이 기준이다. ⑤L5-O5·CQ03의 MTM이 없어 기준선 비교가 불공정하다. ⑥MTM 기반 p값과 B&H 대비 알파 검정이 없다.",
+     "fdrValidationPath": "먼저 정정: p≤2.74e-5는 1순위 단독 기준이다. BH에서는 p=1e-4가 4개면 q=0.0456으로 통과하므로 완전 불가능은 아니다. MC 횟수를 늘려도 클러스터 12~16개의 정보량은 늘지 않는다. 경로: 규칙 해시, 유니버스, 비중, 비용, 국면 스위치, 벤치마크, 종료일, 중단조건을 동결하고 타임스탬프를 남긴다. 등록 후 데이터만 쓰면 후보 2개의 새 가족이 정당하며 각 단측 p≤0.025를 요구한다. 과거 q는 계속 병기한다. 최소 12개월이면서 청산 30건 이상: 과거 빈도로 FR-01 약 1.6년, FR-02 약 3년이다. 함정: 진짜 IR이 1이어도 t≈2까지 약 4년이 걸려 12개월은 반증·체결 검증용일 뿐이다. 중간 열람, 규칙 수정, 실패 후보 은폐는 가족을 무효화한다.",
+     "paperRanking": [
+      "FR-01",
+      "FR-02"
+     ],
+     "paperPick1Reason": "FR-01 1순위: 3/3 폴드 양(+), 최대 거래 기여 13.9%, WF MTM 샤프 1.48·MDD -11.7%이고, 연속 40건으로 FR-02의 약 2배 속도로 표본이 쌓인다. 저변동 선별이라 사후 대박주 의존도 덜할 것으로 본다. 약점은 B&H 열위와 홀드아웃 샤프 0.60이므로 수익 엔진이 아닌 방어형 가설로 검증한다. FR-02 2순위: 평균노출을 맞춘 어림 비교에서 두 구간 모두 B&H를 넘은 유일한 후보지만, 21건·EOW 71%·홀드아웃 MDD -28.2%로 신뢰도가 낮다. FR-04는 보류: MC p는 최저지만 WF MTM 샤프 0.61·MDD -30.1%, 연속 정책 PF 2.27로 거래기준 성적이 재현되지 않았다. 회전율은 셋 다 낮아 순위를 가르지 않는다.",
+     "gatesBeforeLive": [
+      "PIT 유니버스 연속 MTM에서 노출 일치 B&H 대비 알파의 95% 하한이 0 초과",
+      "상위 3개 거래 제외 PF 1.2 이상, 임의의 1종목 제외 후에도 알파 양(+)",
+      "전진 관찰 12개월 이상이면서 청산 30건 이상, 비용 후 초과수익 양(+), 사전 등록 단측 p≤0.025",
+      "페이퍼 MDD가 사전 등록 한도(예: -20%) 이내이고 총노출 100% 이하 유지",
+      "실제 시가 대비 편도 슬리피지 평균 0.20% 이하, 주문액은 20일 평균 거래대금의 1% 이하",
+      "모두 통과해도 초기 자본은 목표의 10% 이하로 시작하고 중단조건을 자동 집행"
+     ]
+    }
+   },
+   "parseError": null,
+   "attempts": [
+    {
+     "ts": "2026-12-29T02:22:50.346Z",
+     "attempts": 2,
+     "promptTokens": 4,
+     "completionTokens": 3600,
+     "costUsd": 0.181631,
+     "finishReason": "length",
+     "contentChars": 565,
+     "status": 200
+    },
+    {
+     "ts": "2026-12-29T02:23:49.553Z",
+     "attempts": 2,
+     "promptTokens": 21927,
+     "completionTokens": 6000,
+     "costUsd": 0.1244006,
+     "finishReason": "length",
+     "contentChars": 1370,
+     "status": 200
+    },
+    {
+     "ts": "2026-12-29T02:25:16.873Z",
+     "attempts": 2,
+     "promptTokens": 21927,
+     "completionTokens": 7948,
+     "costUsd": 0.1633606,
+     "finishReason": "stop",
+     "contentChars": 4047,
+     "status": 200
+    }
+   ],
+   "file": "out/arena/arena-fresh-redteam-claude-opus-5-6.json"
+  }
+ },
+ "cost": {
   "runId": "arena-fresh-2026-12-29",
-  "model": "gpt-6.3-astra",
-  "status": "blocked_402",
-  "error": "Arena 1차 설계 호출이 HTTP 402 insufficient_credits_for_request 로 거부됨(키 유효, 계정 잔액 부족). RULES §2(402 재시도 금지)에 따라 2차 호출은 생략하고 내부 보강 감사로 대체(out/arena-fresh-report-2026-12-29.md §7).",
-  "costUsd": 0,
-  "runSpentUsd": 0,
   "capUsd": 1.0,
-  "alternative": "내부 레드팀 감사 — out/arena-fresh-report-2026-12-29.md §7 (보강 감사: raw WF · END_OF_WINDOW 제외 · 동시보유 · ex-top3 · 생존편향 · FDR)"
+  "spentUsd": 0.705626,
+  "remainingUsd": 0.294374,
+  "calls": 4,
+  "byModel": {
+   "gpt-6.3-astra": 0.236234,
+   "claude-opus-5-6": 0.469393
+  },
+  "note": "claude-opus-5-6 은 completion 에 사고(thinking) 토큰이 포함되어 max_tokens 3,600·6,000 에서 JSON 이 잘려 2회 재실행(상한 16,384 로 확대 후 완료). 잘린 2회도 과금됨.",
+  "ledgerEntries": [
+   {
+    "ts": "2026-12-29T02:22:14.156Z",
+    "attempts": 1,
+    "promptTokens": 14400,
+    "completionTokens": 2306,
+    "costUsd": 0.236234,
+    "finishReason": "stop",
+    "contentChars": 4168,
+    "status": 200
+   },
+   {
+    "ts": "2026-12-29T02:22:50.346Z",
+    "attempts": 2,
+    "promptTokens": 4,
+    "completionTokens": 3600,
+    "costUsd": 0.181631,
+    "finishReason": "length",
+    "contentChars": 565,
+    "status": 200
+   },
+   {
+    "ts": "2026-12-29T02:23:49.553Z",
+    "attempts": 2,
+    "promptTokens": 21927,
+    "completionTokens": 6000,
+    "costUsd": 0.1244006,
+    "finishReason": "length",
+    "contentChars": 1370,
+    "status": 200
+   },
+   {
+    "ts": "2026-12-29T02:25:16.873Z",
+    "attempts": 2,
+    "promptTokens": 21927,
+    "completionTokens": 7948,
+    "costUsd": 0.1633606,
+    "finishReason": "stop",
+    "contentChars": 4047,
+    "status": 200
+   }
+  ]
+ },
+ "priorBlocked402": null
 }

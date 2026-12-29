@@ -3201,15 +3201,90 @@
    "startLedgerCalls": 49,
    "capUsd": 1,
    "budgetScope": "run",
-   "createdAt": "2026-12-29T02:01:32.070Z"
+   "createdAt": "2026-12-29T02:01:32.070Z",
+   "usedUsd": 0.705626,
+   "remainingUsd": 0.294374,
+   "calls": 4,
+   "byModel": {
+    "gpt-6.3-astra": 0.236234,
+    "claude-opus-5-6": 0.469393
+   },
+   "updatedAt": "2026-12-29T02:25:47Z",
+   "note": "redteam 2모델(gpt-6.3-astra·claude-opus-5-6) 실행 완료 — 실사용 $0.705627 / 상한 $1.00"
+  },
+  "redteam": {
+   "status": "completed",
+   "file": "out/arena/arena-fresh-redteam.json",
+   "generatedAt": "2026-12-29T02:25:47Z",
+   "models": [
+    "gpt-6.3-astra",
+    "claude-opus-5-6"
+   ],
+   "summary": {
+    "verdict": {
+     "gpt-6.3-astra": "needs_fix",
+     "claude-opus-5-6": "needs_fix"
+    },
+    "bestCandidateId": {
+     "gpt-6.3-astra": "FR-01",
+     "claude-opus-5-6": "FR-01"
+    },
+    "paperRanking": {
+     "gpt-6.3-astra": [
+      "FR-01",
+      "FR-02"
+     ],
+     "claude-opus-5-6": [
+      "FR-01",
+      "FR-02"
+     ]
+    },
+    "recommendedStatus": {
+     "gpt-6.3-astra": "HOLD",
+     "claude-opus-5-6": "HOLD"
+    },
+    "adoptCount": {
+     "gpt-6.3-astra": 0,
+     "claude-opus-5-6": 0
+    },
+    "unanimous": {
+     "verdict_needs_fix": true,
+     "adopt_0": true,
+     "first_pick_FR01": true,
+     "second_pick_FR02": true,
+     "FR04_demoted": true
+    }
+   },
+   "cost": {
+    "spentUsd": 0.705626,
+    "capUsd": 1.0,
+    "calls": 4,
+    "byModel": {
+     "gpt-6.3-astra": 0.236234,
+     "claude-opus-5-6": 0.469393
+    }
+   },
+   "note": "402 이후 2026-12-29 오전 $10 충전 후 재실행 — gpt-6.3-astra + claude-opus-5-6 교차감사(집중 질문 3개 포함). 상세 out/arena-fresh-report-2026-12-29.md §11."
+  },
+  "mtmAudit": {
+   "file": "out/mtm-audit.json",
+   "generatedAt": "2026-12-29T02:20:48.829Z",
+   "ids": [
+    "FR-01",
+    "FR-02",
+    "FR-04"
+   ]
   }
  },
  "ledger": {
   "runId": "arena-fresh-2026-12-29",
-  "calls": 0,
-  "spentUsd": 0,
-  "byModel": {},
-  "ledgerTotalUsd": 7.693582,
-  "ledgerCalls": 49
+  "calls": 4,
+  "spentUsd": 0.705626,
+  "byModel": {
+   "gpt-6.3-astra": 0.236234,
+   "claude-opus-5-6": 0.469393
+  },
+  "ledgerTotalUsd": 8.399208,
+  "ledgerCalls": 53
  }
 }

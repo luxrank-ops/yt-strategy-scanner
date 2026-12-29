@@ -65,7 +65,7 @@ export async function callArena({
   if (spentBefore >= budgetUsd) {
     throw new BudgetExceededError(`Arena 예산 상한 도달: 누적 $${spentBefore.toFixed(4)} ≥ 상한 $${budgetUsd.toFixed(2)} (scope=${budgetScope})`);
   }
-  const payload = { model, messages, max_tokens: Math.max(64, Math.min(8192, Number(maxTokens) || 3000)) };
+  const payload = { model, messages, max_tokens: Math.max(64, Math.min(16384, Number(maxTokens) || 3000)) }; // 2026-12-29: claude-opus-5-6 이 사고(thinking) 토큰까지 completion 에 포함해 8,192 로 잘리던 문제 — 상한 16,384 로 확대
   if (typeof temperature === 'number') payload.temperature = temperature;
 
   let attempts = 0, status = 0, raw = '', json = null;

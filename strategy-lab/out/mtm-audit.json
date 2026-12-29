@@ -1,0 +1,2137 @@
+{
+ "schemaVersion": "1.0.0",
+ "generatedAt": "2026-12-29T02:20:48.829Z",
+ "runId": "arena-fresh-2026-12-29",
+ "title": "END_OF_WINDOW 의존 보강 감사 — 연속 시뮬레이션 + 일별 시가평가(MTM)",
+ "method": {
+  "folds": [
+   {
+    "fold": 1,
+    "trainStartDate": "2022-10-24",
+    "trainEndDate": "2023-07-10",
+    "testStartDate": "2023-07-11",
+    "testEndDate": "2024-04-01"
+   },
+   {
+    "fold": 2,
+    "trainStartDate": "2022-10-24",
+    "trainEndDate": "2024-04-01",
+    "testStartDate": "2024-04-02",
+    "testEndDate": "2024-12-23"
+   },
+   {
+    "fold": 3,
+    "trainStartDate": "2022-10-24",
+    "trainEndDate": "2024-12-23",
+    "testStartDate": "2024-12-24",
+    "testEndDate": "2025-09-19"
+   }
+  ],
+  "perBars": 178,
+  "window": {
+   "startDate": "2023-07-11",
+   "endDate": "2025-09-19",
+   "holdoutStartDate": "2025-09-22",
+   "holdoutEndDate": "2026-12-24"
+  },
+  "eowContinuation": "폴드 경계에서 END_OF_WINDOW 로 강제청산된 정책 거래를 같은 진입가·같은 청산신호(evalFreshExit)로 폴드 이후까지 이어 가 자연 청산(또는 데이터 끝)까지 보유했을 때의 수익률. 국면 스케일(0.5) 동일 적용.",
+  "continuous": "WF 평가창(폴드1 시작~IS 끝) 전체를 폴드 리셋 없이 1회 시뮬레이션. 국면 정책은 진입일이 속한 폴드의 train 적합성으로 동일 적용(진입 시점에 알 수 있는 정보만).",
+  "dailyMtm": "보유 중 포지션을 매일 종가로 평가(포지션 이월·폴드 경계 강제청산 없음). 일별 수익률의 가중합으로 자본곡선을 만들고 청산일에만 왕복비용 1회 차감. 가중 cap20 = min(20%, 1/n_open) (총노출 ≤100%), eqfull = 1/n_open (항상 100% 노출). Sharpe·Sortino 는 rf=0, √252 연환산. mdd 는 일별 자본곡선 기준.",
+  "caveat": "연속 시뮬레이션은 폴드 시작 시점에 새 진입이 가능한 폴드 기반 WF 와 진입 시점이 다를 수 있다(포지션 이월 때문). 두 수치는 함께 봐야 하며, MTM 이 EOW 왜곡을 제거한 정직한 평가다."
+ },
+ "perStrategy": [
+  {
+   "id": "FR-01",
+   "name": "저변동성 × 추세 (Low-Vol Trend)",
+   "wfReconstruction": {
+    "trades": 42,
+    "winRatePct": 61.9,
+    "profitFactor": 3.16,
+    "expectancyPct": 5.985,
+    "expectancyR": 0.582,
+    "totalReturnPct": 61.7,
+    "mddPct": -10.46,
+    "sharpe": 1.68,
+    "avgHoldDays": 46.8,
+    "exitReasons": {
+     "END_OF_WINDOW": 18,
+     "LOWVOL_REBALANCE_EXIT": 24
+    },
+    "excludedByRegime": 39,
+    "scaledByRegime": 7,
+    "rawNoPolicy": {
+     "trades": 81,
+     "winRatePct": 61.7,
+     "profitFactor": 3.11,
+     "expectancyPct": 6.258,
+     "expectancyR": 0.626,
+     "totalReturnPct": 164.47,
+     "mddPct": -13.77,
+     "sharpe": 2.52,
+     "avgHoldDays": 51.9,
+     "exitReasons": {
+      "END_OF_WINDOW": 30,
+      "LOWVOL_REBALANCE_EXIT": 51
+     }
+    }
+   },
+   "eowAudit": {
+    "nEowPolicyTrades": 18,
+    "shareOfPolicyTradesPct": 42.86,
+    "forced": {
+     "winRatePct": 77.78,
+     "meanRetPct": 13.352,
+     "meanRetR": 1.375
+    },
+    "natural": {
+     "winRatePct": 83.33,
+     "meanRetPct": 23.912,
+     "meanRetR": 2.463,
+     "meanExtraHoldDays": 76.72,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 18
+     }
+    },
+    "deltaNaturalMinusForcedMeanRetPct": 10.56,
+    "extendedAudit": {
+     "trades": 42,
+     "wins": 27,
+     "winRatePct": 64.3,
+     "avgWinPct": 20.93,
+     "avgLossPct": -8.25,
+     "payoffRatio": 2.54,
+     "profitFactor": 4.57,
+     "expectancyPct": 10.511,
+     "expectancyR": 1.048,
+     "totalReturnPct": 131.58,
+     "mddPct": -10.46,
+     "sharpe": 2.19,
+     "sortino": 4.84,
+     "calmar": 4.46,
+     "cagrPct": 46.66,
+     "avgHoldDays": 79.6,
+     "profitConcentrationPct": 10.6,
+     "maxSymbolSharePct": 14.3,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 42
+     },
+     "exposureWeight": 0.2,
+     "years": 2.19,
+     "equityCurve": [
+      {
+       "date": "2023-07-11",
+       "equity": 1
+      },
+      {
+       "date": "2023-09-01",
+       "equity": 0.9846
+      },
+      {
+       "date": "2023-09-01",
+       "equity": 0.9929
+      },
+      {
+       "date": "2023-09-01",
+       "equity": 0.9931
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9674
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9558
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9471
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9223
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9005
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.8954
+      },
+      {
+       "date": "2023-12-01",
+       "equity": 0.8996
+      },
+      {
+       "date": "2024-02-01",
+       "equity": 0.9132
+      },
+      {
+       "date": "2024-03-01",
+       "equity": 0.9024
+      },
+      {
+       "date": "2024-03-01",
+       "equity": 0.9944
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.0061
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 0.9922
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 0.9696
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.0146
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.0724
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.2009
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.2452
+      },
+      {
+       "date": "2024-08-01",
+       "equity": 1.2899
+      },
+      {
+       "date": "2024-08-01",
+       "equity": 1.3167
+      },
+      {
+       "date": "2024-09-02",
+       "equity": 1.2717
+      },
+      {
+       "date": "2024-09-02",
+       "equity": 1.2627
+      },
+      {
+       "date": "2024-10-02",
+       "equity": 1.2711
+      },
+      {
+       "date": "2024-11-01",
+       "equity": 1.2744
+      },
+      {
+       "date": "2024-11-01",
+       "equity": 1.3101
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.3086
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.3104
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.4276
+      },
+      {
+       "date": "2025-03-03",
+       "equity": 1.386
+      },
+      {
+       "date": "2025-08-01",
+       "equity": 1.3943
+      },
+      {
+       "date": "2025-09-01",
+       "equity": 1.3808
+      },
+      {
+       "date": "2025-09-02",
+       "equity": 1.3829
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.4228
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.5614
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.6692
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.8615
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 2.0161
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.0899
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.2435
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.3158
+      }
+     ]
+    },
+    "rows": [
+     {
+      "symbol": "005930.KS",
+      "entryDate": "2023-08-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 16.566,
+      "forcedRetR": 1.838,
+      "naturalExitDate": "2024-09-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 104,
+      "naturalRetPct": 5.867,
+      "naturalRetR": 0.651,
+      "naturalWin": true
+     },
+     {
+      "symbol": "MSFT",
+      "entryDate": "2023-09-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 27.919,
+      "forcedRetR": 3.111,
+      "naturalExitDate": "2024-11-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 150,
+      "naturalRetPct": 23.222,
+      "naturalRetR": 2.589,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AMZN",
+      "entryDate": "2023-12-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 23.722,
+      "forcedRetR": 2.335,
+      "naturalExitDate": "2025-04-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 251,
+      "naturalRetPct": 28.441,
+      "naturalRetR": 2.799,
+      "naturalWin": true
+     },
+     {
+      "symbol": "JPM",
+      "entryDate": "2023-12-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 27.443,
+      "forcedRetR": 5.117,
+      "naturalExitDate": "2024-12-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 170,
+      "naturalRetPct": 59.923,
+      "naturalRetR": 11.18,
+      "naturalWin": true
+     },
+     {
+      "symbol": "GOOGL",
+      "entryDate": "2024-03-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 12.094,
+      "forcedRetR": 1.182,
+      "naturalExitDate": "2024-05-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 22,
+      "naturalRetPct": 18.458,
+      "naturalRetR": 1.804,
+      "naturalWin": true
+     },
+     {
+      "symbol": "068270.KS",
+      "entryDate": "2024-04-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": -3.201,
+      "forcedRetR": -0.258,
+      "naturalExitDate": "2024-11-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 142,
+      "naturalRetPct": -6.87,
+      "naturalRetR": -0.554,
+      "naturalWin": false
+     },
+     {
+      "symbol": "035720.KS",
+      "entryDate": "2024-04-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": -0.965,
+      "forcedRetR": -0.075,
+      "naturalExitDate": "2024-05-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 21,
+      "naturalRetPct": -11.408,
+      "naturalRetR": -0.888,
+      "naturalWin": false
+     },
+     {
+      "symbol": "GOOGL",
+      "entryDate": "2024-06-03",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 12.573,
+      "forcedRetR": 1.363,
+      "naturalExitDate": "2025-03-03",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 45,
+      "naturalRetPct": -0.584,
+      "naturalRetR": -0.063,
+      "naturalWin": false
+     },
+     {
+      "symbol": "MSFT",
+      "entryDate": "2024-12-02",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 3.015,
+      "forcedRetR": 0.354,
+      "naturalExitDate": "2025-01-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 6,
+      "naturalRetPct": 0.709,
+      "naturalRetR": 0.083,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AVGO",
+      "entryDate": "2024-12-02",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 42.36,
+      "forcedRetR": 2.99,
+      "naturalExitDate": "2025-01-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 6,
+      "naturalRetPct": 44.698,
+      "naturalRetR": 3.154,
+      "naturalWin": true
+     },
+     {
+      "symbol": "NVDA",
+      "entryDate": "2025-07-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 12.81,
+      "forcedRetR": 1.155,
+      "naturalExitDate": "2025-10-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 8,
+      "naturalRetPct": 18.293,
+      "naturalRetR": 1.65,
+      "naturalWin": true
+     },
+     {
+      "symbol": "GOOGL",
+      "entryDate": "2025-07-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 44.711,
+      "forcedRetR": 3.551,
+      "naturalExitDate": "2025-10-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 8,
+      "naturalRetPct": 36.762,
+      "naturalRetR": 2.92,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AMZN",
+      "entryDate": "2025-07-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 5.228,
+      "forcedRetR": 0.484,
+      "naturalExitDate": "2025-11-03",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 31,
+      "naturalRetPct": 16.107,
+      "naturalRetR": 1.493,
+      "naturalWin": true
+     },
+     {
+      "symbol": "035420.KS",
+      "entryDate": "2025-08-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 1.418,
+      "forcedRetR": 0.083,
+      "naturalExitDate": "2025-10-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 8,
+      "naturalRetPct": 14.429,
+      "naturalRetR": 0.846,
+      "naturalWin": true
+     },
+     {
+      "symbol": "005930.KS",
+      "entryDate": "2025-09-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 16.988,
+      "forcedRetR": 1.825,
+      "naturalExitDate": "2025-12-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 46,
+      "naturalRetPct": 48.713,
+      "naturalRetR": 5.232,
+      "naturalWin": true
+     },
+     {
+      "symbol": "005380.KS",
+      "entryDate": "2025-09-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": -2.224,
+      "forcedRetR": -0.207,
+      "naturalExitDate": "2025-11-03",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 26,
+      "naturalRetPct": 34.511,
+      "naturalRetR": 3.213,
+      "naturalWin": true
+     },
+     {
+      "symbol": "055550.KS",
+      "entryDate": "2025-09-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 4.781,
+      "forcedRetR": 0.364,
+      "naturalExitDate": "2026-10-01",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 249,
+      "naturalRetPct": 57.605,
+      "naturalRetR": 4.384,
+      "naturalWin": true
+     },
+     {
+      "symbol": "000270.KS",
+      "entryDate": "2025-09-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": -4.904,
+      "forcedRetR": -0.454,
+      "naturalExitDate": "2026-02-02",
+      "naturalExitReason": "LOWVOL_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 88,
+      "naturalRetPct": 41.538,
+      "naturalRetR": 3.846,
+      "naturalWin": true
+     }
+    ]
+   },
+   "continuous": {
+    "window": {
+     "startDate": "2023-07-11",
+     "endDate": "2025-09-19"
+    },
+    "raw": {
+     "trades": 68,
+     "winRatePct": 61.8,
+     "profitFactor": 3.12,
+     "expectancyPct": 6.68,
+     "expectancyR": 0.704,
+     "totalReturnPct": 137.79,
+     "mddPct": -12.81,
+     "sharpe": 2.21,
+     "avgHoldDays": 67.2,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 58,
+      "END_OF_WINDOW": 10
+     }
+    },
+    "policy": {
+     "trades": 40,
+     "winRatePct": 60,
+     "profitFactor": 3.28,
+     "expectancyPct": 6.639,
+     "expectancyR": 0.711,
+     "totalReturnPct": 65.52,
+     "mddPct": -10.46,
+     "sharpe": 1.58,
+     "avgHoldDays": 69,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 32,
+      "END_OF_WINDOW": 8
+     },
+     "excludedByRegime": 28,
+     "scaledByRegime": 6
+    }
+   },
+   "mtm": {
+    "policyCap20": {
+     "capWeightPct": 20,
+     "days": 565,
+     "totalReturnPct": 55.56,
+     "cagrPct": 22.32,
+     "annVolPct": 14.02,
+     "sharpe": 1.48,
+     "sortino": 1.39,
+     "mddPct": -11.74,
+     "calmar": 1.9,
+     "bestDayPct": 5.37,
+     "worstDayPct": -5.27,
+     "avgExposurePct": 71.5,
+     "maxExposurePct": 100,
+     "maxConcurrent": 12,
+     "daysInMarketPct": 86,
+     "finalEquity": 1.5556
+    },
+    "policyEqFull": {
+     "capWeightPct": 100,
+     "days": 565,
+     "totalReturnPct": 58.31,
+     "cagrPct": 23.3,
+     "annVolPct": 18.02,
+     "sharpe": 1.23,
+     "sortino": 1.13,
+     "mddPct": -23.97,
+     "calmar": 0.97,
+     "bestDayPct": 6.45,
+     "worstDayPct": -5.27,
+     "avgExposurePct": 84.4,
+     "maxExposurePct": 100,
+     "maxConcurrent": 12,
+     "daysInMarketPct": 86,
+     "finalEquity": 1.5831
+    },
+    "rawCap20": {
+     "capWeightPct": 20,
+     "days": 568,
+     "totalReturnPct": 77.43,
+     "cagrPct": 29.88,
+     "annVolPct": 15,
+     "sharpe": 1.77,
+     "sortino": 1.79,
+     "mddPct": -16.15,
+     "calmar": 1.85,
+     "bestDayPct": 5.46,
+     "worstDayPct": -5.62,
+     "avgExposurePct": 94.5,
+     "maxExposurePct": 100,
+     "maxConcurrent": 14,
+     "daysInMarketPct": 97.4,
+     "finalEquity": 1.7743
+    },
+    "rawEqFull": {
+     "capWeightPct": 100,
+     "days": 568,
+     "totalReturnPct": 84.1,
+     "cagrPct": 32.09,
+     "annVolPct": 15.37,
+     "sharpe": 1.84,
+     "sortino": 1.87,
+     "mddPct": -16.15,
+     "calmar": 1.99,
+     "bestDayPct": 5.46,
+     "worstDayPct": -5.62,
+     "avgExposurePct": 97.4,
+     "maxExposurePct": 100,
+     "maxConcurrent": 14,
+     "daysInMarketPct": 97.4,
+     "finalEquity": 1.841
+    }
+   },
+   "holdout": {
+    "window": {
+     "startDate": "2025-09-22",
+     "endDate": "2026-12-24"
+    },
+    "raw": {
+     "trades": 38,
+     "winRatePct": 50,
+     "profitFactor": 2.17,
+     "expectancyPct": 6.118,
+     "expectancyR": 0.565,
+     "totalReturnPct": 53.52,
+     "mddPct": -21.21,
+     "sharpe": 1.55,
+     "avgHoldDays": 76.6,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 33,
+      "END_OF_WINDOW": 5
+     }
+    },
+    "policy": {
+     "trades": 25,
+     "winRatePct": 40,
+     "profitFactor": 1.88,
+     "expectancyPct": 5.372,
+     "expectancyR": 0.551,
+     "totalReturnPct": 27.1,
+     "mddPct": -16.38,
+     "sharpe": 0.98,
+     "avgHoldDays": 76.9,
+     "exitReasons": {
+      "LOWVOL_REBALANCE_EXIT": 23,
+      "END_OF_WINDOW": 2
+     }
+    },
+    "mtmPolicyCap20": {
+     "capWeightPct": 20,
+     "days": 325,
+     "totalReturnPct": 13.51,
+     "cagrPct": 10.63,
+     "annVolPct": 19.39,
+     "sharpe": 0.6,
+     "sortino": 0.63,
+     "mddPct": -20.32,
+     "calmar": 0.52,
+     "bestDayPct": 7.01,
+     "worstDayPct": -4.96,
+     "avgExposurePct": 87.4,
+     "maxExposurePct": 100,
+     "maxConcurrent": 12,
+     "daysInMarketPct": 97.5,
+     "finalEquity": 1.1351
+    },
+    "mtmPolicyEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 23.42,
+     "cagrPct": 18.27,
+     "annVolPct": 24.06,
+     "sharpe": 0.8,
+     "sortino": 0.88,
+     "mddPct": -24.04,
+     "calmar": 0.76,
+     "bestDayPct": 11.68,
+     "worstDayPct": -6.23,
+     "avgExposurePct": 97.3,
+     "maxExposurePct": 100,
+     "maxConcurrent": 12,
+     "daysInMarketPct": 97.5,
+     "finalEquity": 1.2342
+    },
+    "mtmRawEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 30.49,
+     "cagrPct": 23.65,
+     "annVolPct": 19.72,
+     "sharpe": 1.15,
+     "sortino": 1.19,
+     "mddPct": -15.6,
+     "calmar": 1.52,
+     "bestDayPct": 5.1,
+     "worstDayPct": -5.38,
+     "avgExposurePct": 97.8,
+     "maxExposurePct": 100,
+     "maxConcurrent": 16,
+     "daysInMarketPct": 97.8,
+     "finalEquity": 1.3049
+    }
+   }
+  },
+  {
+   "id": "FR-02",
+   "name": "잔차 모멘텀 (Residual Momentum)",
+   "wfReconstruction": {
+    "trades": 24,
+    "winRatePct": 66.7,
+    "profitFactor": 2.59,
+    "expectancyPct": 6.823,
+    "expectancyR": 0.533,
+    "totalReturnPct": 35.53,
+    "mddPct": -14.5,
+    "sharpe": 1.02,
+    "avgHoldDays": 80.5,
+    "exitReasons": {
+     "RESMOM_REBALANCE_EXIT": 7,
+     "END_OF_WINDOW": 17
+    },
+    "excludedByRegime": 24,
+    "scaledByRegime": 19,
+    "rawNoPolicy": {
+     "trades": 48,
+     "winRatePct": 64.6,
+     "profitFactor": 5.65,
+     "expectancyPct": 25.192,
+     "expectancyR": 1.319,
+     "totalReturnPct": 734.4,
+     "mddPct": -30.09,
+     "sharpe": 2.12,
+     "avgHoldDays": 89.4,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 17,
+      "END_OF_WINDOW": 31
+     }
+    }
+   },
+   "eowAudit": {
+    "nEowPolicyTrades": 17,
+    "shareOfPolicyTradesPct": 70.83,
+    "forced": {
+     "winRatePct": 88.24,
+     "meanRetPct": 14.39,
+     "meanRetR": 0.906
+    },
+    "natural": {
+     "winRatePct": 70.59,
+     "meanRetPct": 35.063,
+     "meanRetR": 1.745,
+     "meanExtraHoldDays": 119.47,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 17
+     }
+    },
+    "deltaNaturalMinusForcedMeanRetPct": 20.673,
+    "extendedAudit": {
+     "trades": 24,
+     "wins": 13,
+     "winRatePct": 54.2,
+     "avgWinPct": 49.14,
+     "avgLossPct": -11.24,
+     "payoffRatio": 4.37,
+     "profitFactor": 5.17,
+     "expectancyPct": 21.466,
+     "expectancyR": 1.128,
+     "totalReturnPct": 139.71,
+     "mddPct": -14.5,
+     "sharpe": 1.16,
+     "sortino": 4.96,
+     "calmar": 3.38,
+     "cagrPct": 48.98,
+     "avgHoldDays": 165.1,
+     "profitConcentrationPct": 37.2,
+     "maxSymbolSharePct": 8.3,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 24
+     },
+     "exposureWeight": 0.2,
+     "years": 2.19,
+     "equityCurve": [
+      {
+       "date": "2023-07-11",
+       "equity": 1
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9841
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.9313
+      },
+      {
+       "date": "2023-11-01",
+       "equity": 0.8835
+      },
+      {
+       "date": "2024-03-01",
+       "equity": 0.8798
+      },
+      {
+       "date": "2024-03-04",
+       "equity": 0.855
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 0.8704
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.1563
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.1603
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.7114
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.771
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 2.0309
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 2.2596
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 2.456
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 2.4658
+      },
+      {
+       "date": "2024-08-01",
+       "equity": 2.5293
+      },
+      {
+       "date": "2024-09-02",
+       "equity": 2.4427
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 2.4404
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 2.3894
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 2.3819
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 2.4025
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.4438
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.3753
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.359
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 2.3971
+      }
+     ]
+    },
+    "rows": [
+     {
+      "symbol": "NVDA",
+      "entryDate": "2023-08-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 47.133,
+      "forcedRetR": 3.302,
+      "naturalExitDate": "2025-02-03",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 211,
+      "naturalRetPct": 73.379,
+      "naturalRetR": 5.142,
+      "naturalWin": true
+     },
+     {
+      "symbol": "267260.KS",
+      "entryDate": "2023-08-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 71.607,
+      "forcedRetR": 2.425,
+      "naturalExitDate": "2025-03-04",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 221,
+      "naturalRetPct": 164.225,
+      "naturalRetR": 5.561,
+      "naturalWin": true
+     },
+     {
+      "symbol": "META",
+      "entryDate": "2023-08-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 27.253,
+      "forcedRetR": 1.86,
+      "naturalExitDate": "2025-02-03",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 211,
+      "naturalRetPct": 56.314,
+      "naturalRetR": 3.844,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AVGO",
+      "entryDate": "2023-08-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 24.985,
+      "forcedRetR": 2.506,
+      "naturalExitDate": "2024-11-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 150,
+      "naturalRetPct": 43.469,
+      "naturalRetR": 4.36,
+      "naturalWin": true
+     },
+     {
+      "symbol": "403870.KQ",
+      "entryDate": "2023-09-01",
+      "fold": 1,
+      "regime": "SIDEWAYS",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 28.421,
+      "forcedRetR": 1.034,
+      "naturalExitDate": "2024-05-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 21,
+      "naturalRetPct": 9.031,
+      "naturalRetR": 0.329,
+      "naturalWin": true
+     },
+     {
+      "symbol": "MSFT",
+      "entryDate": "2023-12-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 6.23,
+      "forcedRetR": 0.828,
+      "naturalExitDate": "2024-05-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 22,
+      "naturalRetPct": 1.988,
+      "naturalRetR": 0.264,
+      "naturalWin": true
+     },
+     {
+      "symbol": "000270.KS",
+      "entryDate": "2024-02-01",
+      "fold": 1,
+      "regime": "SIDEWAYS",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 2.664,
+      "forcedRetR": 0.198,
+      "naturalExitDate": "2024-09-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 104,
+      "naturalRetPct": 1.692,
+      "naturalRetR": 0.126,
+      "naturalWin": true
+     },
+     {
+      "symbol": "012450.KS",
+      "entryDate": "2024-04-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 0.278,
+      "forcedRetR": 0.011,
+      "naturalExitDate": "2026-04-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 483,
+      "naturalRetPct": 237.493,
+      "naturalRetR": 9.754,
+      "naturalWin": true
+     },
+     {
+      "symbol": "010140.KS",
+      "entryDate": "2024-04-01",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 0.5,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": -0.438,
+      "forcedRetR": -0.027,
+      "naturalExitDate": "2024-08-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 83,
+      "naturalRetPct": 17.412,
+      "naturalRetR": 1.068,
+      "naturalWin": true
+     },
+     {
+      "symbol": "105560.KS",
+      "entryDate": "2024-06-03",
+      "fold": 2,
+      "regime": "SIDEWAYS",
+      "scale": 0.5,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 4.928,
+      "forcedRetR": 0.291,
+      "naturalExitDate": "2025-03-04",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 43,
+      "naturalRetPct": -0.459,
+      "naturalRetR": -0.027,
+      "naturalWin": false
+     },
+     {
+      "symbol": "055550.KS",
+      "entryDate": "2024-08-01",
+      "fold": 2,
+      "regime": "SIDEWAYS",
+      "scale": 0.5,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": -8.985,
+      "forcedRetR": -0.563,
+      "naturalExitDate": "2025-01-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 5,
+      "naturalRetPct": -10.447,
+      "naturalRetR": -0.654,
+      "naturalWin": false
+     },
+     {
+      "symbol": "000810.KS",
+      "entryDate": "2024-08-01",
+      "fold": 2,
+      "regime": "SIDEWAYS",
+      "scale": 0.5,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 0.545,
+      "forcedRetR": 0.033,
+      "naturalExitDate": "2025-04-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 63,
+      "naturalRetPct": -1.569,
+      "naturalRetR": -0.095,
+      "naturalWin": false
+     },
+     {
+      "symbol": "JPM",
+      "entryDate": "2025-03-03",
+      "fold": 3,
+      "regime": "SIDEWAYS",
+      "scale": 0.75,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 14.254,
+      "forcedRetR": 1.466,
+      "naturalExitDate": "2026-03-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 111,
+      "naturalRetPct": 8.58,
+      "naturalRetR": 0.882,
+      "naturalWin": true
+     },
+     {
+      "symbol": "035420.KS",
+      "entryDate": "2025-08-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 1.418,
+      "forcedRetR": 0.083,
+      "naturalExitDate": "2026-01-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 67,
+      "naturalRetPct": 4.321,
+      "naturalRetR": 0.253,
+      "naturalWin": true
+     },
+     {
+      "symbol": "META",
+      "entryDate": "2025-08-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 2.09,
+      "forcedRetR": 0.179,
+      "naturalExitDate": "2025-11-03",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 31,
+      "naturalRetPct": -13.997,
+      "naturalRetR": -1.197,
+      "naturalWin": false
+     },
+     {
+      "symbol": "MSFT",
+      "entryDate": "2025-09-02",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 3.259,
+      "forcedRetR": 0.468,
+      "naturalExitDate": "2026-01-02",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 72,
+      "naturalRetPct": -3.443,
+      "naturalRetR": -0.494,
+      "naturalWin": false
+     },
+     {
+      "symbol": "AVGO",
+      "entryDate": "2025-09-02",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 18.986,
+      "forcedRetR": 1.302,
+      "naturalExitDate": "2026-04-01",
+      "naturalExitReason": "RESMOM_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 133,
+      "naturalRetPct": 8.075,
+      "naturalRetR": 0.554,
+      "naturalWin": true
+     }
+    ]
+   },
+   "continuous": {
+    "window": {
+     "startDate": "2023-07-11",
+     "endDate": "2025-09-19"
+    },
+    "raw": {
+     "trades": 34,
+     "winRatePct": 61.8,
+     "profitFactor": 8.11,
+     "expectancyPct": 49.124,
+     "expectancyR": 2.506,
+     "totalReturnPct": 1282.63,
+     "mddPct": -30.09,
+     "sharpe": 1.71,
+     "avgHoldDays": 148.6,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 24,
+      "END_OF_WINDOW": 10
+     }
+    },
+    "policy": {
+     "trades": 21,
+     "winRatePct": 61.9,
+     "profitFactor": 6.35,
+     "expectancyPct": 22.697,
+     "expectancyR": 1.279,
+     "totalReturnPct": 130.67,
+     "mddPct": -14.5,
+     "sharpe": 1.29,
+     "avgHoldDays": 152.2,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 16,
+      "END_OF_WINDOW": 5
+     },
+     "excludedByRegime": 13,
+     "scaledByRegime": 17
+    }
+   },
+   "mtm": {
+    "policyCap20": {
+     "capWeightPct": 20,
+     "days": 564,
+     "totalReturnPct": 54.98,
+     "cagrPct": 22.11,
+     "annVolPct": 11.84,
+     "sharpe": 1.71,
+     "sortino": 1.74,
+     "mddPct": -11.1,
+     "calmar": 1.99,
+     "bestDayPct": 2.81,
+     "worstDayPct": -3.15,
+     "avgExposurePct": 41.2,
+     "maxExposurePct": 90,
+     "maxConcurrent": 10,
+     "daysInMarketPct": 97.3,
+     "finalEquity": 1.5498
+    },
+    "policyEqFull": {
+     "capWeightPct": 100,
+     "days": 564,
+     "totalReturnPct": 78.94,
+     "cagrPct": 30.39,
+     "annVolPct": 17.03,
+     "sharpe": 1.61,
+     "sortino": 1.64,
+     "mddPct": -10.98,
+     "calmar": 2.77,
+     "bestDayPct": 4.4,
+     "worstDayPct": -4.27,
+     "avgExposurePct": 51,
+     "maxExposurePct": 100,
+     "maxConcurrent": 10,
+     "daysInMarketPct": 97.3,
+     "finalEquity": 1.7894
+    },
+    "rawCap20": {
+     "capWeightPct": 20,
+     "days": 570,
+     "totalReturnPct": 176.13,
+     "cagrPct": 58.91,
+     "annVolPct": 24.26,
+     "sharpe": 1.97,
+     "sortino": 1.95,
+     "mddPct": -21.8,
+     "calmar": 2.7,
+     "bestDayPct": 5.38,
+     "worstDayPct": -6.67,
+     "avgExposurePct": 95.3,
+     "maxExposurePct": 100,
+     "maxConcurrent": 14,
+     "daysInMarketPct": 97.4,
+     "finalEquity": 2.7613
+    },
+    "rawEqFull": {
+     "capWeightPct": 100,
+     "days": 570,
+     "totalReturnPct": 177.42,
+     "cagrPct": 59.25,
+     "annVolPct": 24.77,
+     "sharpe": 1.95,
+     "sortino": 1.92,
+     "mddPct": -21.6,
+     "calmar": 2.74,
+     "bestDayPct": 5.38,
+     "worstDayPct": -6.67,
+     "avgExposurePct": 97.4,
+     "maxExposurePct": 100,
+     "maxConcurrent": 14,
+     "daysInMarketPct": 97.4,
+     "finalEquity": 2.7742
+    }
+   },
+   "holdout": {
+    "window": {
+     "startDate": "2025-09-22",
+     "endDate": "2026-12-24"
+    },
+    "raw": {
+     "trades": 25,
+     "winRatePct": 48,
+     "profitFactor": 2.19,
+     "expectancyPct": 10.057,
+     "expectancyR": 0.685,
+     "totalReturnPct": 53.12,
+     "mddPct": -22.61,
+     "sharpe": 1.11,
+     "avgHoldDays": 107.2,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 24,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "policy": {
+     "trades": 18,
+     "winRatePct": 61.1,
+     "profitFactor": 3.78,
+     "expectancyPct": 18.222,
+     "expectancyR": 1.047,
+     "totalReturnPct": 79.33,
+     "mddPct": -18.91,
+     "sharpe": 1.56,
+     "avgHoldDays": 120.4,
+     "exitReasons": {
+      "RESMOM_REBALANCE_EXIT": 18
+     }
+    },
+    "mtmPolicyCap20": {
+     "capWeightPct": 20,
+     "days": 325,
+     "totalReturnPct": 47.71,
+     "cagrPct": 36.49,
+     "annVolPct": 36.45,
+     "sharpe": 1.01,
+     "sortino": 0.95,
+     "mddPct": -28.22,
+     "calmar": 1.29,
+     "bestDayPct": 13.69,
+     "worstDayPct": -8.27,
+     "avgExposurePct": 85.9,
+     "maxExposurePct": 100,
+     "maxConcurrent": 13,
+     "daysInMarketPct": 92.6,
+     "finalEquity": 1.4771
+    },
+    "mtmPolicyEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 47.79,
+     "cagrPct": 36.55,
+     "annVolPct": 38.81,
+     "sharpe": 0.97,
+     "sortino": 0.9,
+     "mddPct": -31.55,
+     "calmar": 1.16,
+     "bestDayPct": 13.69,
+     "worstDayPct": -8.27,
+     "avgExposurePct": 92.6,
+     "maxExposurePct": 100,
+     "maxConcurrent": 13,
+     "daysInMarketPct": 92.6,
+     "finalEquity": 1.4779
+    },
+    "mtmRawEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 45.14,
+     "cagrPct": 34.59,
+     "annVolPct": 33.97,
+     "sharpe": 1.02,
+     "sortino": 1,
+     "mddPct": -32,
+     "calmar": 1.08,
+     "bestDayPct": 9.86,
+     "worstDayPct": -7.19,
+     "avgExposurePct": 97.8,
+     "maxExposurePct": 100,
+     "maxConcurrent": 13,
+     "daysInMarketPct": 97.8,
+     "finalEquity": 1.4514
+    }
+   }
+  },
+  {
+   "id": "FR-04",
+   "name": "횡단면 위험조정 상대강도 (주간 리밸런스)",
+   "wfReconstruction": {
+    "trades": 32,
+    "winRatePct": 59.4,
+    "profitFactor": 4.53,
+    "expectancyPct": 15.236,
+    "expectancyR": 1.016,
+    "totalReturnPct": 145.45,
+    "mddPct": -10.32,
+    "sharpe": 1.73,
+    "avgHoldDays": 74.2,
+    "exitReasons": {
+     "CS_RS_REBALANCE_EXIT": 15,
+     "END_OF_WINDOW": 17
+    },
+    "excludedByRegime": 30,
+    "scaledByRegime": 4,
+    "rawNoPolicy": {
+     "trades": 62,
+     "winRatePct": 56.5,
+     "profitFactor": 3.41,
+     "expectancyPct": 15.377,
+     "expectancyR": 0.837,
+     "totalReturnPct": 441,
+     "mddPct": -31.91,
+     "sharpe": 1.94,
+     "avgHoldDays": 69.7,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 33,
+      "END_OF_WINDOW": 29
+     }
+    }
+   },
+   "eowAudit": {
+    "nEowPolicyTrades": 17,
+    "shareOfPolicyTradesPct": 53.13,
+    "forced": {
+     "winRatePct": 94.12,
+     "meanRetPct": 28.3,
+     "meanRetR": 2.128
+    },
+    "natural": {
+     "winRatePct": 76.47,
+     "meanRetPct": 22.119,
+     "meanRetR": 1.694,
+     "meanExtraHoldDays": 70.18,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 17
+     }
+    },
+    "deltaNaturalMinusForcedMeanRetPct": -6.181,
+    "extendedAudit": {
+     "trades": 32,
+     "wins": 16,
+     "winRatePct": 50,
+     "avgWinPct": 34.98,
+     "avgLossPct": -11.08,
+     "payoffRatio": 3.16,
+     "profitFactor": 3.16,
+     "expectancyPct": 11.952,
+     "expectancyR": 0.785,
+     "totalReturnPct": 94.63,
+     "mddPct": -12.09,
+     "sharpe": 1.1,
+     "sortino": 3.68,
+     "calmar": 2.94,
+     "cagrPct": 35.48,
+     "avgHoldDays": 111.5,
+     "profitConcentrationPct": 33.9,
+     "maxSymbolSharePct": 9.4,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 32
+     },
+     "exposureWeight": 0.2,
+     "years": 2.19,
+     "equityCurve": [
+      {
+       "date": "2023-07-11",
+       "equity": 1
+      },
+      {
+       "date": "2023-09-18",
+       "equity": 0.9991
+      },
+      {
+       "date": "2023-10-04",
+       "equity": 0.9645
+      },
+      {
+       "date": "2023-10-30",
+       "equity": 0.9283
+      },
+      {
+       "date": "2023-11-20",
+       "equity": 0.9312
+      },
+      {
+       "date": "2023-12-26",
+       "equity": 0.9201
+      },
+      {
+       "date": "2024-01-22",
+       "equity": 0.9063
+      },
+      {
+       "date": "2024-02-20",
+       "equity": 0.8968
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.2369
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.3669
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.3967
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.4852
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.4978
+      },
+      {
+       "date": "2024-04-01",
+       "equity": 1.4619
+      },
+      {
+       "date": "2024-07-29",
+       "equity": 1.4284
+      },
+      {
+       "date": "2024-08-05",
+       "equity": 1.3771
+      },
+      {
+       "date": "2024-09-09",
+       "equity": 1.3305
+      },
+      {
+       "date": "2024-12-16",
+       "equity": 1.5671
+      },
+      {
+       "date": "2024-12-16",
+       "equity": 1.7271
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.9494
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.988
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 2.0035
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.9925
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.9507
+      },
+      {
+       "date": "2024-12-23",
+       "equity": 1.8848
+      },
+      {
+       "date": "2025-03-17",
+       "equity": 1.8271
+      },
+      {
+       "date": "2025-07-21",
+       "equity": 1.7944
+      },
+      {
+       "date": "2025-07-28",
+       "equity": 1.7613
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.776
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.8461
+      },
+      {
+       "date": "2025-09-18",
+       "equity": 1.8471
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 1.8542
+      },
+      {
+       "date": "2025-09-19",
+       "equity": 1.9463
+      }
+     ]
+    },
+    "rows": [
+     {
+      "symbol": "NVDA",
+      "entryDate": "2023-07-17",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 94.985,
+      "forcedRetR": 6.241,
+      "naturalExitDate": "2024-12-16",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 180,
+      "naturalRetPct": 189.644,
+      "naturalRetR": 12.46,
+      "naturalWin": true
+     },
+     {
+      "symbol": "META",
+      "entryDate": "2023-07-17",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 59.538,
+      "forcedRetR": 4.954,
+      "naturalExitDate": "2024-07-29",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 82,
+      "naturalRetPct": 52.557,
+      "naturalRetR": 4.372,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AMZN",
+      "entryDate": "2023-09-11",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 30.199,
+      "forcedRetR": 2.913,
+      "naturalExitDate": "2024-08-05",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 87,
+      "naturalRetPct": 10.912,
+      "naturalRetR": 1.052,
+      "naturalWin": true
+     },
+     {
+      "symbol": "JPM",
+      "entryDate": "2023-12-04",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 27.279,
+      "forcedRetR": 5.069,
+      "naturalExitDate": "2025-04-07",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 255,
+      "naturalRetPct": 31.657,
+      "naturalRetR": 5.884,
+      "naturalWin": true
+     },
+     {
+      "symbol": "MSFT",
+      "entryDate": "2024-01-22",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 5.907,
+      "forcedRetR": 0.891,
+      "naturalExitDate": "2024-05-13",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 30,
+      "naturalRetPct": 4.267,
+      "naturalRetR": 0.644,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AMD",
+      "entryDate": "2024-02-05",
+      "fold": 1,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-04-01",
+      "forcedRetPct": 2.143,
+      "forcedRetR": 0.117,
+      "naturalExitDate": "2024-06-17",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 54,
+      "naturalRetPct": -12.006,
+      "naturalRetR": -0.655,
+      "naturalWin": false
+     },
+     {
+      "symbol": "267260.KS",
+      "entryDate": "2024-04-08",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 97.372,
+      "forcedRetR": 3.995,
+      "naturalExitDate": "2025-03-04",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 43,
+      "naturalRetPct": 64.366,
+      "naturalRetR": 2.641,
+      "naturalWin": true
+     },
+     {
+      "symbol": "JPM",
+      "entryDate": "2024-04-08",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 20.401,
+      "forcedRetR": 3.19,
+      "naturalExitDate": "2025-04-07",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 70,
+      "naturalRetPct": 3.894,
+      "naturalRetR": 0.608,
+      "naturalWin": true
+     },
+     {
+      "symbol": "105560.KS",
+      "entryDate": "2024-07-01",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 8.886,
+      "forcedRetR": 0.666,
+      "naturalExitDate": "2025-01-13",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 12,
+      "naturalRetPct": 9.892,
+      "naturalRetR": 0.741,
+      "naturalWin": true
+     },
+     {
+      "symbol": "TSLA",
+      "entryDate": "2024-09-30",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 65.999,
+      "forcedRetR": 3.807,
+      "naturalExitDate": "2025-03-10",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 50,
+      "naturalRetPct": -2.739,
+      "naturalRetR": -0.158,
+      "naturalWin": false
+     },
+     {
+      "symbol": "AVGO",
+      "entryDate": "2024-10-14",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 26.529,
+      "forcedRetR": 1.614,
+      "naturalExitDate": "2025-03-31",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 65,
+      "naturalRetPct": -10.492,
+      "naturalRetR": -0.639,
+      "naturalWin": false
+     },
+     {
+      "symbol": "META",
+      "entryDate": "2024-10-28",
+      "fold": 2,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2024-12-23",
+      "forcedRetPct": 2.837,
+      "forcedRetR": 0.294,
+      "naturalExitDate": "2025-04-07",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 70,
+      "naturalRetPct": -16.879,
+      "naturalRetR": -1.749,
+      "naturalWin": false
+     },
+     {
+      "symbol": "035720.KS",
+      "entryDate": "2025-07-28",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 13.498,
+      "forcedRetR": 0.642,
+      "naturalExitDate": "2025-09-29",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 6,
+      "naturalRetPct": 4.167,
+      "naturalRetR": 0.198,
+      "naturalWin": true
+     },
+     {
+      "symbol": "NVDA",
+      "entryDate": "2025-08-11",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": -3.185,
+      "forcedRetR": -0.293,
+      "naturalExitDate": "2025-11-17",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 41,
+      "naturalRetPct": 1.923,
+      "naturalRetR": 0.177,
+      "naturalWin": true
+     },
+     {
+      "symbol": "055550.KS",
+      "entryDate": "2025-09-01",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 4.781,
+      "forcedRetR": 0.364,
+      "naturalExitDate": "2026-01-19",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 78,
+      "naturalRetPct": 19.743,
+      "naturalRetR": 1.502,
+      "naturalWin": true
+     },
+     {
+      "symbol": "AVGO",
+      "entryDate": "2025-09-02",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-19",
+      "forcedRetPct": 18.986,
+      "forcedRetR": 1.302,
+      "naturalExitDate": "2025-12-15",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 60,
+      "naturalRetPct": 24.844,
+      "naturalRetR": 1.704,
+      "naturalWin": true
+     },
+     {
+      "symbol": "033780.KS",
+      "entryDate": "2025-09-15",
+      "fold": 3,
+      "regime": "BULL",
+      "scale": 1,
+      "forcedExitDate": "2025-09-18",
+      "forcedRetPct": 4.944,
+      "forcedRetR": 0.415,
+      "naturalExitDate": "2025-10-10",
+      "naturalExitReason": "CS_RS_REBALANCE_EXIT",
+      "naturalExtraHoldDays": 10,
+      "naturalRetPct": 0.269,
+      "naturalRetR": 0.023,
+      "naturalWin": true
+     }
+    ]
+   },
+   "continuous": {
+    "window": {
+     "startDate": "2023-07-11",
+     "endDate": "2025-09-19"
+    },
+    "raw": {
+     "trades": 48,
+     "winRatePct": 47.9,
+     "profitFactor": 5.42,
+     "expectancyPct": 27.781,
+     "expectancyR": 1.412,
+     "totalReturnPct": 724.2,
+     "mddPct": -18.54,
+     "sharpe": 1.52,
+     "avgHoldDays": 98,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 39,
+      "END_OF_WINDOW": 9
+     }
+    },
+    "policy": {
+     "trades": 26,
+     "winRatePct": 42.3,
+     "profitFactor": 2.27,
+     "expectancyPct": 7.375,
+     "expectancyR": 0.71,
+     "totalReturnPct": 36.74,
+     "mddPct": -11.73,
+     "sharpe": 0.63,
+     "avgHoldDays": 93,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 21,
+      "END_OF_WINDOW": 5
+     },
+     "excludedByRegime": 22,
+     "scaledByRegime": 4
+    }
+   },
+   "mtm": {
+    "policyCap20": {
+     "capWeightPct": 20,
+     "days": 565,
+     "totalReturnPct": 28.67,
+     "cagrPct": 12.18,
+     "annVolPct": 22.41,
+     "sharpe": 0.61,
+     "sortino": 0.6,
+     "mddPct": -30.14,
+     "calmar": 0.4,
+     "bestDayPct": 6.34,
+     "worstDayPct": -5.9,
+     "avgExposurePct": 73.1,
+     "maxExposurePct": 100,
+     "maxConcurrent": 9,
+     "daysInMarketPct": 89.6,
+     "finalEquity": 1.2867
+    },
+    "policyEqFull": {
+     "capWeightPct": 100,
+     "days": 565,
+     "totalReturnPct": 16.5,
+     "cagrPct": 7.21,
+     "annVolPct": 27.59,
+     "sharpe": 0.38,
+     "sortino": 0.37,
+     "mddPct": -45.49,
+     "calmar": 0.16,
+     "bestDayPct": 11.97,
+     "worstDayPct": -7.96,
+     "avgExposurePct": 85.7,
+     "maxExposurePct": 100,
+     "maxConcurrent": 9,
+     "daysInMarketPct": 89.6,
+     "finalEquity": 1.165
+    },
+    "rawCap20": {
+     "capWeightPct": 20,
+     "days": 567,
+     "totalReturnPct": 157.96,
+     "cagrPct": 54.05,
+     "annVolPct": 25.78,
+     "sharpe": 1.76,
+     "sortino": 1.78,
+     "mddPct": -25.71,
+     "calmar": 2.1,
+     "bestDayPct": 6.29,
+     "worstDayPct": -7.18,
+     "avgExposurePct": 97,
+     "maxExposurePct": 100,
+     "maxConcurrent": 13,
+     "daysInMarketPct": 99.3,
+     "finalEquity": 2.5796
+    },
+    "rawEqFull": {
+     "capWeightPct": 100,
+     "days": 567,
+     "totalReturnPct": 160.19,
+     "cagrPct": 54.66,
+     "annVolPct": 27.21,
+     "sharpe": 1.7,
+     "sortino": 1.71,
+     "mddPct": -25.71,
+     "calmar": 2.13,
+     "bestDayPct": 7.86,
+     "worstDayPct": -7.91,
+     "avgExposurePct": 99.3,
+     "maxExposurePct": 100,
+     "maxConcurrent": 13,
+     "daysInMarketPct": 99.3,
+     "finalEquity": 2.6019
+    }
+   },
+   "holdout": {
+    "window": {
+     "startDate": "2025-09-22",
+     "endDate": "2026-12-24"
+    },
+    "raw": {
+     "trades": 32,
+     "winRatePct": 40.6,
+     "profitFactor": 1.94,
+     "expectancyPct": 6.772,
+     "expectancyR": 0.456,
+     "totalReturnPct": 43.54,
+     "mddPct": -16.01,
+     "sharpe": 0.97,
+     "avgHoldDays": 75.4,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 28,
+      "END_OF_WINDOW": 4
+     }
+    },
+    "policy": {
+     "trades": 17,
+     "winRatePct": 52.9,
+     "profitFactor": 3.95,
+     "expectancyPct": 9.825,
+     "expectancyR": 0.654,
+     "totalReturnPct": 36.66,
+     "mddPct": -8.01,
+     "sharpe": 1.44,
+     "avgHoldDays": 79.8,
+     "exitReasons": {
+      "CS_RS_REBALANCE_EXIT": 16,
+      "END_OF_WINDOW": 1
+     }
+    },
+    "mtmPolicyCap20": {
+     "capWeightPct": 20,
+     "days": 325,
+     "totalReturnPct": 29.14,
+     "cagrPct": 22.63,
+     "annVolPct": 24.59,
+     "sharpe": 0.93,
+     "sortino": 0.99,
+     "mddPct": -15.74,
+     "calmar": 1.44,
+     "bestDayPct": 6.48,
+     "worstDayPct": -6.06,
+     "avgExposurePct": 72.7,
+     "maxExposurePct": 100,
+     "maxConcurrent": 9,
+     "daysInMarketPct": 98.2,
+     "finalEquity": 1.2914
+    },
+    "mtmPolicyEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 44.32,
+     "cagrPct": 33.99,
+     "annVolPct": 33.67,
+     "sharpe": 1.01,
+     "sortino": 1.09,
+     "mddPct": -18.84,
+     "calmar": 1.8,
+     "bestDayPct": 10.8,
+     "worstDayPct": -10.11,
+     "avgExposurePct": 95,
+     "maxExposurePct": 100,
+     "maxConcurrent": 9,
+     "daysInMarketPct": 98.2,
+     "finalEquity": 1.4432
+    },
+    "mtmRawEqFull": {
+     "capWeightPct": 100,
+     "days": 325,
+     "totalReturnPct": 34.82,
+     "cagrPct": 26.9,
+     "annVolPct": 40.24,
+     "sharpe": 0.78,
+     "sortino": 0.77,
+     "mddPct": -32.9,
+     "calmar": 0.82,
+     "bestDayPct": 12.45,
+     "worstDayPct": -10.95,
+     "avgExposurePct": 98.5,
+     "maxExposurePct": 100,
+     "maxConcurrent": 12,
+     "daysInMarketPct": 98.5,
+     "finalEquity": 1.3482
+    }
+   }
+  }
+ ]
+}

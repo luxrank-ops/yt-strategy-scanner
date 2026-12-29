@@ -4,5 +4,14 @@
  "startLedgerCalls": 49,
  "capUsd": 1,
  "budgetScope": "run",
- "createdAt": "2026-12-29T02:01:32.070Z"
+ "createdAt": "2026-12-29T02:01:32.070Z",
+ "usedUsd": 0.705626,
+ "remainingUsd": 0.294374,
+ "calls": 4,
+ "byModel": {
+  "gpt-6.3-astra": 0.236234,
+  "claude-opus-5-6": 0.469393
+ },
+ "updatedAt": "2026-12-29T02:25:47Z",
+ "note": "redteam 2모델(gpt-6.3-astra·claude-opus-5-6) 실행 완료 — 실사용 $0.705627 / 상한 $1.00"
 }

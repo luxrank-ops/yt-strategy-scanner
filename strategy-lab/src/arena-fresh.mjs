@@ -98,13 +98,41 @@ function compactResult(r) {
   };
 }
 
-export function buildRedteamPrompt({ resultsDoc, reportExcerpt }) {
+function pickMtm(m) {
+  if (!m) return null;
+  return { totalReturnPct: m.totalReturnPct, cagrPct: m.cagrPct, annVolPct: m.annVolPct, sharpe: m.sharpe, mddPct: m.mddPct, avgExposurePct: m.avgExposurePct, maxConcurrent: m.maxConcurrent, daysInMarketPct: m.daysInMarketPct };
+}
+
+function compactMtmAudit(doc) {
+  if (!doc || !Array.isArray(doc.perStrategy)) return null;
+  return {
+    note: doc.method?.dailyMtm,
+    window: doc.method?.window,
+    perStrategy: doc.perStrategy.map((r) => ({
+      id: r.id,
+      wfFoldReconstruction: { n: r.wfReconstruction.trades, wr: r.wfReconstruction.winRatePct, pf: r.wfReconstruction.profitFactor, expR: r.wfReconstruction.expectancyR, mdd: r.wfReconstruction.mddPct, ret: r.wfReconstruction.totalReturnPct },
+      eowContinuation: {
+        nEow: r.eowAudit.nEowPolicyTrades, shareOfPolicyTradesPct: r.eowAudit.shareOfPolicyTradesPct,
+        forced: r.eowAudit.forced, natural: r.eowAudit.natural, deltaNaturalMinusForcedMeanRetPct: r.eowAudit.deltaNaturalMinusForcedMeanRetPct,
+        extendedAudit: { n: r.eowAudit.extendedAudit.trades, wr: r.eowAudit.extendedAudit.winRatePct, pf: r.eowAudit.extendedAudit.profitFactor, expR: r.eowAudit.extendedAudit.expectancyR, mdd: r.eowAudit.extendedAudit.mddPct, ret: r.eowAudit.extendedAudit.totalReturnPct },
+      },
+      continuousNoFoldReset: {
+        raw: { n: r.continuous.raw.trades, wr: r.continuous.raw.winRatePct, pf: r.continuous.raw.profitFactor, expR: r.continuous.raw.expectancyR, mdd: r.continuous.raw.mddPct, ret: r.continuous.raw.totalReturnPct },
+        policy: { n: r.continuous.policy.trades, wr: r.continuous.policy.winRatePct, pf: r.continuous.policy.profitFactor, expR: r.continuous.policy.expectancyR, mdd: r.continuous.policy.mddPct, ret: r.continuous.policy.totalReturnPct, excludedByRegime: r.continuous.policy.excludedByRegime, scaledByRegime: r.continuous.policy.scaledByRegime },
+      },
+      dailyMtm: { policyCap20: pickMtm(r.mtm.policyCap20), policyEqFull: pickMtm(r.mtm.policyEqFull), rawCap20: pickMtm(r.mtm.rawCap20) },
+      holdout: { policy: { n: r.holdout.policy.trades, pf: r.holdout.policy.profitFactor, expR: r.holdout.policy.expectancyR, mdd: r.holdout.policy.mddPct, ret: r.holdout.policy.totalReturnPct }, mtmPolicyCap20: pickMtm(r.holdout.mtmPolicyCap20), mtmPolicyEqFull: pickMtm(r.holdout.mtmPolicyEqFull) },
+    })),
+  };
+}
+
+export function buildRedteamPrompt({ resultsDoc, reportExcerpt, mtmAudit }) {
   const rows = (resultsDoc.freshResults || []).map(compactResult);
   const lines = [];
   lines.push('너는 독립 교차검증자(레드팀)다. 아래는 "기존 1,819 테스트와 경제적 메커니즘이 다른 신규 매매 가설"을 전략 실험실 강화 게이트(v1.1)에 동일 조건(37종목×5년 일봉·동일 비용·WF 3블록·홀드아웃 30%·진입월 클러스터 부트스트랩 MC 10,000회·BH-FDR 가족 N=1,819+신규)으로 실측한 결과다.');
   lines.push('임무: (1) 상위 1~2개 결과의 통계적 타당성(표본·MC·FDR·과최적화), (2) 룩어헤드·생존편향·체결 가정(익일 시가·손절 순서)의 결함, (3) 비용 스트레스·실계좌 적합성(유동성·노출·동시보유), (4) ADOPT 가능 후보가 있는지, (5) 없다면 최선 후보와 다음 단계를 냉정하게 판정하라.');
   lines.push('주의: 이번 실측은 규칙 파라미터를 이 데이터로 최적화하지 않았다(문헌 대표값/설계 고정). 단, 유니버스 37종목은 2026-12 시점 대형주(생존편향)이며 PIT 유니버스가 아니다. 모든 후보 ALL은 KR 왕복비용 0.41% 적용.');
-  lines.push('blocking(실질 결함)이 하나라도 있으면 verdict="needs_fix", 없으면 "ok". 출력은 짧게: blocking 최대 5개·warnings 최대 5개·beatsBaseline 최대 2개, 각 25단어 이내.');
+  lines.push('blocking(실질 결함)이 하나라도 있으면 verdict="needs_fix", 없으면 "ok". 출력은 짧게: blocking 최대 5개·warnings 최대 5개·beatsBaseline 최대 2개, 각 25단어 이내. focus 답은 각 120단어 이내·구체적으로.');
   lines.push('');
   lines.push('## 신규 가설 실측 결과');
   lines.push(JSON.stringify(rows));
@@ -112,14 +140,22 @@ export function buildRedteamPrompt({ resultsDoc, reportExcerpt }) {
   lines.push('## 보강 감사(신규 후보별 국면 스위치 전 raw WF·END_OF_WINDOW 제외·동시보유)');
   lines.push(JSON.stringify(resultsDoc.corroboration || null));
   lines.push('');
+  lines.push('## 일별 시가평가(MTM)·EOW 연장 보강 감사 (신규 src/mtm-eval.mjs — 폴드 경계 강제청산 제거)');
+  lines.push(JSON.stringify(compactMtmAudit(mtmAudit)));
+  lines.push('');
   lines.push('## 기존 최선 기준선 (동일 조건·10,000회 MC 재평가)');
   lines.push(JSON.stringify(resultsDoc.baselineRerun || null));
   lines.push('');
   lines.push('## 보고서 요약 (발췌)');
   lines.push(String(reportExcerpt || '').slice(0, 6000));
   lines.push('');
+  lines.push('## 집중 질문 3개 (반드시 각각 답하라 — 숫자와 조건으로 구체적으로)');
+  lines.push('1) END_OF_WINDOW 의존 해결을 위한 일별 시가평가 설계: 현재 WF 3폴드가 폴드 경계에서 열린 포지션을 그날 종가로 강제청산(END_OF_WINDOW)하고, EOW 제외 시 PF가 FR-01 1.11·FR-04 1.05로 붕괴한다. 위 MTM 감사(연속 시뮬레이션+일별 평가손익)를 포함해, 폴드 리셋 없는 정직한 평가 설계(일별 평가손익 계산, 동시보유 가중·노출 상한, 비용 귀속, 폴드/구간 경계 처리, 보고 지표)를 구체화하고 이 감사 설계의 결함이 있으면 지적하라.');
+  lines.push('2) BH-FDR 누적 가족(N=1,824) 하의 정당한 검증 경로: 10,000회 MC 최소 p=1e-4 → q 하한 0.1824라 q≤0.05 통과는 구조적으로 불가(p≤2.74e-5 필요). 규칙 완화 없이 실전으로 가는 정직한 경로(전진 관찰·페이퍼 원장)는 무엇인가 — 최소 표본·기간·판정 기준, 사전 등록 항목, 새 가족(family) 정의가 정당한 조건과 남는 함정을 적어라.');
+  lines.push('3) 실전 투입 전 최우선 1~2개 후보 판정: FR-01(98.4) vs FR-04(90.5) vs FR-02(87.6) — MTM·연속 시뮬레이션 결과까지 반영해 먼저 페이퍼 전진 관찰에 올릴 1순위·2순위와 근거(생존편향·표본·EOW 의존·동시보유·회전율·등가중 B&H 대비)를 판정하고, 실전 자본 투입 전 반드시 통과해야 할 조건을 적어라.');
+  lines.push('');
   lines.push('## 출력 — JSON 객체 하나만(코드블록 금지):');
-  lines.push('{"verdict":"ok|needs_fix","blocking":[{"id":"FR-..|전체","area":"lookahead|survivorship|execution|statistics|cost|fdr|fit","finding":"...","fix":"..."}],"warnings":["..."],"bestCandidateId":"FR-..","beatsBaseline":[{"id":"FR-..","vs":"L2-O1|CQ09|CQ03|L5-O5","why":"...","caveat":"..."}],"adoptCount":0,"recommendedStatus":"HOLD|QUARANTINE|ADOPT","summary":"한 줄","whatWouldChangeVerdict":"..."}');
+  lines.push('{"verdict":"ok|needs_fix","blocking":[{"id":"FR-..|전체","area":"lookahead|survivorship|execution|statistics|cost|fdr|fit","finding":"...","fix":"..."}],"warnings":["..."],"bestCandidateId":"FR-..","beatsBaseline":[{"id":"FR-..","vs":"L2-O1|CQ09|CQ03|L5-O5","why":"...","caveat":"..."}],"adoptCount":0,"recommendedStatus":"HOLD|QUARANTINE|ADOPT","summary":"한 줄","whatWouldChangeVerdict":"...","focus":{"dailyMtmDesign":"...","dailyMtmAuditCritique":"...","fdrValidationPath":"...","paperRanking":["FR-..","FR-.."],"paperPick1Reason":"...","gatesBeforeLive":["...","..."]}}');
   return lines.join('\n');
 }
 
@@ -154,10 +190,12 @@ async function main() {
     const resultsDoc = JSON.parse(await readFile(args.results || path.join(LAB_ROOT, 'out', 'arena-fresh-results.json'), 'utf8'));
     let reportExcerpt = '';
     try { reportExcerpt = await readFile(args.report || path.join(LAB_ROOT, 'out', 'arena-fresh-report-2026-12-29.md'), 'utf8'); } catch { /* ignore */ }
-    prompt = buildRedteamPrompt({ resultsDoc, reportExcerpt });
+    let mtmAudit = null;
+    try { mtmAudit = JSON.parse(await readFile(args.mtm || path.join(LAB_ROOT, 'out', 'mtm-audit.json'), 'utf8')); } catch { /* ignore */ }
+    prompt = buildRedteamPrompt({ resultsDoc, reportExcerpt, mtmAudit });
     model = args.model || 'gpt-6.3-astra';
     maxTokens = Number(args['max-tokens'] || 2400);
-    outName = 'arena-fresh-redteam'; tag = 'arena-fresh-redteam';
+    outName = args['out-name'] || 'arena-fresh-redteam'; tag = 'arena-fresh-redteam';
   } else throw new Error(`unknown mode ${mode}`);
 
   let res;
