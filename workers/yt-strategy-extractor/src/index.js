@@ -96,11 +96,13 @@ import {
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  // v22.5.1 핫픽스: 미니앱(v22.12+, PR #29)이 보내는 X-Yt-Auth 보조 헤더를 허용해야
+  // luxrank-ops.github.io 에서 오는 CORS preflight 가 통과한다.
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Yt-Auth',
   'Access-Control-Max-Age': '86400',
 };
 
-const VERSION = '22.5.0';
+const VERSION = '22.5.1';
 const MODELS = GEMINI_MODELS;
 const PRIMARY_MODEL = MODELS[0];
 const VALID_MARKETS = ['ALL', 'KR', 'KOSPI', 'KOSDAQ', 'US'];
