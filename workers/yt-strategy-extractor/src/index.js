@@ -75,7 +75,7 @@ import {
   requireAuthIfEnabled,
 } from './security.js';
 // [v22.15] 페이퍼 캔들 엔진(가상 원장 전용 · 실주문 0줄 · paper_candle:* KV 격리)
-import { handlePaperCandleStatus, handlePaperCandleTick } from './candle-engine.js';
+import { handlePaperCandleStatus, handlePaperCandleTick, runPaperCandleTick } from './candle-engine.js';
 import {
   handleTradeStatus,
   handleKillSwitch,
@@ -3643,9 +3643,14 @@ export default {
     return jsonResponse({ error: 'not_found' }, 404);
   },
 
-  /** Cloudflare Workers Cron 진입점: 5분 감시 + 매일 16:00 KST FVG 리포트 + 선택 06:30 KST 미국장 리포트 */
+  /** Cloudflare Workers Cron 진입점: 1분 페이퍼 캔들 틱 + 5분 감시 + 매일 16:00 KST FVG 리포트 + 선택 06:30 KST 미국장 리포트 */
   async scheduled(event, env, ctx) {
     const cronExpr = String(event?.cron || '');
+    // [v22.16] 페이퍼 캔들 1분 틱 — 가상 원장 전용(runPaperCandleTick 은 실주문 경로 0줄 · paper_candle:* KV 격리)
+    if (cronExpr === '*/1 0-6 * * 1-5') {
+      ctx.waitUntil(runPaperCandleTick(env, { trigger: 'cron' }).catch(() => {}));
+      return;
+    }
     if (cronExpr === '0 7 * * 1-5') {
       ctx.waitUntil(generateAndStoreFvgDailyReport(env, { trigger: 'cron_16kst', market: 'ALL' }).catch(() => {}));
       return;
