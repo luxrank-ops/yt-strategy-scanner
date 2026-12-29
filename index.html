@@ -4150,6 +4150,27 @@
     </div>
   </div>
 
+  <!-- v22.11 KIS 매매 모드 전환 앱 내 확인 모달 (미니앱 WebView에서 차단되는 window.confirm 대체) -->
+  <div id="kisModeConfirmBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="kisModeConfirmTitle">
+    <div class="install-modal">
+      <div class="install-modal-head">
+        <div>
+          <span class="conf-pill">KIS 모의투자 ⇄ 실전투자</span>
+          <h3 class="install-modal-title" id="kisModeConfirmTitle" style="margin-top:4px;">⚠️ 실전투자 매매 전환 확인</h3>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnCloseKisModeConfirm">✕ 닫기</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <p class="field-hint" id="kisModeConfirmDesc">정말로 한국투자증권 <b>[실전 계좌]</b> 매매 모드로 전환하시겠습니까? 전환 후 C안에서 주문 실행 시 실제 계좌에서 원화가 출금되어 실주문이 체결됩니다. 모의투자로 복귀하려면 언제든 다시 [모의투자] 버튼을 클릭하시면 됩니다.</p>
+        <div class="install-actions">
+          <button type="button" class="btn kill-btn-danger" id="btnKisModeConfirmOk">⚡ 실전투자로 전환</button>
+          <button type="button" class="btn btn-ghost" id="btnKisModeConfirmCancel">취소</button>
+        </div>
+      </div>
+      <div id="kisModeConfirmStatus" class="notice hidden" role="status" aria-live="polite" style="margin-top:10px;"></div>
+    </div>
+  </div>
+
   <!-- v15.0 장중 5분 Cron 자동 감시 & 텔레그램 실시간 알림 설정 모달 -->
   <div id="alertModalBackdrop" class="install-modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="alertModalTitle">
     <div class="install-modal trade-hub-modal">
@@ -10645,18 +10666,47 @@
         }
       }
 
-      function switchKisMode(targetMode) {
-        if (targetMode === 'live') {
-          var agree = window.confirm(
-            '⚠️ [실전투자 매매 전환 경고]\n\n' +
-            '정말로 한국투자증권 [실전 계좌] 매매 모드로 전환하시겠습니까?\n\n' +
-            '• 전환 후 C안에서 주문 실행 시 실제 계좌에서 원화가 출금되어 실주문이 체결됩니다.\n' +
-            '• 모의투자로 복귀하려면 언제든 다시 [모의투자] 버튼을 클릭하시면 됩니다.'
-          );
-          if (!agree) return;
-        }
+      /* [v22.11] 실전 전환 확인 — window.confirm 은 미니앱 WebView에서 응답이 항상 '취소'라 앱 내 모달로 대체한다. */
+      function setKisModeConfirmMsg(type, msg) {
+        var el = $('kisModeConfirmStatus');
+        if (!el) return;
+        if (!msg) { el.className = 'notice hidden'; el.textContent = ''; return; }
+        el.className = 'notice ' + (type || 'ok');
+        el.textContent = msg;
+      }
+      function openKisModeLiveConfirm() {
+        var bd = $('kisModeConfirmBackdrop');
+        if (!bd) { applyKisModeSwitch('live'); return; }
+        setKisModeConfirmMsg('', '');
+        bd.classList.remove('hidden');
+        setTimeout(function () { var ok = $('btnKisModeConfirmOk'); if (ok && ok.focus) ok.focus(); }, 60);
+      }
+      function closeKisModeLiveConfirm() {
+        var bd = $('kisModeConfirmBackdrop');
+        if (bd) bd.classList.add('hidden');
+      }
 
-        setNotice('thStatus', 'wait', '🔄 KIS 서버 매매 모드를 [' + (targetMode === 'live' ? '실전투자' : '모의투자') + ']로 전환 중…');
+      function switchKisMode(targetMode) {
+        if (targetMode === 'live') { openKisModeLiveConfirm(); return; }
+        applyKisModeSwitch(targetMode);
+      }
+
+      function applyKisModeSwitch(targetMode) {
+        if (tradeState.kisModeSwitching) return;
+        tradeState.kisModeSwitching = true;
+        var targetLabel = targetMode === 'live' ? '실전투자' : '모의투자';
+        var modalEl = $('kisModeConfirmBackdrop');
+        var inModal = targetMode === 'live' && modalEl && !modalEl.classList.contains('hidden');
+        if (inModal) {
+          setKisModeConfirmMsg('wait', '🔄 KIS 서버 매매 모드를 [' + targetLabel + ']로 전환 중…');
+          if ($('btnKisModeConfirmOk')) $('btnKisModeConfirmOk').disabled = true;
+        }
+        setNotice('thStatus', 'wait', '🔄 KIS 서버 매매 모드를 [' + targetLabel + ']로 전환 중…');
+
+        function finishSwitch() {
+          tradeState.kisModeSwitching = false;
+          if ($('btnKisModeConfirmOk')) $('btnKisModeConfirmOk').disabled = false;
+        }
 
         safeFetch(EXTRACTOR_URL + '/api/trade/mode', {
           method: 'POST',
@@ -10664,12 +10714,18 @@
           body: JSON.stringify({ mode: targetMode, confirm: 'LIVE_MODE_CONFIRMED' })
         })
           .then(function (r) {
-            return r.json().then(function (d) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+              if (r.status === 401) {
+                var authErr = new Error(d.message || '먼저 PIN 잠금 해제가 필요합니다.');
+                authErr.kisAuthRequired = true;
+                throw authErr;
+              }
               if (!r.ok) throw new Error(d.message || d.error || '모드 전환 실패');
               return d;
             });
           })
           .then(function (d) {
+            finishSwitch();
             if (d.kis) {
               setTradeKisMode(d.kis);
             } else {
@@ -10678,11 +10734,22 @@
             updateKisModeToggleUI(tradeState.kis.mode);
             recalcTradeHub();
             renderTradeCenterHeader();
-            if (tradeState.activeTab === 'C' && tradeState.activeStock) refreshKisBalance(false);
+            /* 전환 직후 잔고 영역을 새 모드의 계좌로 즉시 다시 조회한다 */
+            if (tradeState.activeTab === 'C' && tradeState.activeStock) refreshKisBalance(true);
+            closeKisModeLiveConfirm();
             setNotice('thStatus', 'ok', '✅ 서버 매매 모드가 [' + tradeState.kis.modeLabel + ']로 성공적으로 변경되었습니다!');
           })
           .catch(function (err) {
-            setNotice('thStatus', 'err', '❌ 모드 전환 실패: ' + (err.message || '네트워크 오류'));
+            finishSwitch();
+            if (err && err.kisAuthRequired) {
+              closeKisModeLiveConfirm();
+              setNotice('thStatus', 'warn', '🔒 먼저 PIN 잠금 해제가 필요합니다. 잠금 해제 창에서 PIN을 입력한 뒤 다시 눌러 주세요.');
+              if (window.__ytSecurity && typeof window.__ytSecurity.openModal === 'function') window.__ytSecurity.openModal('unlock');
+              return;
+            }
+            var failMsg = '❌ 모드 전환 실패: ' + (err && err.message ? err.message : '네트워크 오류');
+            if (inModal) setKisModeConfirmMsg('err', failMsg);
+            setNotice('thStatus', 'err', failMsg);
           });
       }
 
@@ -10959,6 +11026,12 @@
             switchKisMode('live');
           });
         }
+        if ($('btnKisModeConfirmOk')) $('btnKisModeConfirmOk').addEventListener('click', function () { applyKisModeSwitch('live'); });
+        if ($('btnKisModeConfirmCancel')) $('btnKisModeConfirmCancel').addEventListener('click', closeKisModeLiveConfirm);
+        if ($('btnCloseKisModeConfirm')) $('btnCloseKisModeConfirm').addEventListener('click', closeKisModeLiveConfirm);
+        if ($('kisModeConfirmBackdrop')) {
+          $('kisModeConfirmBackdrop').addEventListener('click', function (e) { if (e.target === $('kisModeConfirmBackdrop')) closeKisModeLiveConfirm(); });
+        }
 
         if ($('thKisSaveRuleBtn')) {
           $('thKisSaveRuleBtn').addEventListener('click', function () {
@@ -11193,6 +11266,10 @@
             }
             if ($('intakeGateBackdrop') && !$('intakeGateBackdrop').classList.contains('hidden')) {
               intakeCancelPending();
+              return;
+            }
+            if ($('kisModeConfirmBackdrop') && !$('kisModeConfirmBackdrop').classList.contains('hidden')) {
+              closeKisModeLiveConfirm();
               return;
             }
             if ($('tradeHubBackdrop') && !$('tradeHubBackdrop').classList.contains('hidden')) {

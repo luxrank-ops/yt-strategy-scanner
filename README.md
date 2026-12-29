@@ -124,5 +124,12 @@ npx wrangler deploy
 - **중복 그룹 오탐 수정**: `traderKeyOf`·중복 묶음이 `[HOLD·관찰]` 앞 배지를 떼고 이름을 비교해 모든 관찰 전략이 `hold` 한 그룹으로 묶이던 문제를 고쳤습니다.
 - **테스트**: `tests/kis-live-readiness.test.mjs`(29건) — 전용/레거시 라우팅·토큰 발급·전환 거부·liveReadyCheck·관찰 전용 차단·traderKeyOf 포함. `npm test --prefix workers/yt-strategy-extractor` 274건, 스캐너 29건.
 
+## (v22.11) 🔘 KIS 모의·실전 토글 — 앱 내 확인 모달(미니앱 WebView `confirm` 차단 대응)
+- 트레이딩 허브 C안의 `[🧪 모의투자 (Paper)]` / `[⚡ 실전투자 (Live)]` 토글에서 **실전투자 전환 확인을 `window.confirm` 대신 앱 내 모달**(`#kisModeConfirmBackdrop`)로 받습니다. 미니앱 WebView는 `confirm()` 이 항상 거부로 응답해 실전 전환이 불가능했고, 빌드 스크립트도 이를 차단 안내로 바꿔 두었습니다.
+- **PIN 미잠금 상태에서 전환 시도**: 서버 `401 auth_required` 를 감지해 `🔒 먼저 PIN 잠금 해제가 필요합니다` 안내와 함께 PIN 잠금 해제 모달을 즉시 연결합니다.
+- **전환 성공 시**: 토글 강조·모드 배지·상단 상태 문구를 갱신하고 `GET /api/auto-trade/balance` 로 새 모드 계좌의 잔고를 **즉시 재조회**합니다(`refreshKisBalance(true)`).
+- 전환 요청은 기존 `Authorization: Bearer <JWT>`(보안 모듈의 fetch 인터셉터)를 그대로 사용하면 됩니다. 실주문 확인(`prompt`) 차단은 미니앱에서 그대로 유지됩니다.
+- **테스트**: `tests/kis-mode-toggle.spec.mjs` (390px Playwright, 앱 내 모달·PIN 401 연결·잔고 즉시 갱신·모의 복귀).
+
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
