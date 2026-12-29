@@ -247,6 +247,8 @@
           if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshBalance === 'function') { try { window.__ytKisBridge.refreshBalance(); } catch (e) {} }
           /* [v22.14] 잠금 해제 직후 한투 실계좌 보유종목(#kisLivePositionsPanel)도 바로 다시 조회한다. */
           if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshLivePositions === 'function') { try { window.__ytKisBridge.refreshLivePositions(); } catch (e) {} }
+          /* [v22.17] 잠금 해제 직후 📜 체결·손익 내역(#tradeHistorySection · 실전/페이퍼 캔들)도 바로 다시 조회한다. */
+          if (window.__ytKisBridge && typeof window.__ytKisBridge.refreshTradeHistory === 'function') { try { window.__ytKisBridge.refreshTradeHistory(); } catch (e) {} }
         }, 700);
       })
       .catch(function (err) {

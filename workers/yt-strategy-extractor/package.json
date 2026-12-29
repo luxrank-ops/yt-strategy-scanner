@@ -8,7 +8,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < src/index.js",
-    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs ../../tests/kis-live-readiness.test.mjs ../../tests/strategy-library-unlimited.test.mjs ../../tests/strategy-documents.test.mjs ../../tests/strategy-arena-provider.test.mjs ../../tests/strategy-guard.test.mjs ../../tests/intake-gate.test.mjs ../../tests/trade-engine-safety.test.mjs ../../tests/security-guard.test.mjs ../../tests/trade-safety-guards.test.mjs ../../tests/kis-sell-order.test.mjs ../../tests/strategy-maker.test.mjs ../../tests/cors-x-yt-auth.test.mjs ../../tests/pwa-cache-hf-guard.test.mjs ../../tests/paper-candle-engine.test.mjs"
+    "test": "node --test ../../tests/strategy-inputs.test.mjs ../../tests/strategy-duplicates.test.mjs ../../tests/strategy-extraction-worker.test.mjs ../../tests/kis-balance.test.mjs ../../tests/kis-live-readiness.test.mjs ../../tests/strategy-library-unlimited.test.mjs ../../tests/strategy-documents.test.mjs ../../tests/strategy-arena-provider.test.mjs ../../tests/strategy-guard.test.mjs ../../tests/intake-gate.test.mjs ../../tests/trade-engine-safety.test.mjs ../../tests/security-guard.test.mjs ../../tests/trade-safety-guards.test.mjs ../../tests/kis-sell-order.test.mjs ../../tests/strategy-maker.test.mjs ../../tests/cors-x-yt-auth.test.mjs ../../tests/pwa-cache-hf-guard.test.mjs ../../tests/paper-candle-engine.test.mjs ../../tests/kis-order-history.test.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

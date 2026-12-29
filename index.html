@@ -1377,6 +1377,150 @@
       background: #f8fafc !important;
       border-color: rgba(15, 23, 42, 0.18) !important;
     }
+    /* [v22.17] 📜 체결·손익 내역 — 실전 체결 / 페이퍼 캔들 검증 2단 세그먼트 (모바일 390px 카드형 · 가로 넘침 0) */
+    .th-seg {
+      display: inline-flex;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(7, 11, 20, 0.72);
+      margin-top: 8px;
+      max-width: 100%;
+      flex-wrap: wrap;
+    }
+    .th-seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-size: 12.5px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .th-seg-btn.active {
+      color: var(--text-0);
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.5);
+    }
+    .th-panel { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .th-kpi { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; }
+    .th-kpi:empty { display: none; }
+    .th-kpi-item {
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: rgba(7, 11, 20, 0.72);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .th-kpi-label { font-size: 11px; font-weight: 700; color: var(--text-2); overflow-wrap: anywhere; }
+    .th-kpi-value { font-size: 14px; font-weight: 800; color: var(--text-0); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .th-kpi-value.up { color: var(--fg-red); }
+    .th-kpi-value.down { color: var(--fg-blue2); }
+    .th-gate { display: flex; flex-wrap: wrap; gap: 6px; }
+    .th-gate:empty { display: none; }
+    .th-gate-chip {
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-1);
+      overflow-wrap: anywhere;
+    }
+    .th-gate-chip.pass { color: var(--fg-green); border-color: rgba(16, 185, 129, 0.45); background: var(--accent-soft); }
+    .th-table-wrap {
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(7, 11, 20, 0.6);
+    }
+    .th-table { width: 100%; border-collapse: collapse; font-size: 12px; color: var(--text-1); }
+    .th-table thead th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-2);
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .th-table tbody td {
+      padding: 8px 8px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .th-table tbody tr:last-child td { border-bottom: 0; }
+    .th-side {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 1px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      white-space: nowrap;
+    }
+    .th-side.buy { color: var(--fg-red); background: var(--red-soft); border-color: rgba(248, 113, 113, 0.5); }
+    .th-side.sell { color: var(--fg-blue2); background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.5); }
+    .th-side.etc { color: var(--text-2); }
+    .th-cell-sub { display: block; font-size: 10.5px; color: var(--text-2); margin-top: 1px; overflow-wrap: anywhere; }
+    .th-name { font-weight: 800; color: var(--text-0); overflow-wrap: anywhere; }
+    .th-num.up { color: var(--fg-red); }
+    .th-num.down { color: var(--fg-blue2); }
+    .th-note { font-size: 11px; color: var(--text-2); overflow-wrap: anywhere; }
+    .th-note:empty { display: none; }
+    html[data-theme="light"] .th-kpi-item,
+    html[data-theme="light"] .th-table-wrap,
+    html[data-theme="light"] .th-table tbody tr,
+    html[data-theme="light"] .th-seg {
+      background: #f8fafc !important;
+      border-color: rgba(15, 23, 42, 0.18) !important;
+    }
+    @media (max-width: 720px) {
+      .th-table-wrap { border: 0; background: transparent; overflow-x: visible; }
+      .th-table, .th-table tbody, .th-table tr, .th-table td { display: block; width: 100%; }
+      .th-table thead { display: none; }
+      .th-table tbody tr {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: rgba(7, 11, 20, 0.72);
+        padding: 6px 10px;
+        margin-bottom: 8px;
+      }
+      .th-table tbody td {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+        padding: 4px 0;
+        border-bottom: 0;
+        text-align: right;
+        font-size: 12.5px;
+        min-width: 0;
+      }
+      .th-table tbody td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        font-size: 10.5px;
+        font-weight: 800;
+        color: var(--text-2);
+        text-align: left;
+      }
+      .th-table tbody td > * { min-width: 0; max-width: 100%; }
+    }
     .eod-indices {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
@@ -3673,6 +3817,65 @@
             <div id="autoRulesList" style="display:flex;flex-direction:column;gap:6px;"></div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- [v22.17] 📜 체결·손익 내역 — 실전(KIS 읽기 전용) / 페이퍼 캔들 검증 2단 세그먼트 (절대 혼합 안 함) -->
+    <section class="card pf-card" id="tradeHistorySection" data-app-group="portfolio" aria-labelledby="thTitle">
+      <div class="card-head" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="step-pill">TRADE HISTORY · 체결·손익</span>
+          <h2 class="card-title" id="thTitle">📜 체결·손익 내역</h2>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnTradeHistoryRefresh">🔄 새로고침</button>
+      </div>
+      <p class="card-desc">한투(KIS) 계좌의 <strong>실전 체결 내역</strong>과 페이퍼 캔들 <strong>가상 검증</strong> 결과를 완전히 분리해 보여 줍니다. 읽기 전용(주문 전송 없음)입니다.</p>
+
+      <div class="th-seg" role="tablist" aria-label="체결 내역 구분">
+        <button type="button" class="th-seg-btn active" id="thSegLive" role="tab" aria-selected="true" aria-controls="thLivePanel">📈 실전 체결</button>
+        <button type="button" class="th-seg-btn" id="thSegPaper" role="tab" aria-selected="false" aria-controls="thPaperPanel">🕯️ 페이퍼 캔들 검증</button>
+      </div>
+
+      <!-- 실전 체결 패널 -->
+      <div id="thLivePanel" class="th-panel" role="tabpanel" aria-labelledby="thSegLive">
+        <div id="thLiveStatus" class="notice hidden" role="status" aria-live="polite"></div>
+        <div id="thLiveLocked" class="kis-pos-locked hidden">
+          <p id="thLiveLockedMsg">🔒 PIN 잠금 해제 후 실전 체결·손익 내역을 불러옵니다.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="btnThLiveUnlock">PIN 해제</button>
+        </div>
+        <div id="thLiveMeta" class="kis-pos-meta">PIN 잠금 해제 후 실전 체결 내역을 불러옵니다.</div>
+        <div id="thLiveKpis" class="th-kpi"></div>
+        <div id="thLiveTableWrap" class="th-table-wrap hidden">
+          <table class="th-table" id="thLiveTable" aria-label="실전 체결 내역">
+            <thead>
+              <tr><th>종목</th><th>구분</th><th>수량</th><th>체결가</th><th>체결금액</th><th>체결시각</th><th>주문번호</th></tr>
+            </thead>
+            <tbody id="thLiveTbody"></tbody>
+          </table>
+        </div>
+        <p id="thLiveEmpty" class="field-hint hidden"></p>
+        <p class="field-hint th-note" id="thLiveNote"></p>
+      </div>
+
+      <!-- 페이퍼 캔들 검증 패널 -->
+      <div id="thPaperPanel" class="th-panel hidden" role="tabpanel" aria-labelledby="thSegPaper">
+        <div id="thPaperStatus" class="notice hidden" role="status" aria-live="polite"></div>
+        <div id="thPaperLocked" class="kis-pos-locked hidden">
+          <p id="thPaperLockedMsg">🔒 PIN 잠금 해제 후 페이퍼 캔들 검증 현황을 불러옵니다.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="btnThPaperUnlock">PIN 해제</button>
+        </div>
+        <div id="thPaperMeta" class="kis-pos-meta">PIN 잠금 해제 후 페이퍼 캔들 검증 현황을 불러옵니다.</div>
+        <div id="thPaperGate" class="th-gate"></div>
+        <div id="thPaperListWrap" class="th-table-wrap hidden">
+          <table class="th-table" id="thPaperTable" aria-label="페이퍼 캔들 가상 체결">
+            <thead>
+              <tr><th>종목</th><th>청산사유</th><th>수량</th><th>진입가</th><th>청산가</th><th>순손익</th><th>청산시각</th></tr>
+            </thead>
+            <tbody id="thPaperTbody"></tbody>
+          </table>
+        </div>
+        <p id="thPaperEmpty" class="field-hint hidden">아직 수집된 가상 체결이 없습니다 (평일 09:00~15:59 자동 수집)</p>
+        <p class="field-hint th-note" id="thPaperNote"></p>
       </div>
     </section>
 
@@ -9494,6 +9697,380 @@
           });
       }
 
+      /* ======================================================================
+         [v22.17] 📜 체결·손익 내역 — 실전(KIS 읽기 전용 GET /api/auto-trade/history · PIN 필수) /
+                  페이퍼 캔들 검증(GET /api/paper-candle/status) 2단 세그먼트 — 실전·가상 절대 혼합 없음
+         - PIN 잠금(401) · PIN 미설정(428) · 오류를 숨기지 않고 그대로 표시한다.
+         - KIS 조회 실패 시 서버가 내려 주는 audit_fallback 사유를 그대로 보여 준다.
+         ====================================================================== */
+      var tradeHistState = {
+        tab: 'live',
+        liveDays: 30,
+        live: { status: 'idle', items: [], summary: null, kis: null, source: '', reason: '', message: '', range: null, truncated: false, checkedAt: '', error: '', requestSeq: 0 },
+        paper: { status: 'idle', data: null, error: '', loadedAt: '', requestSeq: 0 }
+      };
+
+      function thNum(v) { return typeof v === 'number' && Number.isFinite(v); }
+
+      function thWonText(v, signed) {
+        if (!thNum(v)) return '-';
+        return (signed && v > 0 ? '+' : '') + v.toLocaleString('ko-KR') + '원';
+      }
+
+      function thKpiItem(label, value, tone) {
+        var box = h('div', 'th-kpi-item');
+        box.appendChild(h('span', 'th-kpi-label', label));
+        box.appendChild(h('span', 'th-kpi-value' + (tone ? ' ' + tone : ''), value));
+        return box;
+      }
+
+      function thTd(label, content) {
+        var td = document.createElement('td');
+        td.setAttribute('data-label', label);
+        if (content && typeof content === 'object' && content.nodeType) td.appendChild(content);
+        else td.textContent = content === null || content === undefined ? '-' : String(content);
+        return td;
+      }
+
+      var TH_STATUS_LABEL = { PARTIAL: '부분체결', PARTIAL_CANCELED: '부분체결·취소', ORDER_ACCEPTED: '주문접수(체결 확인 불가)' };
+      var TH_EXIT_LABEL = { SB1: '하드손절 -3%', EX4: '15:20 시간청산', EX1: '양봉 저가 이탈', EX2: '음봉 장악', EX3: 'VWAP 이탈' };
+
+      function renderTradeHistLive() {
+        var st = tradeHistState.live;
+        var statusEl = $('thLiveStatus'), lockedEl = $('thLiveLocked'), lockedMsg = $('thLiveLockedMsg');
+        var metaEl = $('thLiveMeta'), kpisEl = $('thLiveKpis'), wrapEl = $('thLiveTableWrap'), tbody = $('thLiveTbody');
+        var emptyEl = $('thLiveEmpty'), noteEl = $('thLiveNote'), unlockBtn = $('btnThLiveUnlock');
+        if (!statusEl || !metaEl || !kpisEl || !wrapEl || !tbody) return;
+        statusEl.className = 'notice hidden'; statusEl.textContent = '';
+        lockedEl.classList.add('hidden');
+        kpisEl.innerHTML = ''; tbody.innerHTML = '';
+        wrapEl.classList.add('hidden'); emptyEl.classList.add('hidden'); noteEl.textContent = '';
+        if (unlockBtn) unlockBtn.textContent = 'PIN 해제';
+
+        if (st.status === 'idle') { metaEl.textContent = 'PIN 잠금 해제 후 실전 체결 내역을 불러옵니다.'; return; }
+        if (st.status === 'loading') {
+          metaEl.textContent = '실전 체결 내역을 불러오는 중…';
+          statusEl.className = 'notice wait'; statusEl.textContent = '🔄 한투 실계좌 체결 내역 조회 중…';
+          return;
+        }
+        if (st.status === 'locked') {
+          metaEl.textContent = 'PIN 잠금 해제가 필요합니다. [PIN 해제]를 누르면 바로 다시 불러옵니다.';
+          lockedMsg.textContent = '🔒 PIN 잠금 해제 후 실전 체결·손익 내역을 불러옵니다.';
+          lockedEl.classList.remove('hidden');
+          return;
+        }
+        if (st.status === 'pin_required') {
+          metaEl.textContent = 'PIN 보안 잠금 설정이 필요합니다.';
+          lockedMsg.textContent = '🔒 ' + (st.error || 'PIN 보안 잠금을 먼저 설정해야 실전 체결 내역을 불러옵니다.');
+          lockedEl.classList.remove('hidden');
+          if (unlockBtn) unlockBtn.textContent = 'PIN 설정';
+          return;
+        }
+        if (st.status === 'error') {
+          metaEl.textContent = '실전 체결 내역을 불러오지 못했습니다.';
+          statusEl.className = 'notice err'; statusEl.textContent = '⚠️ ' + (st.error || '실전 체결 내역을 불러오지 못했습니다.');
+          return;
+        }
+
+        var items = Array.isArray(st.items) ? st.items : [];
+        var summary = st.summary || {};
+        var range = st.range || {};
+        var kis = st.kis || {};
+        var isFallback = st.source === 'audit_fallback';
+        var daysText = thNum(range.days) ? range.days : tradeHistState.liveDays;
+        var metaParts = [];
+        if (kis.modeLabel) metaParts.push('[' + kis.modeLabel + ']');
+        if (kis.maskedAccount) metaParts.push('계좌 ' + kis.maskedAccount);
+        metaParts.push('최근 ' + daysText + '일' + (range.startDate && range.endDate ? ' (' + range.startDate + ' ~ ' + range.endDate + ')' : ''));
+        if (st.checkedAt) metaParts.push('조회 ' + fmtKstFull(st.checkedAt).slice(11) + ' KST');
+        metaParts.push('읽기 전용(주문 전송 없음)');
+        metaEl.textContent = metaParts.join(' · ');
+
+        if (isFallback) {
+          statusEl.className = 'notice warn';
+          statusEl.textContent = '⚠️ ' + (st.message || 'KIS 체결 조회를 하지 못해 최근 주문 접수 감사 로그만 표시합니다.');
+        } else if (st.truncated) {
+          statusEl.className = 'notice warn';
+          statusEl.textContent = '⚠️ 체결 내역이 많아 최신 페이지까지만 표시했습니다. 조회 기간(days)을 줄여 보세요.';
+        }
+
+        var kpiCount = thNum(summary.count) ? summary.count : items.length;
+        var kpiToday = thNum(summary.todayCount) ? summary.todayCount : 0;
+        kpisEl.appendChild(thKpiItem('체결 건수 (최근 ' + daysText + '일)', kpiCount + '건'));
+        kpisEl.appendChild(thKpiItem('오늘 체결', kpiToday + '건'));
+        var est = summary.realizedPnlEstimate;
+        if (est && thNum(est.todayKrw)) {
+          kpisEl.appendChild(thKpiItem('당일 실현손익 추정', thWonText(est.todayKrw, true), est.todayKrw > 0 ? 'up' : (est.todayKrw < 0 ? 'down' : '')));
+          kpisEl.appendChild(thKpiItem('기간 실현손익 추정', thWonText(est.windowKrw, true), est.windowKrw > 0 ? 'up' : (est.windowKrw < 0 ? 'down' : '')));
+        } else {
+          kpisEl.appendChild(thKpiItem('당일 실현손익 추정', isFallback ? '체결 확인 불가' : '-'));
+          kpisEl.appendChild(thKpiItem('기간 실현손익 추정', isFallback ? '체결 확인 불가' : '-'));
+        }
+        kpisEl.appendChild(thKpiItem('매수 / 매도', (thNum(summary.buyCount) ? summary.buyCount : 0) + ' / ' + (thNum(summary.sellCount) ? summary.sellCount : 0)));
+        kpisEl.appendChild(thKpiItem('체결 금액 합계', thNum(summary.totalFilledAmountKrw) ? thWonText(summary.totalFilledAmountKrw, false) : '-'));
+
+        if (!items.length) {
+          emptyEl.textContent = isFallback
+            ? '최근 ' + daysText + '일간 주문 접수 감사 로그 기록이 없습니다 — ' + (st.message || 'KIS 체결 조회 실패')
+            : (st.message || ('최근 ' + daysText + '일간 체결 내역이 없습니다.'));
+          emptyEl.classList.remove('hidden');
+          noteEl.textContent = isFallback ? 'KIS 체결 조회가 복구되면 실제 체결 내역이 여기에 표시됩니다.' : '';
+          return;
+        }
+
+        items.forEach(function (it) {
+          if (!it || typeof it !== 'object') return;
+          var tr = document.createElement('tr');
+
+          var nameBox = h('span', 'th-name', String(it.name || it.code || '종목'));
+          var nameCell = document.createElement('span');
+          nameCell.appendChild(nameBox);
+          nameCell.appendChild(h('span', 'th-cell-sub', String(it.code || '')));
+          tr.appendChild(thTd('종목', nameCell));
+
+          var sideSpan = h('span', 'th-side ' + (it.side === 'BUY' ? 'buy' : (it.side === 'SELL' ? 'sell' : 'etc')),
+            it.side === 'BUY' ? '매수' : (it.side === 'SELL' ? '매도' : (it.sideLabel || '기타')));
+          var sideBox = document.createElement('span');
+          sideBox.appendChild(sideSpan);
+          if (it.status && it.status !== 'FILLED') {
+            sideBox.appendChild(h('span', 'th-cell-sub', TH_STATUS_LABEL[it.status] || String(it.status)));
+          }
+          tr.appendChild(thTd('구분', sideBox));
+
+          var qtyText = thNum(it.filledQty) ? (it.filledQty.toLocaleString('ko-KR') + '주') : '-';
+          if (thNum(it.orderQty) && thNum(it.filledQty) && it.orderQty !== it.filledQty) qtyText += ' / 주문 ' + it.orderQty.toLocaleString('ko-KR') + '주';
+          else if (thNum(it.orderQty) && !thNum(it.filledQty)) qtyText = it.orderQty.toLocaleString('ko-KR') + '주 (주문)';
+          tr.appendChild(thTd('수량', qtyText));
+
+          tr.appendChild(thTd('체결가', thNum(it.avgPrice) && it.avgPrice > 0 ? fmtPrice(it.avgPrice, 'KR') : '-'));
+          tr.appendChild(thTd('체결금액', thNum(it.filledAmountKrw) ? thWonText(it.filledAmountKrw, false) : '-'));
+          var when = it.orderedAtKst ? String(it.orderedAtKst) : '';
+          tr.appendChild(thTd('체결시각', when ? when.slice(5) : '-'));
+          tr.appendChild(thTd('주문번호', it.orderNoMasked || '-'));
+          tbody.appendChild(tr);
+        });
+        wrapEl.classList.remove('hidden');
+        if (isFallback) {
+          noteEl.textContent = 'KIS 체결 조회 실패 폴백: 감사 로그의 주문 접수 기록(체결 확정 아님)만 표시합니다.';
+        } else if (est && est.note) {
+          noteEl.textContent = '실현손익은 ' + est.note + (est.unknownBasisQty ? (' · 매수 근거 없는 매도 ' + est.unknownBasisQty + '주 제외') : '');
+        }
+      }
+
+      function refreshTradeHistLive(force) {
+        var st = tradeHistState.live;
+        if (!force && st.status === 'loading') return Promise.resolve();
+        var seq = ++st.requestSeq;
+        st.status = 'loading'; st.error = '';
+        renderTradeHistLive();
+        return safeFetch(EXTRACTOR_URL + '/api/auto-trade/history?days=' + encodeURIComponent(tradeHistState.liveDays), { cache: 'no-store' })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (data) {
+              if (seq !== st.requestSeq) return;
+              if (r.status === 401) {
+                st.status = 'locked'; st.items = []; st.summary = null;
+                st.error = 'PIN 잠금 해제 후 실전 체결·손익 내역을 불러옵니다.';
+                renderTradeHistLive(); return;
+              }
+              if (r.status === 428) {
+                st.status = 'pin_required'; st.items = []; st.summary = null;
+                st.error = (data && data.message) ? String(data.message) : 'PIN 보안 잠금을 먼저 설정해 주세요.';
+                renderTradeHistLive(); return;
+              }
+              if (!r.ok || !data || !data.ok || !Array.isArray(data.items)) {
+                st.status = 'error'; st.items = []; st.summary = null;
+                st.error = (data && data.message) ? String(data.message) : '실전 체결 내역을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+                renderTradeHistLive(); return;
+              }
+              st.status = 'ready';
+              st.items = data.items;
+              st.summary = data.summary || null;
+              st.kis = data.kis || null;
+              st.source = data.source || '';
+              st.reason = data.reason || '';
+              st.message = data.message || '';
+              st.range = data.range || null;
+              st.truncated = data.truncated === true;
+              st.checkedAt = data.checkedAt || '';
+              st.error = '';
+              renderTradeHistLive();
+            });
+          })
+          .catch(function () {
+            if (seq !== st.requestSeq) return;
+            st.status = 'error'; st.items = []; st.summary = null;
+            st.error = '실전 체결 내역을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+            renderTradeHistLive();
+          });
+      }
+
+      function renderTradeHistPaper() {
+        var st = tradeHistState.paper;
+        var statusEl = $('thPaperStatus'), lockedEl = $('thPaperLocked'), lockedMsg = $('thPaperLockedMsg');
+        var metaEl = $('thPaperMeta'), gateEl = $('thPaperGate'), wrapEl = $('thPaperListWrap'), tbody = $('thPaperTbody');
+        var emptyEl = $('thPaperEmpty'), noteEl = $('thPaperNote'), unlockBtn = $('btnThPaperUnlock');
+        if (!statusEl || !metaEl || !gateEl || !wrapEl || !tbody) return;
+        statusEl.className = 'notice hidden'; statusEl.textContent = '';
+        lockedEl.classList.add('hidden');
+        gateEl.innerHTML = ''; tbody.innerHTML = '';
+        wrapEl.classList.add('hidden'); emptyEl.classList.add('hidden'); noteEl.textContent = '';
+        if (unlockBtn) unlockBtn.textContent = 'PIN 해제';
+
+        if (st.status === 'idle') { metaEl.textContent = 'PIN 잠금 해제 후 페이퍼 캔들 검증 현황을 불러옵니다.'; return; }
+        if (st.status === 'loading') {
+          metaEl.textContent = '페이퍼 캔들 검증 현황을 불러오는 중…';
+          statusEl.className = 'notice wait'; statusEl.textContent = '🔄 페이퍼 캔들 검증 현황 조회 중…';
+          return;
+        }
+        if (st.status === 'locked') {
+          metaEl.textContent = 'PIN 잠금 해제가 필요합니다. [PIN 해제]를 누르면 바로 다시 불러옵니다.';
+          lockedMsg.textContent = '🔒 PIN 잠금 해제 후 페이퍼 캔들 검증 현황을 불러옵니다.';
+          lockedEl.classList.remove('hidden'); return;
+        }
+        if (st.status === 'pin_required') {
+          metaEl.textContent = 'PIN 보안 잠금 설정이 필요합니다.';
+          lockedMsg.textContent = '🔒 ' + (st.error || 'PIN 보안 잠금을 먼저 설정해야 페이퍼 캔들 검증 현황을 불러옵니다.');
+          lockedEl.classList.remove('hidden');
+          if (unlockBtn) unlockBtn.textContent = 'PIN 설정';
+          return;
+        }
+        if (st.status === 'error') {
+          metaEl.textContent = '페이퍼 캔들 검증 현황을 불러오지 못했습니다.';
+          statusEl.className = 'notice err'; statusEl.textContent = '⚠️ ' + (st.error || '페이퍼 캔들 검증 현황을 불러오지 못했습니다.');
+          return;
+        }
+
+        var d = st.data || {};
+        var gate = d.gate || {};
+        var today = d.today || {};
+        var stats = d.stats || {};
+        var metaParts = ['페이퍼 캔들 전용 가상 원장(실계좌·실주문 무관)'];
+        if (d.nowKst) metaParts.push('기준 ' + String(d.nowKst).slice(5));
+        if (thNum(d.ledgerDays)) metaParts.push('원장 ' + d.ledgerDays + '일');
+        if (d.lastTick && d.lastTick.atKst) metaParts.push('마지막 틱 ' + String(d.lastTick.atKst).slice(5));
+        else metaParts.push('아직 틱 기록 없음 — 평일 09:00~15:59 자동 수집');
+        metaEl.textContent = metaParts.join(' · ');
+
+        var gTrades = thNum(gate.trades) ? gate.trades : 0, gTradesT = thNum(gate.tradesTarget) ? gate.tradesTarget : 30;
+        var gDays = thNum(gate.entryDays) ? gate.entryDays : 0, gDaysT = thNum(gate.entryDaysTarget) ? gate.entryDaysTarget : 10;
+        var gObs = thNum(gate.observationDays) ? gate.observationDays : 0, gObsT = thNum(gate.observationDaysTarget) ? gate.observationDaysTarget : 28;
+        var progressLabel = gate.progressLabel ? String(gate.progressLabel)
+          : (gTrades + '/' + gTradesT + '건 · ' + gDays + '/' + gDaysT + '일 · ' + gObs + '/' + gObsT + '일');
+        gateEl.appendChild(h('span', 'th-gate-chip' + (gate.status && gate.status !== 'COLLECTING' ? ' pass' : ''), '진행 게이트 ' + progressLabel));
+        if (gate.status) gateEl.appendChild(h('span', 'th-gate-chip', '상태 ' + String(gate.status)));
+        if (thNum(stats.trades)) {
+          gateEl.appendChild(h('span', 'th-gate-chip', '가상 청산 ' + stats.trades + '건' + (thNum(stats.netPnlKrw) ? ' · 순손익 ' + thWonText(stats.netPnlKrw, true) : '')));
+        }
+        if (today && Array.isArray(today.openPositions) && today.openPositions.length) {
+          gateEl.appendChild(h('span', 'th-gate-chip', '오늘 가상 보유 ' + today.openPositions.length + '건'));
+        }
+
+        var trades = (stats && Array.isArray(stats.recentTrades)) ? stats.recentTrades : [];
+        if (!trades.length) {
+          emptyEl.classList.remove('hidden');
+          noteEl.textContent = '첫 가상 틱은 평일 09:00 KST부터 수집됩니다 · 실주문 0건(가상 원장 전용)';
+          return;
+        }
+        trades.forEach(function (t) {
+          if (!t || typeof t !== 'object') return;
+          var tr = document.createElement('tr');
+
+          var nameCell = document.createElement('span');
+          nameCell.appendChild(h('span', 'th-name', String(t.name || t.code || '종목')));
+          nameCell.appendChild(h('span', 'th-cell-sub', String(t.code || '')));
+          tr.appendChild(thTd('종목', nameCell));
+
+          var reasonBox = document.createElement('span');
+          reasonBox.appendChild(h('span', 'th-side etc', String(t.exitReason || '청산')));
+          if (t.exitReason && TH_EXIT_LABEL[t.exitReason]) reasonBox.appendChild(h('span', 'th-cell-sub', TH_EXIT_LABEL[t.exitReason]));
+          tr.appendChild(thTd('청산사유', reasonBox));
+
+          tr.appendChild(thTd('수량', thNum(t.qty) ? (t.qty.toLocaleString('ko-KR') + '주') : '-'));
+          tr.appendChild(thTd('진입가', thNum(t.entryPrice) ? fmtPrice(t.entryPrice, 'KR') : '-'));
+          tr.appendChild(thTd('청산가', thNum(t.exitPrice) ? fmtPrice(t.exitPrice, 'KR') : '-'));
+
+          var net = t.netPnlKrw;
+          var netBox = document.createElement('span');
+          if (thNum(net)) {
+            netBox.className = 'th-num ' + (net > 0 ? 'up' : (net < 0 ? 'down' : ''));
+            netBox.appendChild(h('span', '', thWonText(net, true)));
+            if (thNum(t.netReturnPct)) netBox.appendChild(h('span', 'th-cell-sub', (t.netReturnPct > 0 ? '+' : '') + t.netReturnPct.toFixed(2) + '%'));
+          } else {
+            netBox.textContent = '-';
+          }
+          tr.appendChild(thTd('순손익', netBox));
+
+          var exitWhen = t.exitAtKst ? String(t.exitAtKst) : '';
+          tr.appendChild(thTd('청산시각', exitWhen ? exitWhen.slice(5) : '-'));
+          tbody.appendChild(tr);
+        });
+        wrapEl.classList.remove('hidden');
+        noteEl.textContent = '가상 체결 가정: 신호봉 종가 ± 슬리피지 0.10% + 수수료 0.015%×2 + 세금 0.18% · 실주문 0건';
+      }
+
+      function refreshTradeHistPaper(force) {
+        var st = tradeHistState.paper;
+        if (!force && st.status === 'loading') return Promise.resolve();
+        var seq = ++st.requestSeq;
+        st.status = 'loading'; st.error = '';
+        renderTradeHistPaper();
+        return safeFetch(EXTRACTOR_URL + '/api/paper-candle/status', { cache: 'no-store' })
+          .then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (data) {
+              if (seq !== st.requestSeq) return;
+              if (r.status === 401) {
+                st.status = 'locked'; st.data = null;
+                st.error = 'PIN 잠금 해제 후 페이퍼 캔들 검증 현황을 불러옵니다.';
+                renderTradeHistPaper(); return;
+              }
+              if (r.status === 428) {
+                st.status = 'pin_required'; st.data = null;
+                st.error = (data && data.message) ? String(data.message) : 'PIN 보안 잠금을 먼저 설정해 주세요.';
+                renderTradeHistPaper(); return;
+              }
+              if (!r.ok || !data || !data.ok) {
+                st.status = 'error'; st.data = null;
+                st.error = (data && data.message) ? String(data.message) : '페이퍼 캔들 검증 현황을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.';
+                renderTradeHistPaper(); return;
+              }
+              st.status = 'ready'; st.data = data; st.error = ''; st.loadedAt = data.updatedAt || '';
+              renderTradeHistPaper();
+            });
+          })
+          .catch(function () {
+            if (seq !== st.requestSeq) return;
+            st.status = 'error'; st.data = null;
+            st.error = '페이퍼 캔들 검증 현황을 불러오지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+            renderTradeHistPaper();
+          });
+      }
+
+      function setTradeHistTab(tab) {
+        var t = tab === 'paper' ? 'paper' : 'live';
+        tradeHistState.tab = t;
+        var liveBtn = $('thSegLive'), paperBtn = $('thSegPaper');
+        var livePanel = $('thLivePanel'), paperPanel = $('thPaperPanel');
+        if (liveBtn) { liveBtn.classList.toggle('active', t === 'live'); liveBtn.setAttribute('aria-selected', t === 'live' ? 'true' : 'false'); }
+        if (paperBtn) { paperBtn.classList.toggle('active', t === 'paper'); paperBtn.setAttribute('aria-selected', t === 'paper' ? 'true' : 'false'); }
+        if (livePanel) livePanel.classList.toggle('hidden', t !== 'live');
+        if (paperPanel) paperPanel.classList.toggle('hidden', t !== 'paper');
+        if (t === 'paper' && tradeHistState.paper.status === 'idle') refreshTradeHistPaper(false);
+      }
+
+      function refreshTradeHistory(force) {
+        refreshTradeHistLive(force);
+        if (tradeHistState.tab === 'paper' || tradeHistState.paper.status !== 'idle') refreshTradeHistPaper(force);
+      }
+
+      function openTradeHistPinModal() {
+        if (window.__ytSecurity && typeof window.__ytSecurity.openModal === 'function') {
+          window.__ytSecurity.openModal((tradeHistState.tab === 'paper' && tradeHistState.paper.status === 'pin_required')
+            || (tradeHistState.tab === 'live' && tradeHistState.live.status === 'pin_required') ? 'setup' : 'unlock');
+        } else {
+          setNotice(tradeHistState.tab === 'paper' ? 'thPaperStatus' : 'thLiveStatus', 'warn', 'PIN 잠금 해제 창을 열 수 없습니다. 상단 [보안 설정] 버튼을 눌러 주세요.');
+        }
+      }
+
       function addPortfolioHolding() {
         var q = String($('pfQuery') ? $('pfQuery').value : '').trim();
         var avg = Number($('pfAvgPrice') ? $('pfAvgPrice').value : 0);
@@ -11123,7 +11700,9 @@
       window.__ytKisBridge = {
         refreshBalance: function () { try { refreshKisBalance(true); } catch (e) {} },
         /* [v22.14] PIN 잠금 해제 직후 한투 실계좌 보유종목 자동 재조회 */
-        refreshLivePositions: function () { try { refreshKisLivePositions(true); } catch (e) {} }
+        refreshLivePositions: function () { try { refreshKisLivePositions(true); } catch (e) {} },
+        /* [v22.17] PIN 잠금 해제 직후 📜 체결·손익 내역(실전·페이퍼 캔들) 자동 재조회 */
+        refreshTradeHistory: function () { try { refreshTradeHistory(true); } catch (e) {} }
       };
 
       /* [v22.6] 알림 결과 항목 → 이동 대상 바텀시트용 안전 브릿지 (기존 상태·모달 로직 무변경) */
@@ -11561,6 +12140,16 @@
           }
         });
         refreshKisLivePositions(false);
+
+        /* [v22.17] 📜 체결·손익 내역 — 세그먼트 · 새로고침 · PIN 해제 · 앱 시작 자동 조회 */
+        renderTradeHistLive();
+        renderTradeHistPaper();
+        if ($('thSegLive')) $('thSegLive').addEventListener('click', function () { setTradeHistTab('live'); });
+        if ($('thSegPaper')) $('thSegPaper').addEventListener('click', function () { setTradeHistTab('paper'); });
+        if ($('btnTradeHistoryRefresh')) $('btnTradeHistoryRefresh').addEventListener('click', function () { refreshTradeHistory(true); });
+        if ($('btnThLiveUnlock')) $('btnThLiveUnlock').addEventListener('click', openTradeHistPinModal);
+        if ($('btnThPaperUnlock')) $('btnThPaperUnlock').addEventListener('click', openTradeHistPinModal);
+        refreshTradeHistLive(false);
 
         if ($('pfAddBtn')) $('pfAddBtn').addEventListener('click', addPortfolioHolding);
         /* [v22.7] 보유종목 정밀 재분석 결과 모달 제어 */
