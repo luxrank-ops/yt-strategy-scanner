@@ -1337,6 +1337,394 @@ export async function handleKisPositions(request, env, jsonResponse) {
   });
 }
 
+// ==========================================
+// [v22.17] 📜 체결·손익 내역 — KIS 국내주식 주문체결조회(읽기 전용)
+//  · GET /api/auto-trade/history?days=30 — PIN requirePinEnabled fail-closed(428/401)
+//  · KIS 일별 주문·체결 조회: /uapi/domestic-stock/v1/trading/inquire-daily-ccld
+//    실전 TTTC8001R / 모의 VTTC8001R — 조회 GET 만, 주문 전송 경로 0줄.
+//  · KIS 실패·미연동·빈 응답에도 500 대신 구조화 JSON(ok:true, source:'kis'|'audit_fallback')
+//    — 감사 로그(trade_audit_log)의 주문 접수 기록만 폴백으로 보여 주고 사유를 그대로 노출한다.
+//  · 주문번호(odno)는 마스킹해서만 노출. 키·계좌 원문 없음.
+// ==========================================
+const KIS_HISTORY_MAX_PAGES = 5;
+const KIS_HISTORY_DEFAULT_DAYS = 30;
+const KIS_HISTORY_MAX_DAYS = 90;
+
+/** [v22.17] KST 기준 YYYYMMDD */
+function kstYmdCompact(ms) {
+  const kst = new Date(ms + 9 * 3600 * 1000);
+  return `${kst.getUTCFullYear()}${String(kst.getUTCMonth() + 1).padStart(2, '0')}${String(kst.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** [v22.17] KST 기준 YYYY-MM-DD */
+function kstIsoDate(ms) {
+  const k = kstYmdCompact(ms);
+  return `${k.slice(0, 4)}-${k.slice(4, 6)}-${k.slice(6, 8)}`;
+}
+
+/** [v22.17] 주문번호 마스킹 — 앞 2자리·끝 2자리만 남기고 가운데를 가린다. */
+export function maskKisOrderNo(odno) {
+  const s = String(odno ?? '').trim();
+  if (!s) return '';
+  if (s.length <= 4) return '*'.repeat(s.length);
+  return s.slice(0, 2) + '*'.repeat(Math.max(1, s.length - 4)) + s.slice(-2);
+}
+
+function kisHistorySide(cd, name) {
+  const c = String(cd || '').trim();
+  if (c === '01') return 'SELL';
+  if (c === '02') return 'BUY';
+  const n = String(name || '');
+  if (n.includes('매도')) return 'SELL';
+  if (n.includes('매수')) return 'BUY';
+  return 'UNKNOWN';
+}
+
+/** [v22.17] ord_dt(YYYYMMDD) + ord_tmd(HHMMSS) → "YYYY-MM-DD HH:MM:SS" (KST). 형식 오류면 null. */
+function kisHistoryTime(ordDt, ordTmd) {
+  const d = String(ordDt || '').replace(/[^0-9]/g, '');
+  const t = String(ordTmd || '').replace(/[^0-9]/g, '').padStart(6, '0').slice(0, 6);
+  if (!/^\d{8}$/.test(d)) return null;
+  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)} ${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6)}`;
+}
+
+/**
+ * [v22.17] KIS inquire-daily-ccld output1 → 정규화 체결 항목(체결수량 > 0 만).
+ *  · 계좌·키·원문 주문번호는 포함하지 않는다(주문번호는 마스킹).
+ *  · 평균체결가(avg_prvs)가 비어 있으면 총체결금액/총체결수량으로 계산한다.
+ */
+export function parseKisOrderHistory(data) {
+  const rows = Array.isArray(data?.output1) ? data.output1 : [];
+  const seen = new Set();
+  const items = [];
+  for (const r of rows) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) continue;
+    const code = String(r.pdno || '').trim();
+    if (!code) continue;
+    const filledQty = parseKisNonNegInt(r.tot_ccld_qty) ?? 0;
+    if (filledQty <= 0) continue;
+    const ordDt = String(r.ord_dt || '').replace(/[^0-9]/g, '');
+    const ordTmd = String(r.ord_tmd || '').replace(/[^0-9]/g, '');
+    const key = `${ordDt}|${r.ord_gno_brno || ''}|${r.odno || ''}|${code}|${r.sll_buy_dvsn_cd || ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const orderQty = parseKisNonNegInt(r.ord_qty);
+    const orderPriceRaw = kisAmount(r.ord_unpr);
+    const avgRaw = kisAmount(r.avg_prvs);
+    const amountRaw = kisAmount(r.tot_ccld_amt);
+    const avgPrice = (avgRaw !== null && avgRaw > 0)
+      ? avgRaw
+      : ((amountRaw !== null && amountRaw > 0) ? Math.round((amountRaw / filledQty) * 100) / 100 : null);
+    const canceled = String(r.cncl_yn || '').trim().toUpperCase() === 'Y';
+    const side = kisHistorySide(r.sll_buy_dvsn_cd, r.sll_buy_dvsn_cd_name);
+    let status = 'FILLED';
+    if (orderQty !== null && filledQty < orderQty) status = canceled ? 'PARTIAL_CANCELED' : 'PARTIAL';
+    items.push({
+      ordDt,
+      ordTmd,
+      orderedAtKst: kisHistoryTime(ordDt, ordTmd),
+      code,
+      name: String(r.prdt_name || code).slice(0, 50),
+      side,
+      sideLabel: String(r.sll_buy_dvsn_cd_name || (side === 'SELL' ? '매도' : side === 'BUY' ? '매수' : '')).slice(0, 20),
+      orderQty,
+      filledQty,
+      orderPrice: orderPriceRaw !== null && orderPriceRaw > 0 ? orderPriceRaw : null,
+      avgPrice,
+      filledAmountKrw: amountRaw !== null ? Math.round(amountRaw) : null,
+      remainingQty: parseKisNonNegInt(r.rmn_qty),
+      canceled,
+      canceledQty: parseKisNonNegInt(r.cncl_cfrm_qty),
+      status,
+      orderNoMasked: maskKisOrderNo(r.odno),
+      source: 'kis',
+    });
+  }
+  items.sort((a, b) => `${b.ordDt}${b.ordTmd}`.localeCompare(`${a.ordDt}${a.ordTmd}`));
+  return items;
+}
+
+/**
+ * [v22.17] 실현손익 추정 — 조회 기간 안의 체결을 시간순으로 훑어 종목별 가중평균 매수원가 기준으로 매도 손익을 합산한다.
+ *  · 수수료·세금 미반영(추정치). 매수 근거가 없는 매도 수량은 unknownBasisQty 로 따로 센다.
+ */
+export function estimateRealizedPnl(items, todayDt) {
+  const sorted = (Array.isArray(items) ? items : []).filter((x) => x && typeof x === 'object')
+    .sort((a, b) => `${a.ordDt}${a.ordTmd}`.localeCompare(`${b.ordDt}${b.ordTmd}`));
+  const book = new Map();
+  let windowKrw = 0, todayKrw = 0, unknownBasisQty = 0, basisSellQty = 0;
+  for (const it of sorted) {
+    const qty = Number(it.filledQty) || 0;
+    if (qty <= 0) continue;
+    const price = Number(it.avgPrice);
+    const amount = Number(it.filledAmountKrw);
+    const px = Number.isFinite(price) && price > 0 ? price : (Number.isFinite(amount) && amount > 0 ? amount / qty : null);
+    const b = book.get(it.code) || { qty: 0, cost: 0 };
+    if (it.side === 'BUY' && px !== null) {
+      b.qty += qty;
+      b.cost += px * qty;
+      book.set(it.code, b);
+    } else if (it.side === 'SELL') {
+      const matched = Math.min(qty, b.qty);
+      if (matched > 0 && px !== null && b.cost > 0) {
+        const basis = b.cost / b.qty;
+        const pnl = (px - basis) * matched;
+        windowKrw += pnl;
+        if (todayDt && it.ordDt === todayDt) todayKrw += pnl;
+        basisSellQty += matched;
+        b.cost -= basis * matched;
+        b.qty -= matched;
+        book.set(it.code, b);
+      }
+      if (qty - matched > 0) unknownBasisQty += qty - matched;
+    }
+  }
+  return {
+    todayKrw: Math.round(todayKrw),
+    windowKrw: Math.round(windowKrw),
+    basisSellQty,
+    unknownBasisQty,
+    excludesFeesTaxes: true,
+    basis: 'weighted_avg_buy_cost',
+    note: '조회 기간 내 체결의 가중평균 매수원가 기준 추정치 · 수수료·세금 미반영',
+  };
+}
+
+/** [v22.17] 체결 목록 요약 KPI (source 가 audit_fallback 이면 실현손익 추정은 null). */
+export function summarizeOrderHistory(items, todayDt, source = 'kis') {
+  const list = Array.isArray(items) ? items : [];
+  let buyCount = 0, sellCount = 0, todayCount = 0, totalFilledAmountKrw = 0, todayFilledAmountKrw = 0;
+  for (const it of list) {
+    if (!it || typeof it !== 'object') continue;
+    if (it.side === 'BUY') buyCount += 1;
+    else if (it.side === 'SELL') sellCount += 1;
+    const isToday = Boolean(todayDt && it.ordDt === todayDt);
+    if (isToday) todayCount += 1;
+    const amt = Number(it.filledAmountKrw);
+    if (Number.isFinite(amt)) {
+      totalFilledAmountKrw += amt;
+      if (isToday) todayFilledAmountKrw += amt;
+    }
+  }
+  return {
+    count: list.length,
+    todayCount,
+    buyCount,
+    sellCount,
+    totalFilledAmountKrw: Math.round(totalFilledAmountKrw),
+    todayFilledAmountKrw: Math.round(todayFilledAmountKrw),
+    realizedPnlEstimate: source === 'kis' ? estimateRealizedPnl(list, todayDt) : null,
+  };
+}
+
+const KIS_HISTORY_AUDIT_TYPES = new Set(['KIS_ORDER', 'ORDER_SELL_SUBMITTED']);
+
+/**
+ * [v22.17] KIS 조회 실패 시 폴백 — trade_audit_log 의 '주문 접수' 기록만 체결 내역 모양으로 변환한다.
+ *  · 체결 확정이 아님을 status 'ORDER_ACCEPTED' 로 구분한다.
+ */
+export function mapAuditLogToHistoryItems(logs, startIsoDate = null, endIsoDate = null) {
+  const list = Array.isArray(logs) ? logs : [];
+  const out = [];
+  for (const e of list) {
+    if (!e || typeof e !== 'object') continue;
+    if (!KIS_HISTORY_AUDIT_TYPES.has(String(e.type || ''))) continue;
+    const ms = Date.parse(String(e.ts || ''));
+    if (!Number.isFinite(ms)) continue;
+    const day = kstIsoDate(ms);
+    if (startIsoDate && day < startIsoDate) continue;
+    if (endIsoDate && day > endIsoDate) continue;
+    const message = String(e.message || '');
+    // 원문 주문번호가 메시지에 섞여 있어도 마스킹해서만 노출한다.
+    const safeMessage = message.replace(/(주문번호\s*)([0-9A-Za-z-]{4,})/g, (_, prefix, no) => prefix + maskKisOrderNo(no));
+    const m = message.match(/^✅ \[KIS (실전|모의) (매도 )?주문 접수\] (.+?)\(([^()]+)\) ([\d,.]+)주(?: @ ([\d,]+)원| (시장가))?(?: \(주문번호 ([^)]+)\))?/);
+    const side = m ? (m[2] ? 'SELL' : 'BUY') : (e.type === 'ORDER_SELL_SUBMITTED' ? 'SELL' : 'BUY');
+    const timeKst = kstHhmm(ms) + ':' + String(new Date(ms + 9 * 3600 * 1000).getUTCSeconds()).padStart(2, '0');
+    out.push({
+      ordDt: day.replace(/-/g, ''),
+      ordTmd: timeKst.replace(/:/g, ''),
+      orderedAtKst: `${day} ${timeKst}`,
+      code: m ? String(m[4]).trim() : '',
+      name: m ? String(m[3]).trim().slice(0, 50) : (side === 'SELL' ? '매도 주문' : '매수 주문'),
+      side,
+      sideLabel: side === 'SELL' ? '매도' : '매수',
+      orderQty: m ? (parseKisNonNegInt(m[5]) ?? null) : null,
+      filledQty: null,
+      orderPrice: m && m[6] ? (kisAmount(m[6]) ?? null) : null,
+      avgPrice: null,
+      filledAmountKrw: null,
+      remainingQty: null,
+      canceled: false,
+      canceledQty: null,
+      status: 'ORDER_ACCEPTED',
+      orderNoMasked: m && m[8] ? maskKisOrderNo(m[8]) : '',
+      source: 'audit',
+      summary: safeMessage.slice(0, 160),
+    });
+  }
+  out.sort((a, b) => `${b.ordDt}${b.ordTmd}`.localeCompare(`${a.ordDt}${a.ordTmd}`));
+  return out;
+}
+
+/** [v22.17] KIS 일별 주문체결조회 1페이지 (읽기 GET 전용) */
+async function fetchKisOrderHistoryPage(creds, isLive, token, params) {
+  const base = isLive ? 'https://openapi.koreainvestment.com:9443' : 'https://openapivts.koreainvestment.com:29443';
+  const url = new URL('/uapi/domestic-stock/v1/trading/inquire-daily-ccld', base);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, String(value)));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json; charset=utf-8',
+        authorization: `Bearer ${token}`,
+        appkey: creds.appKey,
+        appsecret: creds.appSecret,
+        tr_id: isLive ? 'TTTC8001R' : 'VTTC8001R',
+        custtype: 'P',
+      },
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || String(data.rt_cd) !== '0') {
+      const detail = data ? String(data.msg1 || data.msg_cd || '').slice(0, 80) : '';
+      return { ok: false, error: 'kis_history_unavailable', detail };
+    }
+    const trCont = String(res.headers.get('tr_cont') || '').trim().toUpperCase();
+    return { ok: true, data, trCont };
+  } catch {
+    return { ok: false, error: 'kis_history_unavailable', detail: '' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** [v22.17] KIS 일별 주문체결조회 전체 페이지(연속조회 tr_cont='M') — 최대 KIS_HISTORY_MAX_PAGES 페이지. */
+async function loadKisOrderHistory(creds, isLive, token, account, startDt, endDt) {
+  const baseParams = {
+    CANO: account.cano,
+    ACNT_PRDT_CD: account.product,
+    INQR_STRT_DT: startDt,
+    INQR_END_DT: endDt,
+    SLL_BUY_DVSN_CD: '00',
+    INQR_DVSN: '00',
+    PDNO: '',
+    CCLD_DVSN: '01',
+    ORD_GNO_BRNO: '',
+    ODNO: '',
+    INQR_DVSN_3: '00',
+    INQR_DVSN_1: '',
+  };
+  let fk = '';
+  let nk = '';
+  const rows = [];
+  for (let page = 0; page < KIS_HISTORY_MAX_PAGES; page += 1) {
+    const res = await fetchKisOrderHistoryPage(creds, isLive, token, { ...baseParams, CTX_AREA_FK100: fk, CTX_AREA_NK100: nk });
+    if (!res.ok) return res;
+    if (!Array.isArray(res.data.output1)) return { ok: false, error: 'kis_history_unavailable', detail: '' };
+    rows.push(...res.data.output1);
+    if (res.trCont !== 'M') return { ok: true, rows, truncated: false };
+    const nextFk = String(res.data.ctx_area_fk100 ?? '').trim();
+    const nextNk = String(res.data.ctx_area_nk100 ?? '').trim();
+    if ((!nextFk && !nextNk) || (nextFk === fk && nextNk === nk)) return { ok: true, rows, truncated: true };
+    fk = nextFk;
+    nk = nextNk;
+  }
+  return { ok: true, rows, truncated: true };
+}
+
+/**
+ * [v22.17] GET /api/auto-trade/history?days=30 — KIS 국내주식 체결 내역(읽기 전용) + 실현손익 추정.
+ *  · PIN 미설정 428 · 무토큰 401 (requirePinEnabled fail-closed) · days 1~90 검증 400
+ *  · KIS를 못 쓰는 상황(미연동·자격증명 없음·토큰 실패·조회 실패)에도 500 대신
+ *    ok:true, source:'audit_fallback', items:[감사 로그 주문 접수], reason·message 로 사유를 투명하게 반환한다.
+ *  · 주문 전송 경로 없음(GET 조회만).
+ */
+export async function handleKisOrderHistory(request, env, jsonResponse) {
+  const url = new URL(request.url);
+  const daysRaw = url.searchParams.get('days');
+  let days = KIS_HISTORY_DEFAULT_DAYS;
+  if (daysRaw !== null && String(daysRaw).trim() !== '') {
+    const trimmed = String(daysRaw).trim();
+    const n = /^\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+    if (!Number.isSafeInteger(n) || n < 1 || n > KIS_HISTORY_MAX_DAYS) {
+      return jsonResponse({ ok: false, error: 'invalid_days', message: `days 는 1~${KIS_HISTORY_MAX_DAYS} 사이의 정수여야 합니다.` }, 400);
+    }
+    days = n;
+  }
+  // PIN 미설정 428 · PIN 활성 무토큰 401 (fail-closed)
+  const pinDenied = await requirePinEnabled(env, jsonResponse, request);
+  if (pinDenied) return pinDenied;
+
+  const nowMs = Date.now();
+  const startMs = nowMs - (days - 1) * 24 * 3600 * 1000;
+  const startDt = kstYmdCompact(startMs);
+  const endDt = kstYmdCompact(nowMs);
+  const todayDt = endDt;
+  const range = {
+    days,
+    startDate: kstIsoDate(startMs),
+    endDate: kstIsoDate(nowMs),
+    startDt,
+    endDt,
+    kstNow: kstHhmm(nowMs),
+    timezone: 'Asia/Seoul',
+  };
+  const modeOverride = await kvGet(env, 'kis_mode_override', null);
+  const kis = getKisConfigStatus(env, modeOverride);
+  const checkedAt = new Date(nowMs).toISOString();
+
+  const respondAuditFallback = async (reason, message) => {
+    const logs = await kvGet(env, 'trade_audit_log', []);
+    const items = mapAuditLogToHistoryItems(logs, range.startDate, range.endDate);
+    return jsonResponse({
+      ok: true,
+      kis,
+      source: 'audit_fallback',
+      reason,
+      message,
+      range,
+      items,
+      summary: summarizeOrderHistory(items, todayDt, 'audit_fallback'),
+      checkedAt,
+    });
+  };
+
+  if (kis.mode === 'simulation') {
+    return respondAuditFallback('kis_not_configured', '한투(KIS) 계좌가 연결되어 있지 않아 최근 주문 접수 감사 로그만 표시합니다.');
+  }
+  const creds = resolveKisCredentials(env, kis.mode);
+  if (!creds.hasCredentials) {
+    return respondAuditFallback(kis.mode === 'live' ? 'live_credentials_missing' : 'paper_credentials_missing', 'KIS 자격증명이 없어 최근 주문 접수 감사 로그만 표시합니다.');
+  }
+  const account = kisAccountParts(creds.accountNo);
+  if (!account) return respondAuditFallback('kis_account_invalid', 'KIS 계좌번호 형식을 확인해 주세요.');
+  const isLive = kis.mode === 'live';
+  let token;
+  try { token = await getKisAccessToken(env, isLive); }
+  catch { return respondAuditFallback('kis_token_unavailable', 'KIS 인증 토큰 발급에 실패해 최근 주문 접수 감사 로그만 표시합니다. 잠시 후 다시 시도해 주세요.'); }
+  const hist = await loadKisOrderHistory(creds, isLive, token, account, startDt, endDt);
+  if (!hist.ok) {
+    const detail = hist.detail ? ` (${String(hist.detail).slice(0, 80)})` : '';
+    return respondAuditFallback(hist.error || 'kis_history_unavailable', `KIS 체결 내역 조회에 실패해 최근 주문 접수 감사 로그만 표시합니다${detail}. 잠시 후 다시 시도해 주세요.`);
+  }
+  const items = parseKisOrderHistory({ output1: hist.rows });
+  const summary = summarizeOrderHistory(items, todayDt, 'kis');
+  return jsonResponse({
+    ok: true,
+    kis,
+    source: 'kis',
+    reason: null,
+    message: items.length ? null : '조회 기간 내 체결 내역이 없습니다.',
+    range,
+    items,
+    summary,
+    truncated: hist.truncated === true,
+    checkedAt,
+  });
+}
+
 /**
  * [v22.14] POST /api/auto-trade/sell — 국내주식 KIS 매도 주문 (실전 TTTC0801U / 모의 VTTC0801U).
  *  · 필수 가드: 킬스위치(423) / PIN·JWT(401·428) / 모드별 자격증명 / 입력 검증(수량·orderType·지정가 호가단위·dryRun 타입) /
