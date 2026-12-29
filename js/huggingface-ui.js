@@ -25,26 +25,99 @@
     el.textContent = msg;
   }
 
+  /* ── [v22.13] HF 호출 공통 타임아웃(8초) + 실패 문구 헬퍼 ──
+     응답이 없거나 실패해도 'Hugging Face 연동 상태 확인 중…'에서 영원히 멈추지 않도록
+     모든 HF fetch를 8초 안에 끊고, #hfConfigSummary 등에 실제 이유를 표시한다. */
+  var HF_FETCH_TIMEOUT_MS = 8000;
+
+  function hfFetch(url, opts) {
+    var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+    var timer = null;
+    var options = {};
+    if (opts) Object.keys(opts).forEach(function (k) { options[k] = opts[k]; });
+    if (ctrl) options.signal = ctrl.signal;
+    var timeoutPromise = new Promise(function (_, reject) {
+      timer = setTimeout(function () {
+        try { if (ctrl) ctrl.abort(); } catch (e) {}
+        var te = new Error('응답 시간 초과(' + (HF_FETCH_TIMEOUT_MS / 1000) + '초)');
+        te.code = 'hf_timeout';
+        reject(te);
+      }, HF_FETCH_TIMEOUT_MS);
+    });
+    var fetchPromise = window.fetch(url, options).catch(function () {
+      var ne = new Error('네트워크 연결 실패');
+      ne.code = 'hf_network';
+      throw ne;
+    });
+    return Promise.race([fetchPromise, timeoutPromise]).then(function (res) {
+      clearTimeout(timer);
+      return res;
+    }, function (err) {
+      clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function hfFetchJson(url, opts) {
+    return hfFetch(url, opts).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (d) {
+        return { ok: r.ok, status: r.status, data: d };
+      });
+    });
+  }
+
+  function hfErrText(err) {
+    if (!err) return '알 수 없는 오류';
+    if (err.code === 'hf_timeout') return 'HF 서버 응답 시간 초과(' + (HF_FETCH_TIMEOUT_MS / 1000) + '초)';
+    if (err.code === 'hf_network') return 'HF 서버에 연결하지 못했습니다(네트워크 오류)';
+    return err.message || String(err);
+  }
+
+  function setHfConfigSummary(msg, isErr) {
+    var box = $('hfConfigSummary');
+    if (!box) return;
+    box.className = isErr ? 'notice err' : 'd-v3-box';
+    box.textContent = msg;
+  }
+
   /* ── 0. 상단 [🤗 HF AI] 설정 모달 ── */
+  var hfConfigReqSeq = 0;
   function refreshHfConfig() {
-    window.fetch(EXTRACTOR_API + '/api/hf/config', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d || !d.ok) return;
+    var seq = ++hfConfigReqSeq;
+    var box0 = $('hfConfigSummary');
+    if (box0) { box0.className = 'd-v3-box'; box0.textContent = 'Hugging Face 연동 상태 확인 중…'; }
+    hfFetchJson(EXTRACTOR_API + '/api/hf/config', { cache: 'no-store' })
+      .then(function (res) {
+        if (seq !== hfConfigReqSeq) return;
+        var d = res.data;
+        if (!res.ok || !d || d.ok === false) {
+          var detail = (d && (d.message || d.error)) ? (' · ' + (d.message || d.error)) : '';
+          setHfConfigSummary(
+            '⚠️ Hugging Face 연동 상태를 확인하지 못했습니다 (HTTP ' + res.status + detail + '). 잠시 후 다시 시도하거나 아래 [저장]으로 HF_TOKEN을 다시 등록해 주세요.',
+            true
+          );
+          return;
+        }
         var lbl = $('hfNavLabel');
         var btn = $('btnHfConfig');
         if (lbl && btn) {
           lbl.textContent = d.configured ? 'HF AI ON' : 'HF AI';
           btn.classList.toggle('ok', Boolean(d.configured));
         }
-        var box = $('hfConfigSummary');
-        if (box) {
-          box.textContent = d.configured
+        setHfConfigSummary(
+          d.configured
             ? ('✅ Hugging Face API 연동됨 (' + (d.maskedToken || '암호화됨') + ') · 국내 KR-FinBert-SC / 미국 FinBERT 가동 중')
-            : '⚡ 현재 [무료 하이브리드 모드]로 작동 중입니다. 무료 HF_TOKEN을 등록하면 서울대 KR-FinBert-SC · ProsusAI/finbert 정밀 추론으로 자동 업그레이드됩니다!';
-        }
+            : '⚡ 현재 [무료 하이브리드 모드]로 작동 중입니다. 무료 HF_TOKEN을 등록하면 서울대 KR-FinBert-SC · ProsusAI/finbert 정밀 추론으로 자동 업그레이드됩니다!',
+          false
+        );
       })
-      .catch(function () {});
+      .catch(function (err) {
+        if (seq !== hfConfigReqSeq) return;
+        setHfConfigSummary(
+          '⚠️ Hugging Face 연동 상태 확인 실패: ' + hfErrText(err) + '. 잠시 후 다시 시도해 주세요(아래 [저장]으로 HF_TOKEN을 다시 등록할 수도 있습니다).',
+          true
+        );
+      });
   }
 
   function openHfModal() {
@@ -181,15 +254,19 @@
     saResult.appendChild(box);
 
     /* 1순위 API 호출 */
-    window.fetch(EXTRACTOR_API + '/api/hf/sentiment', {
+    hfFetchJson(EXTRACTOR_API + '/api/hf/sentiment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: st.name, code: st.code, market: mkt })
     })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
+      .then(function (res) {
         var el = $('hfSentBody');
-        if (!el || !d || !d.ok) return;
+        if (!el) return;
+        var d = res.data;
+        if (!res.ok || !d || d.ok === false) {
+          el.textContent = '⚠️ 뉴스 감성 분석을 불러오지 못했습니다 (HTTP ' + res.status + (d && (d.message || d.error) ? ' · ' + (d.message || d.error) : '') + ').';
+          return;
+        }
         window.__lastHfSentiment = d;
         el.innerHTML = '';
 
@@ -235,12 +312,12 @@
         });
         el.appendChild(list);
       })
-      .catch(function () {
-        if ($('hfSentBody')) $('hfSentBody').textContent = '뉴스 감성 데이터를 불러오지 못했습니다.';
+      .catch(function (err) {
+        if ($('hfSentBody')) $('hfSentBody').textContent = '⚠️ 뉴스 감성 데이터를 불러오지 못했습니다: ' + hfErrText(err);
       });
 
     /* 2순위 API 호출 */
-    window.fetch(EXTRACTOR_API + '/api/hf/forecast', {
+    hfFetchJson(EXTRACTOR_API + '/api/hf/forecast', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -252,10 +329,14 @@
         stopLoss: Number(plan.stopLoss) || 0
       })
     })
-      .then(function (r) { return r.json(); })
-      .then(function (fc) {
+      .then(function (res) {
         var el = $('hfFcBody');
-        if (!el || !fc || !fc.ok || !fc.summary) return;
+        if (!el) return;
+        var fc = res.data;
+        if (!res.ok || !fc || fc.ok === false || !fc.summary) {
+          el.textContent = '⚠️ 시계열 확률 밴드를 계산하지 못했습니다 (HTTP ' + res.status + (fc && (fc.message || fc.error) ? ' · ' + (fc.message || fc.error) : '') + ').';
+          return;
+        }
         window.__lastHfForecast = fc;
         var s = fc.summary;
         var probTxt = '';
@@ -264,8 +345,8 @@
         el.textContent = '10거래일 예상 범위: 보수 ' + fmtP(s.p10End, mkt) + ' (' + (s.p10Pct >= 0 ? '+' : '') + s.p10Pct + '%) ~ 중앙 ' + fmtP(s.p50End, mkt) + ' ~ 낙관 ' + fmtP(s.p90End, mkt) + ' (+' + s.p90Pct + '%)' + probTxt + ' [' + (fc.engineUsed || '') + ']';
         renderForecastFanChart($('hfForecastCanvas'), fc);
       })
-      .catch(function () {
-        if ($('hfFcBody')) $('hfFcBody').textContent = '시계열 확률 밴드 계산에 실패했습니다.';
+      .catch(function (err) {
+        if ($('hfFcBody')) $('hfFcBody').textContent = '⚠️ 시계열 확률 밴드 계산에 실패했습니다: ' + hfErrText(err);
       });
   }
 
@@ -284,18 +365,19 @@
         var ep = String($('hfChronosUrlInput') ? $('hfChronosUrlInput').value : '').trim();
         if (!tok && !ep) { setHfModalMsg('warn', 'Hugging Face Access Token(hf_...)을 입력해 주세요.'); return; }
         setHfModalMsg('wait', 'HF_TOKEN을 AES-GCM-256으로 암호화 저장 중…');
-        window.fetch(EXTRACTOR_API + '/api/hf/config', {
+        hfFetchJson(EXTRACTOR_API + '/api/hf/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ hfToken: tok, chronosEndpoint: ep })
         })
-          .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
-          .then(function (d) {
+          .then(function (res) {
+            var d = res.data || {};
+            if (!res.ok) throw new Error(d.message || d.error || ('HTTP ' + res.status));
             if ($('hfTokenInput')) $('hfTokenInput').value = '';
             setHfModalMsg('ok', d.message || '저장 완료!');
             refreshHfConfig();
           })
-          .catch(function (err) { setHfModalMsg('err', err.message || '저장 실패'); });
+          .catch(function (err) { setHfModalMsg('err', hfErrText(err) || '저장 실패'); });
       });
     }
 
