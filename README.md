@@ -20,6 +20,8 @@ GitHub Pages에 올리기만 하면 **PC·모바일 홈 화면에 설치해 쓰�
 2. **Pages 켜기**: GitHub 저장소 **Settings → Pages → Source**에서 **GitHub Actions**를 선택하면 자동 배포(`.github/workflows/deploy-pages.yml`)가 실행됩니다.
 3. **휴대폰·PC 앱 설치**: 배포된 주소(`https://<아이디>.github.io/<저장소명>/`)를 Chrome/Safari로 열고 **“홈 화면에 추가”** 또는 **“앱 설치”**를 누릅니다.
 
+> **배포 규칙(필수)**: **앱 셸(`index.html`·`js/`)을 변경하면 같은 PR에서 `sw.js`의 `CACHE_NAME`을 반드시 범프**하라(`yt-strategy-scanner-v22.N` → `v22.N+1`). 홈 화면 PWA는 서비스 워커 캐시를 쓰기 때문에 범프하지 않으면 수정분이 며칠간 반영되지 않는다. `tests/pwa-cache-hf-guard.test.mjs`(CI `npm test --prefix workers/yt-strategy-extractor` 에 포함)와 PR 체크리스트(`.github/pull_request_template.md`)가 이 규칙을 검사한다.
+
 ## (선택) Arena API 테스트 경로
 - 기본 매매법 분석은 기존대로 `POST /api/extract-strategy`(Gemini) 를 씁니다. 기본 경로는 바뀌지 않습니다.
 - `ARENA_API_KEY` Secret 을 등록하면 테스트 전용 `POST /api/extract-strategy-arena` 가 열립니다. Arena API(OpenAI 호환 `https://api.arena.ai/v1/chat/completions`)를 같은 프롬프트·같은 JSON 스키마로 호출해 결과를 비교할 수 있습니다.
@@ -130,6 +132,15 @@ npx wrangler deploy
 - **전환 성공 시**: 토글 강조·모드 배지·상단 상태 문구를 갱신하고 `GET /api/auto-trade/balance` 로 새 모드 계좌의 잔고를 **즉시 재조회**합니다(`refreshKisBalance(true)`).
 - 전환 요청은 기존 `Authorization: Bearer <JWT>`(보안 모듈의 fetch 인터셉터)를 그대로 사용하면 됩니다. 실주문 확인(`prompt`) 차단은 미니앱에서 그대로 유지됩니다.
 - **테스트**: `tests/kis-mode-toggle.spec.mjs` (390px Playwright, 앱 내 모달·PIN 401 연결·잔고 즉시 갱신·모의 복귀).
+
+## (v22.13) 🔄 홈 화면 PWA 캐시 범프 + HF 연동 상태 표시 수정
+- **PWA 캐시 미갱신 수정**: `sw.js` `CACHE_NAME` 을 `yt-strategy-scanner-v22.11` → **`yt-strategy-scanner-v22.13`** 으로 범프. v22.12(PR #29)에서 `sw.js` 를 빠뜨려 홈 화면 PWA 가 v22.11 앱 셸 캐시를 계속 서빙하던 문제를 해결합니다(새 SW 활성화 시 구 캐시 전체 삭제).
+- **`Hugging Face 연동 상태 확인 중…` 멈춤 수정** (`js/huggingface-ui.js`):
+  - 모든 HF fetch(`/api/hf/config` GET·POST, `/api/hf/sentiment`, `/api/hf/forecast`)에 **8초 타임아웃**(`AbortController`) 적용 — 응답이 없어도 영원히 대기하지 않습니다.
+  - `refreshHfConfig()` 의 빈 `.catch(function () {})` 제거: HTTP 비정상(`!r.ok`·`d.ok === false`) 또는 네트워크 실패·타임아웃 시 **`#hfConfigSummary` 에 실제 사유 문구**를 표시합니다(`⚠️ Hugging Face 연동 상태 확인 실패: …`).
+  - 감성 분석·10일 확률 밴드 카드도 비정상 응답 시 `분석 중…` 에서 멈추지 않고 오류 사유를 표시합니다.
+- **재발 방지 자동 검사**: `tests/pwa-cache-hf-guard.test.mjs` (정적 가드 5건 — ⓐ `CACHE_NAME` 형식, ⓑ `index.html`·`js/` 최신 버전 대비 `CACHE_NAME` 지연 금지, ⓒ `APP_SHELL` 모듈 누락 금지, ⓓ `refreshHfConfig()` 빈 catch 금지, ⓔ 파일 전체 빈 catch 금지) + PR 체크리스트(`.github/pull_request_template.md`). `workers/yt-strategy-extractor` 의 `npm test` 목록에 포함되어 push·일일 점검 CI(`e2e-watchdog`)에서도 실행된다.
+- **테스트**: `node --test tests/pwa-cache-hf-guard.test.mjs`
 
 ## 시드 데이터 복원
 앱 내 보관함의 **JSON 가져오기**에서 `data/strategies-seed-35.json`을 선택하면 사용설명법이 포함된 35개 매매법을 언제든 복원할 수 있습니다.
