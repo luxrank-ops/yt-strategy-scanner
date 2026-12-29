@@ -930,6 +930,9 @@ test('틱 인증: PIN 미설정·크론 토큰 없음 → 428 · 잘못된 크�
   // 잘못된 codes → 400
   const r9 = await worker.fetch(req('/api/paper-candle/tick', 'POST', { codes: ['bad'] }, { Authorization: 'Bearer ' + token }), envPin);
   assert.equal(r9.status, 400);
+  // 4KB 초과 본문 → 413 (조용히 무시하지 않는다)
+  const r10 = await worker.fetch(new Request('https://worker.test/api/paper-candle/tick', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Paper-Candle-Cron': 'cron-secret-xyz' }, body: JSON.stringify({ codes: ['123456'], pad: 'x'.repeat(5000) }) }), { ...envPin, PAPER_CANDLE_CRON_TOKEN: 'cron-secret-xyz' });
+  assert.equal(r10.status, 413);
 });
 
 test('CORS preflight: /api/paper-candle 요청도 X-Yt-Auth 허용 유지', async () => {
@@ -937,6 +940,154 @@ test('CORS preflight: /api/paper-candle 요청도 X-Yt-Auth 허용 유지', asyn
   assert.equal(res.status, 204);
   assert.ok((res.headers.get('Access-Control-Allow-Headers') || '').toLowerCase().includes('x-yt-auth'));
   assert.ok((res.headers.get('Access-Control-Allow-Methods') || '').includes('POST'));
+});
+
+// ────────────────────────────────────────────────────────────────────────────
+// 10) Arena 교차감사(2026-12-29 · claude-opus-5-6) P0 회귀 테스트 — B1~B4
+// ────────────────────────────────────────────────────────────────────────────
+test('[Arena B1] KIS 어댑터는 global fetch 를 메서드로 호출하지 않는다(Illegal invocation 차단) · 전일 봉 혼입 차단', async () => {
+  const store = kv({ kis_token_live: { token: 'tok', expiresAt: Date.now() + 3600_000 } });
+  const env = { LEARNING_KV: store, KIS_LIVE_APP_KEY: 'k', KIS_LIVE_APP_SECRET: 's', KIS_LIVE_ACCOUNT_NO: '12345678-01' };
+  const orig = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = function (url, opts) {
+    // native fetch 는 this 가 undefined/globalThis 가 아니면 "Illegal invocation" 을 던진다(workerd 동일)
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    const u = String(url);
+    calls.push(u);
+    if (u.includes('inquire-asking-price-exp-ccn')) {
+      return Promise.resolve(new Response(JSON.stringify({ rt_cd: '0', output1: [{ askp1: '10001', bidp1: '10000' }] }), { status: 200 }));
+    }
+    if (u.includes('inquire-time-itemchartprice')) {
+      const out2 = [
+        { stck_bsop_date: '20261229', stck_cntg_hour: '090100', stck_oprc: '10100', stck_hgpr: '10110', stck_lwpr: '10090', stck_prpr: '10105', cntg_vol: '55' },
+        { stck_bsop_date: '20261229', stck_cntg_hour: '090000', stck_oprc: '10000', stck_hgpr: '10020', stck_lwpr: '9990', stck_prpr: '10010', cntg_vol: '50' },
+        { stck_bsop_date: '20261228', stck_cntg_hour: '153000', stck_oprc: '9000', stck_hgpr: '9010', stck_lwpr: '8990', stck_prpr: '9005', cntg_vol: '10' }, // 전일 — 제외돼야 함
+      ];
+      return Promise.resolve(new Response(JSON.stringify({ rt_cd: '0', output2: out2 }), { status: 200 }));
+    }
+    return Promise.resolve(new Response('{}', { status: 404 }));
+  };
+  try {
+    const spread = await E.fetchKisSpreadPct('123456', env);
+    assert.ok(spread != null && Math.abs(spread - 0.01) < 0.0001, `KIS 호가 스프레드가 계산돼야 한다(기존에는 Illegal invocation → null → F4 상시 실패): ${spread}`);
+    const res = await E.fetchKisMinuteBars('123456', env, { nowMs: at(663) + 10_000 });
+    assert.equal(res.source, 'kis');
+    assert.deepEqual(res.bars.map((b) => E.kstHhmm(b.t)), ['09:00', '09:01'], '전일 봉은 제외돼야 한다');
+    assert.equal(res.bars[0].c, 10010);
+    assert.ok(calls.length >= 2);
+    // 증분 수집: sinceT(마지막 캐시 확정봉)에 도달하면 1페이지에서 페이징을 멈춘다
+    const before = calls.length;
+    const inc = await E.fetchKisMinuteBars('123456', env, { nowMs: at(663) + 10_000, sinceT: at(541) });
+    assert.equal(calls.length - before, 1, 'sinceT 도달 시 추가 페이지를 호출하면 안 된다');
+    assert.equal(inc.bars.length, 2);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('[Arena B2] quote 결측(null·\'\'·0)은 0원이 아니라 미확인 — 0원 SB1 매도·F1 fail-open 차단', async () => {
+  const bars = holdBars();
+  bars.push(mk(540 + 26, 10180, 10190, 10170, 10180, 100));
+  for (const bad of [null, '', 0, NaN, undefined]) {
+    const r = exitEval(bars, { quote: { price: bad } });
+    assert.equal(r, null, `quote.price=${JSON.stringify(bad)} 로 SB1(0원 매도)이 트리거되면 안 된다`);
+  }
+  // fetchNaverQuote: 결측 필드를 0 이 아니라 null 로
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    datas: [{ stockName: 'X', closePriceRaw: '', fluctuationsRatioRaw: null, accumulatedTradingValueRaw: '  ', tradeStopType: { name: 'TRADING' }, tradableStatus: 'tradable', marketStatus: 'OPEN' }],
+  }), { status: 200 });
+  try {
+    const q = await E.fetchNaverQuote('123456');
+    assert.equal(q.price, null);
+    assert.equal(q.changePct, null);
+    assert.equal(q.tradingValueKrw, null);
+    assert.equal(q.tradeStopType, 'TRADING');
+  } finally {
+    globalThis.fetch = orig;
+  }
+  // changePct 누락 → F1 fail-closed(0% 로 통과하면 안 된다)
+  const { bars: sc } = p1Scenario();
+  const l = E.createDayLedger('2026-12-29');
+  const r = E.processSymbolTick(tickArgs(l, sc, { quote: { ...TEST_QUOTE, changePct: null } }));
+  assert.equal(r.action, 'HOLD');
+  assert.deepEqual(r.failed, ['F1']);
+  // 거래대금 누락 → F5 fail-closed
+  const l2 = E.createDayLedger('2026-12-29');
+  const r2 = E.processSymbolTick(tickArgs(l2, sc, { quote: { ...TEST_QUOTE, tradingValueKrw: null } }));
+  assert.equal(r2.action, 'HOLD');
+  assert.deepEqual(r2.failed, ['F5']);
+  // 일봉 SMA20 괴리율: quote.price 결측 → null(이전에는 0원 기준 −100% 로 F2 통과)
+  const gapStore = kv({ 'paper_candle:daily_sma20:2026-12-29:123456': { sma20: 10000 } });
+  assert.equal(await E.fetchDailySma20Gap('123456', { price: null, exchange: 'KQ' }, { LEARNING_KV: gapStore }, { nowMs: at(663) }), null);
+  assert.equal(await E.fetchDailySma20Gap('123456', { price: 0, exchange: 'KQ' }, { LEARNING_KV: gapStore }, { nowMs: at(663) }), null);
+});
+
+test('[Arena B3] SB1 봉 저가 손절은 진입 신호봉 이후 확정봉만 — P2 긴 밑꼬리 신호봉으로 당일 손절되지 않는다', () => {
+  const bars = [];
+  for (let k = 0; k < 90; k++) bars.push(mk(540 + k, 10000, 10000, 10000, 10000, 100));           // 09:00~10:29 (18 버킷)
+  for (let k = 90; k < 95; k++) bars.push(mk(540 + k, 10000, 10100, 9990, 10000, 100));          // 10:30~10:34: 고가 10,100 스파이크 → boxHigh 10,100 (P3 차단)
+  for (let k = 95; k < 100; k++) bars.push(mk(540 + k, 10020, 10030, 10010, 10020, 100));        // 10:35~10:39: 10,020 → 5분 C5 10,020 > SMA20_5 10,001
+  // P2 신호봉(10:40): 밑꼬리 370·몸통 20 — 저가 9,650 < 신규 진입가 10,050 × 0.97 = 9,748.5
+  const sigBar = mk(540 + 100, 10020, 10060, 9650, 10040, 200);
+  bars.push(sigBar);
+  const now = at(541 + 100) + 5000; // 10:41:05 — 10:40 봉 확정 직후
+  const ledger = E.createDayLedger('2026-12-29');
+  const args = (quotePrice, nowMs, b = bars) => ({ code: '123456', name: 'P2종목', ledger, bars: b, quote: { ...TEST_QUOTE, price: quotePrice }, nowMs, spreadPct: 0.05, dailyMa20GapPct: 5, viTriggered: false });
+  const buy = E.processSymbolTick(args(10040, now));
+  assert.equal(buy.pattern, 'P2');
+  assert.equal(buy.action, 'BUY');
+  assert.equal(buy.entryPrice, 10050); // 10,040 × 1.001
+  const pos = ledger.positions['123456'];
+  assert.equal(pos.minPrice, 10050, 'MAE 는 체결가에서 시작 — 신호봉 저가(9,650)가 섞이면 안 된다');
+  assert.equal(pos.maxPrice, 10050, 'MFE 도 체결가에서 시작 — 신호봉 고가(10,060)가 섞이면 안 된다');
+  // 같은 확정봉(신호봉)으로 재틱: quote 정상(10,040 > 손절가) → 봉 저가 9,650 으로 SB1 되면 안 됨 → HOLD position_open
+  const again = E.processSymbolTick(args(10040, now + 3000));
+  assert.equal(again.action, 'HOLD');
+  assert.equal(again.reason, 'position_open');
+  assert.equal(ledger.trades.length, 0);
+  // evaluateExit 직접: 신호봉 자체의 저가 < 손절가여도 quote 정상이면 null
+  const s = E.buildSeries(bars);
+  const r = E.evaluateExit({ bars, series: s, position: { ...pos, entryBarT: sigBar.t }, quote: { price: 10040 }, nowMs: now + 3000 });
+  assert.equal(r, null);
+  // 이후 확정봉이 손절가를 찍으면 SB1 은 정상 동작(봉 내 관통 → 손절가 체결)
+  const bars2 = [...bars, mk(540 + 101, 10040, 10050, 9700, 9900, 150)];
+  const r2 = E.evaluateExit({ bars: bars2, series: E.buildSeries(bars2), position: { ...pos, entryBarT: sigBar.t }, quote: { price: 9900 }, nowMs: now + 65_000 });
+  assert.equal(r2.reason, 'SB1');
+  assert.equal(r2.priceSource, 'bar_low');
+  assert.equal(r2.triggerPrice, 9748.5);
+});
+
+test('[Arena B4] 봉 캐시에는 확정봉만 저장 — 진행 중 봉이 다음 틱 폴백에서 확정봉으로 오인되지 않는다', async () => {
+  const store = kv({});
+  const env = { LEARNING_KV: store };
+  const { bars } = p1Scenario();
+  const forming = mk(540 + 123, 10180, 10190, 10050, 10100, 40); // 11:03 진행 중(11:03:10 시점 부분 데이터)
+  const now1 = at(663) + 10_000;
+  const deps1 = {
+    fetchQuote: async () => ({ ...TEST_QUOTE }),
+    fetchMinuteBars: async () => ({ source: 'kis', bars: [...bars, forming] }),
+    fetchSpreadPct: async () => 0.05,
+    fetchDailySma20Gap: async () => 6.0,
+  };
+  const out1 = await E.runPaperCandleTick(env, { codes: ['123456'], nowMs: now1, deps: deps1 });
+  assert.equal(out1.results[0].action, 'BUY');
+  const cached = store.readJson('paper_candle:bars:2026-12-29:123456');
+  assert.equal(cached.bars[cached.bars.length - 1].t, at(662), '진행 중인 11:03 봉(t=at(663))은 캐시에 없어야 한다');
+  assert.ok(!cached.bars.some((b) => b.t === forming.t));
+  // 다음 틱: 분봉 수집 실패(네트워크 장애) → 캐시 폴백. 부분 봉이 없으므로 최신 확정봉은 11:02 그대로
+  const deps2 = {
+    fetchQuote: async () => ({ ...TEST_QUOTE, price: 10100 }),
+    fetchMinuteBars: async () => { throw new Error('network down'); },
+    fetchSpreadPct: async () => 0.05,
+    fetchDailySma20Gap: async () => 6.0,
+  };
+  const out2 = await E.runPaperCandleTick(env, { codes: ['123456'], nowMs: at(664) + 10_000, deps: deps2 });
+  assert.equal(out2.results[0].barT, at(662), '부분 봉이 확정봉으로 오인되면 barT 가 at(663) 이 된다');
+  assert.equal(out2.results[0].action, 'HOLD');
+  assert.equal(out2.results[0].reason, 'position_open');
+  assert.equal(out2.ledger.tradeCount, 0);
 });
 
 test('격리 정적 검증: candle-engine.js 에 실주문 경로 0줄 · cron 미등록(이 PR 은 Draft 전용)', () => {

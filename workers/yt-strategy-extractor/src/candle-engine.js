@@ -164,6 +164,8 @@ function round2(n) { return Math.round(n * 100) / 100; }
 function round1(n) { return Math.round(n * 10) / 10; }
 function round3(n) { return Math.round(n * 1000) / 1000; }
 function isNum(v) { return typeof v === 'number' && Number.isFinite(v); }
+/** [Arena 감사 B2] null·''·NaN 을 받아들이지 않는 양수 파서 — Number(null)===0 함정 차단 */
+function positiveNum(v) { return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null; }
 function avg(arr) { let s = 0; for (const v of arr) s += v; return arr.length ? s / arr.length : null; }
 
 function sanitizeBars(rawBars) {
@@ -437,14 +439,16 @@ export function evaluateExit({ bars, series, position, quote, nowMs }) {
   const b = bars[i];
   const entryPrice = Number(position.entryPrice);
   if (!isNum(entryPrice) || entryPrice <= 0) return null;
-  const quotePrice = quote && isNum(Number(quote.price)) ? Number(quote.price) : null;
+  const quotePrice = positiveNum(quote ? quote.price : null);
   const stopPrice = entryPrice * (1 - C.HARD_STOP_PCT / 100); // entry × 0.970
+  const newBarSinceEntry = position.entryBarT == null || b.t > position.entryBarT;
 
   // 1) SB1 — 하드 손절 (-3.0%), 캔들·시각 무관 최우선
   if (quotePrice != null && quotePrice <= stopPrice) {
     return { reason: 'SB1', triggerPrice: quotePrice, priceSource: 'quote', barT: b.t };
   }
-  if (b.l <= stopPrice) {
+  // [Arena 감사 B3] 봉 저가 손절은 "진입 신호봉 이후" 확정봉에서만 — 신호봉 자체의 저가(진입 전)로 손절하면 안 된다
+  if (newBarSinceEntry && b.l <= stopPrice) {
     // 봉 내에서 손절가를 관통: 갭 하락 시 시가, 아니면 손절가 체결로 보수적 가정
     return { reason: 'SB1', triggerPrice: Math.min(b.o, stopPrice), priceSource: 'bar_low', barT: b.t };
   }
@@ -457,7 +461,6 @@ export function evaluateExit({ bars, series, position, quote, nowMs }) {
   }
 
   // EX1~EX3 은 진입 신호봉이 아닌 "이후 확정봉"에서만 평가
-  const newBarSinceEntry = position.entryBarT == null || b.t > position.entryBarT;
   if (!newBarSinceEntry) return null;
 
   const lastBullIdx = findLastBullSinceEntry(bars, position.entryBarT, i);
@@ -615,14 +618,17 @@ export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spre
   const barMinute = kstMinuteOfDay(b.t);
   const series = buildSeries(confirmed);
   const mtf = computeMtf(confirmed);
-  const quotePrice = quote && isNum(Number(quote.price)) ? Number(quote.price) : null;
+  const quotePrice = positiveNum(quote ? quote.price : null);
   const base = { code, name: name || quote?.name || null, barT: b.t, barKst: kstDateTime(b.t), barMinute, confirmedBars: confirmed.length, quotePrice, signalClose: b.c };
 
   // ── 보유 중: 청산 평가 ──
   const pos = ledger.positions[code];
   if (pos) {
-    pos.maxPrice = Math.max(isNum(pos.maxPrice) ? pos.maxPrice : pos.entryPrice, b.h);
-    pos.minPrice = Math.min(isNum(pos.minPrice) ? pos.minPrice : pos.entryPrice, b.l);
+    // [Arena 감사 B3] MFE/MAE 는 진입 이후 확정봉부터만 갱신(신호봉 고·저가 섞이지 않게)
+    if (pos.entryBarT == null || b.t > pos.entryBarT) {
+      pos.maxPrice = Math.max(isNum(pos.maxPrice) ? pos.maxPrice : pos.entryPrice, b.h);
+      pos.minPrice = Math.min(isNum(pos.minPrice) ? pos.minPrice : pos.entryPrice, b.l);
+    }
     const exit = evaluateExit({ bars: confirmed, series, position: pos, quote, nowMs });
     if (!exit) {
       recordSignal(ledger, { at: nowMs, barT: b.t, code, action: 'HOLD', reason: 'position_open', pattern: null });
@@ -657,11 +663,11 @@ export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spre
   const flagsOk = quote ? (quote.tradeStopType === 'TRADING' && quote.tradableStatus === 'tradable' && quote.marketStatus === 'OPEN') : false;
   const vi = viTriggered != null ? viTriggered : (quote && quote.tradeStopType ? quote.tradeStopType !== 'TRADING' : null);
   const filterInput = {
-    changePct: quote && isNum(Number(quote.changePct)) ? Number(quote.changePct) : null,
+    changePct: quote && typeof quote.changePct === 'number' && Number.isFinite(quote.changePct) ? quote.changePct : null,
     dailyMa20GapPct: isNum(dailyMa20GapPct) ? dailyMa20GapPct : null,
     flagsOk,
     spreadPct: isNum(spreadPct) ? spreadPct : null,
-    tradingValueKrw: quote && isNum(Number(quote.tradingValueKrw)) ? Number(quote.tradingValueKrw) : null,
+    tradingValueKrw: quote && typeof quote.tradingValueKrw === 'number' && Number.isFinite(quote.tradingValueKrw) && quote.tradingValueKrw >= 0 ? quote.tradingValueKrw : null,
     barMinute,
     viTriggered: vi,
     mtfOk: mtf.ok,
@@ -708,8 +714,9 @@ export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spre
     entryAtMs: nowMs,
     entryBarT: b.t,
     hardStopPrice: round1(entryPrice * (1 - C.HARD_STOP_PCT / 100)),
-    maxPrice: Math.max(b.h, entryPrice),
-    minPrice: Math.min(b.l, entryPrice),
+    // [Arena 감사 B3] 진입 신호봉의 고·저가가 아닌 체결가에서 시작한다
+    maxPrice: entryPrice,
+    minPrice: entryPrice,
     status: 'open',
     liveOrder: false,
   };
@@ -734,6 +741,17 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
   }
 }
 
+/** [Arena 감사 B1] 주입 fetchImpl 을 "메서드 호출"이 아니라 자유 함수로 호출한다 — native fetch 의 this 결합 Illegal invocation 차단 + 타임아웃 */
+async function fetchWithImpl(fetchImpl, url, options = {}, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** 네이버 실시간 현재가 (하드 손절·필터용) — https://polling.finance.naver.com/api/realtime/domestic/stock/{code} */
 export async function fetchNaverQuote(code) {
   const res = await fetchWithTimeout(`https://polling.finance.naver.com/api/realtime/domestic/stock/${encodeURIComponent(code)}`, { headers: BROWSER_HEADERS }, 5000);
@@ -741,7 +759,13 @@ export async function fetchNaverQuote(code) {
   const data = await res.json().catch(() => null);
   const d = data && Array.isArray(data.datas) ? data.datas[0] : null;
   if (!d) throw new Error('naver_quote_empty');
-  const num = (v) => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+  const num = (v) => {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim().replace(/,/g, '');
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) ? n : null;
+  };
   const price = num(d.closePriceRaw);
   const change = num(d.compareToPreviousClosePriceRaw);
   const changePct = num(d.fluctuationsRatioRaw);
@@ -783,7 +807,9 @@ export async function fetchNaverMinuteBars(code) {
 }
 
 async function getKisDataAuth(env, deps = {}) {
-  const fetchImpl = deps.fetchImpl || fetch;
+  // [Arena 감사 B1] global fetch 를 그대로 저장하면 auth.fetchImpl(...) 호출 시 this=auth 로 묶여
+  //   workerd 가 "Illegal invocation" 으로 거부한다. 반드시 자유 함수(화살표 래퍼)로 감싼다.
+  const fetchImpl = deps.fetchImpl || ((...args) => fetch(...args));
   for (const mode of ['live', 'paper']) {
     const creds = resolveKisCredentials(env, mode);
     if (!creds.hasCredentials) continue;
@@ -794,11 +820,11 @@ async function getKisDataAuth(env, deps = {}) {
     if (cached && cached.token && cached.expiresAt && Date.now() < cached.expiresAt - 300000) token = cached.token;
     if (!token) {
       try {
-        const r = await fetchImpl(`${base}/oauth2/tokenP`, {
+        const r = await fetchWithImpl(fetchImpl, `${base}/oauth2/tokenP`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ grant_type: 'client_credentials', appkey: creds.appKey, appsecret: creds.appSecret }),
-        });
+        }, 8000);
         if (r && r.ok) {
           const d = await r.json().catch(() => null);
           if (d?.access_token) {
@@ -822,7 +848,8 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
   const auth = await getKisDataAuth(env, deps);
   if (!auth) throw new Error('kis_credentials_missing');
   const dateCompact = epochMsToKstCompact(nowMs).slice(0, 8);
-  const maxPages = sinceT != null ? 4 : 16;
+  const todayKey = kstDateKey(nowMs);
+  const maxPages = 16; // 390봉 ÷ 30봉 = 13페이지 — sinceT(마지막 캐시 확정봉)까지 도달하면 조기 종료
   const collected = new Map();
   let cursorMinute = KR_CLOSE_MINUTE; // 15:30 부터 역산
 
@@ -837,7 +864,7 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
     url.searchParams.set('FID_INPUT_DATE_1', dateCompact);
     url.searchParams.set('FID_PW_DATA_INCU_YN', 'N');
     url.searchParams.set('FID_FAKE_TICK_INCU_YN', '');
-    const res = await auth.fetchImpl(url.toString(), {
+    const res = await fetchWithImpl(auth.fetchImpl, url.toString(), {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -847,7 +874,7 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
         tr_id: 'FHKST03010200',
         custtype: 'P',
       },
-    });
+    }, 8000);
     if (!res.ok) throw new Error(`kis_minute_http_${res.status}`);
     const data = await res.json().catch(() => null);
     if (!data || String(data.rt_cd) !== '0' || !Array.isArray(data.output2)) throw new Error(`kis_minute_rt_${data?.rt_cd || 'invalid'}`);
@@ -860,6 +887,7 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
       const timeStr = String(row?.stck_cntg_hour || '');
       if (!dateStr || !timeStr) continue;
       const t = parseKstCompactDateTime(dateStr + timeStr.padEnd(6, '0'));
+      if (Number.isFinite(t) && kstDateKey(t) !== todayKey) continue; // 전일 봉 혼입 차단
       const o = Number(row?.stck_oprc), h = Number(row?.stck_hgpr), l = Number(row?.stck_lwpr), c = Number(row?.stck_prpr), v = Number(row?.cntg_vol);
       if (![t, o, h, l, c, v].every(Number.isFinite)) continue;
       if (!collected.has(t)) { collected.set(t, { t, o, h, l, c, v: Math.max(0, v) }); added++; }
@@ -905,7 +933,7 @@ export async function fetchKisSpreadPct(code, env, { deps = {} } = {}) {
     const url = new URL('/uapi/domestic-stock/v1/quotations/inquire-asking-price-exp-ccn', auth.base);
     url.searchParams.set('FID_COND_MRKT_DIV_CODE', 'J');
     url.searchParams.set('FID_INPUT_ISCD', String(code));
-    const res = await auth.fetchImpl(url.toString(), {
+    const res = await fetchWithImpl(auth.fetchImpl, url.toString(), {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
@@ -915,7 +943,7 @@ export async function fetchKisSpreadPct(code, env, { deps = {} } = {}) {
         tr_id: 'FHKST01010200',
         custtype: 'P',
       },
-    });
+    }, 6000);
     if (!res.ok) return null;
     const data = await res.json().catch(() => null);
     if (!data || String(data.rt_cd) !== '0') return null;
@@ -936,19 +964,19 @@ export async function fetchKisSpreadPct(code, env, { deps = {} } = {}) {
  * 값은 KV 에 일자별 캐시(`paper_candle:daily_sma20:{date}:{code}`). 실패 시 null(F2 fail-closed).
  */
 export async function fetchDailySma20Gap(code, quote, env, { nowMs = Date.now(), deps = {} } = {}) {
-  const price = quote && isNum(Number(quote.price)) ? Number(quote.price) : null;
+  const price = positiveNum(quote ? quote.price : null);
   if (!price) return null;
   const dateKey = kstDateKey(nowMs);
   const cacheKey = `${C.DAILY_PREFIX}${dateKey}:${code}`;
   let cached = await kvGetJson(env, cacheKey, null);
   if (!cached || !isNum(cached.sma20)) {
-    const fetchImpl = deps.fetchImpl || fetch;
+    const fetchImpl = deps.fetchImpl || ((...args) => fetch(...args));
     const suffixes = quote?.exchange === 'KS' ? ['.KS'] : (quote?.exchange === 'KQ' ? ['.KQ'] : ['.KQ', '.KS']);
     let sma20 = null;
     for (const suffix of suffixes) {
       try {
         const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(String(code) + suffix)}?range=1mo&interval=1d`;
-        const res = await fetchWithTimeout(url, { headers: BROWSER_HEADERS }, 6000);
+        const res = await fetchWithImpl(fetchImpl, url, { headers: BROWSER_HEADERS }, 6000);
         if (!res.ok) continue;
         const d = await res.json().catch(() => null);
         const result = d?.chart?.result?.[0];
@@ -1049,26 +1077,29 @@ export async function runPaperCandleTick(env, opts = {}) {
     const cacheKey = `${C.BARS_PREFIX}${dateKey}:${code}`;
     const cachedRaw = await kvGetJson(env, cacheKey, null);
     const cachedBars = cachedRaw && Array.isArray(cachedRaw.bars) ? cachedRaw.bars : [];
-    const sinceT = cachedBars.length ? Math.min(...cachedBars.map((x) => Number(x.t))) : null;
+    // sinceT = 캐시에 있는 마지막 확정봉 시각 — 여기까지 닿으면 페이징을 멈춰 캐시와의 공백을 막는다.
+    const sinceT = cachedBars.length ? Number(cachedBars[cachedBars.length - 1].t) : null;
 
     let bars = cachedBars;
     let source = cachedRaw?.source || 'cache';
-    let barsChanged = false;
     try {
       const fetched = await deps.fetchMinuteBars(code, env, { nowMs, sinceT, quote, deps });
       if (fetched && Array.isArray(fetched.bars) && fetched.bars.length) {
-        const merged = mergeBars(cachedBars, fetched.bars);
-        barsChanged = merged.length !== cachedBars.length || !cachedBars.length ||
-          (merged.length && cachedBars.length && merged[merged.length - 1].t !== cachedBars[cachedBars.length - 1].t);
-        bars = merged;
+        bars = mergeBars(cachedBars, fetched.bars);
         source = fetched.source || 'unknown';
         if (fetched.kisError) errs.push(`kis_fallback:${String(fetched.kisError).slice(0, 80)}`);
       }
     } catch (e) {
       errs.push(`bars:${String(e?.message || e).slice(0, 120)}`);
     }
-    if (bars.length && barsChanged) {
-      await kvPutJson(env, cacheKey, { date: dateKey, code, source, updatedAt: nowMs, bars }, { expirationTtl: 60 * 60 * 48 });
+    // [Arena 감사 B4] 봉 캐시에는 확정된 봉만 저장한다 — 진행 중(미확정) 봉을 캐시하면 다음 틱의 폴백에서
+    //   그 부분 봉이 "확정봉"으로 오인되어 look-ahead 가 된다.
+    const cacheableBars = bars.filter((x) => isNum(Number(x.t)) && Number(x.t) + MINUTE_MS <= nowMs);
+    const cacheLastT = cacheableBars.length ? cacheableBars[cacheableBars.length - 1].t : null;
+    const prevLastT = cachedBars.length ? cachedBars[cachedBars.length - 1].t : null;
+    const barsChanged = cacheableBars.length !== cachedBars.length || cacheLastT !== prevLastT;
+    if (cacheableBars.length && barsChanged) {
+      await kvPutJson(env, cacheKey, { date: dateKey, code, source, updatedAt: nowMs, bars: cacheableBars }, { expirationTtl: 60 * 60 * 48 });
     }
 
     let spreadPct = null;
@@ -1372,7 +1403,8 @@ export async function handlePaperCandleTick(request, env, jsonResponse, depsOver
   let body = {};
   try {
     const text = await request.text();
-    if (text && text.length <= 4096) body = JSON.parse(text);
+    if (text.length > 4096) return jsonResponse({ ok: false, error: 'payload_too_large' }, 413);
+    if (text) body = JSON.parse(text);
   } catch { return jsonResponse({ ok: false, error: 'invalid_json' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
 
