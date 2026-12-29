@@ -1090,7 +1090,7 @@ test('[Arena B4] 봉 캐시에는 확정봉만 저장 — 진행 중 봉이 다�
   assert.equal(out2.ledger.tradeCount, 0);
 });
 
-test('격리 정적 검증: candle-engine.js 에 실주문 경로 0줄 · cron 미등록(이 PR 은 Draft 전용)', () => {
+test('격리 정적 검증: candle-engine.js 에 실주문 경로 0줄 · 1분 크론·PAPER_CANDLE_CODES 연결(v22.16)', () => {
   const engine = readFileSync(join(SRC, 'candle-engine.js'), 'utf8');
   const index = readFileSync(join(SRC, 'index.js'), 'utf8');
   const wrangler = readFileSync(join(ROOT, 'workers/yt-strategy-extractor/wrangler.toml'), 'utf8');
@@ -1102,10 +1102,51 @@ test('격리 정적 검증: candle-engine.js 에 실주문 경로 0줄 · cron �
   // 실전 매매 원장 키 접근 금지 — KV 키는 paper_candle: 네임스페이스만
   assert.ok(!/trade_engine|trade_kill_switch|paper_trade_account|active_position/.test(engine), 'candle-engine.js 가 실전 원장 키를 참조하면 안 된다');
   assert.ok(engine.includes("KV_PREFIX: 'paper_candle:'"));
-  // index.js: 페이퍼 라우트는 핸들러 2개만 연결하고, scheduled() 크론에 페이퍼 틱을 넣지 않는다(머지·배포·크론 등록 금지)
-  assert.ok(index.includes("import { handlePaperCandleStatus, handlePaperCandleTick } from './candle-engine.js';"));
-  assert.ok(!/runPaperCandleTick/.test(index), '이 Draft PR 에서는 크론(scheduled)에 페이퍼 틱을 등록하지 않는다');
-  // wrangler.toml crons 미변경(1분 크론 추가 금지)
-  assert.ok(!wrangler.includes('*/1 * * *'), 'wrangler.toml 에 1분 크론을 추가하면 안 된다');
-  assert.ok(wrangler.includes('crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5"]'), '기존 크론은 그대로여야 한다');
+  // index.js: 페이퍼 라우트 2개 + scheduled() 1분 크론 → runPaperCandleTick({ trigger: 'cron' })
+  assert.ok(index.includes("import { handlePaperCandleStatus, handlePaperCandleTick, runPaperCandleTick } from './candle-engine.js';"));
+  assert.ok(index.includes("    if (cronExpr === '*/1 0-6 * * 1-5') {\n      ctx.waitUntil(runPaperCandleTick(env, { trigger: 'cron' }).catch(() => {}));\n      return;\n    }"), 'scheduled() 는 1분 크론에서 runPaperCandleTick(trigger: cron)을 호출해야 한다');
+  // CORS X-Yt-Auth 헤더 보존
+  assert.ok(index.includes("'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Yt-Auth'"));
+  // wrangler.toml: 기존 크론 3개 절대 보존 + 1분 크론 추가 · PAPER_CANDLE_CODES 정본
+  assert.ok(wrangler.includes('crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5", "*/1 0-6 * * 1-5"]'), '기존 크론 3개 + 1분 크론이어야 한다');
+  assert.ok(wrangler.includes('PAPER_CANDLE_CODES = "006800,010140,047040"'), 'PAPER_CANDLE_CODES = TOP 3 정본');
+});
+
+test('scheduled() 라우팅: 1분 크론만 페이퍼 틱 실행 — PAPER_CANDLE_CODES 3종목 · trigger cron · liveOrderCalls 0', async () => {
+  const origNow = Date.now;
+  const origFetch = globalThis.fetch;
+  try {
+    Date.now = () => at(660); // 2026-12-29(화) 11:00 KST — 장중
+    globalThis.fetch = async () => new Response('', { status: 503 });
+
+    const store = kv({});
+    const env = { LEARNING_KV: store, PAPER_CANDLE_CODES: '006800,010140,047040' };
+    const waited = [];
+    await worker.scheduled({ cron: '*/1 0-6 * * 1-5' }, env, { waitUntil(p) { waited.push(p); } });
+    assert.equal(waited.length, 1, 'waitUntil 1회');
+    await Promise.all(waited);
+
+    const lastTick = store.readJson('paper_candle:last_tick');
+    assert.ok(lastTick, 'paper_candle:last_tick 이 기록되어야 한다');
+    assert.equal(lastTick.mode, 'paper_only');
+    assert.equal(lastTick.liveOrderCalls, 0);
+    assert.equal(lastTick.trigger, 'cron');
+    assert.deepEqual(lastTick.codes, ['006800', '010140', '047040']);
+    assert.deepEqual(lastTick.results.map((r) => r.code), ['006800', '010140', '047040']);
+    assert.ok(lastTick.results.every((r) => r.action === 'NO_DATA'), '시세 실패 시 가상 진입 없음(NO_DATA)');
+    for (const k of store.data.keys()) assert.ok(k.startsWith('paper_candle:'), `paper_candle:* 외 KV 쓰기: ${k}`);
+
+    // 다른 크론(5분 감시)은 페이퍼 틱을 실행하지 않는다
+    const store2 = kv({});
+    globalThis.fetch = async () => { throw new Error('offline'); };
+    const waited2 = [];
+    await worker.scheduled({ cron: '*/5 * * * 1-5' }, { LEARNING_KV: store2, PAPER_CANDLE_CODES: '006800,010140,047040' }, { waitUntil(p) { waited2.push(p); } });
+    assert.equal(waited2.length, 1);
+    await Promise.all(waited2);
+    assert.equal(store2.readJson('paper_candle:last_tick'), null, '5분 크론에서는 페이퍼 틱을 실행하지 않는다');
+    assert.ok(![...store2.data.keys()].some((k) => k.startsWith('paper_candle:')), '5분 크론은 paper_candle:* KV 를 만들지 않는다');
+  } finally {
+    Date.now = origNow;
+    globalThis.fetch = origFetch;
+  }
 });
