@@ -290,9 +290,9 @@ test('390px: PIN 미잠금 상태에서 [실전투자] → 401 감지 → "먼�
     if (await page.locator('#btnCloseSecModal').isVisible()) await page.locator('#btnCloseSecModal').click();
 
     await openC.call(page, STOCK);
-    // 잠금 상태에서는 잔고 조회도 401 → 보안 잠금 모달이 자동으로 뜨고 잔고는 ‘보안 잠금’으로 표시된다.
+    // 잠금 상태에서는 잔고 조회도 401 → 보안 잠금 모달이 자동으로 뜨고 잔고는 ‘🔒 PIN 잠금 해제 필요’로 표시된다. [v22.12]
     await waitFor(async () => await page.evaluate(() => !document.getElementById('securityModalBackdrop').classList.contains('hidden')), '401 balance opens PIN unlock modal');
-    await waitFor(async () => await page.evaluate(() => document.getElementById('thKisBalanceValue').textContent === '보안 잠금'), 'locked balance state');
+    await waitFor(async () => await page.evaluate(() => document.getElementById('thKisBalanceValue').textContent === '🔒 PIN 잠금 해제 필요'), 'locked balance state');
     await page.locator('#btnCloseSecModal').click();
     await waitFor(async () => await page.evaluate(() => document.getElementById('securityModalBackdrop').classList.contains('hidden')), 'unlock modal closed before toggle test');
 
@@ -312,7 +312,7 @@ test('390px: PIN 미잠금 상태에서 [실전투자] → 401 감지 → "먼�
     await page.locator('#btnSecUnlockConfirm').click();
     await waitFor(async () => await page.evaluate((k) => Boolean(localStorage.getItem(k)), TOKEN_KEY), 'JWT stored after PIN unlock');
     await waitFor(async () => await page.evaluate(() => document.getElementById('securityModalBackdrop').classList.contains('hidden')), 'security modal closes after unlock');
-    await waitFor(async () => await page.evaluate(() => document.getElementById('thKisBalanceValue').textContent !== '보안 잠금'), 'balance reloads after unlock');
+    await waitFor(async () => await page.evaluate(() => document.getElementById('thKisBalanceValue').textContent !== '🔒 PIN 잠금 해제 필요'), 'balance reloads after unlock');
 
     await page.locator('#btnThModeLive').click();
     await waitFor(async () => await page.evaluate(() => !document.getElementById('kisModeConfirmBackdrop').classList.contains('hidden')), 'confirm modal reopens');
