@@ -659,8 +659,9 @@ test('KIS hub shows connected balances beside server mode and links them to inve
     assert.equal(await page.locator('#thKisBalanceApply').isDisabled(), true);
     assert.equal(await page.locator('#thSeedInput').inputValue(), '500000');
     available = 1234567;
-    page.once('dialog', (dialog) => dialog.accept());
+    // [v22.11] 실전 전환 확인은 window.confirm 이 아니라 앱 내 모달(#kisModeConfirmBackdrop)이다.
     await page.locator('#btnThModeLive').click();
+    await page.locator('#btnKisModeConfirmOk').click();
     await waitBalance('1,234,567원');
     assert.deepEqual(modeChanges, [{ mode: 'live', confirm: 'LIVE_MODE_CONFIRMED' }]);
     assert.match(await page.locator('#thKisModeNotice').textContent(), /실전 계좌/);
