@@ -30,6 +30,9 @@ import {
 } from './strategy-guard.js';
 import {
   autoUpgradeAndValidate,
+  evaluateOosGate,
+  applyOosQuarantine,
+  summarizeOosGate,
   INTAKE_COST_MODEL,
 } from './intake-gate.js';
 import {
@@ -2176,10 +2179,48 @@ function buildSavedStorageMeta(bytes, count) {
   };
 }
 
+// [v22.19] memo 가 객체로 들어와 String() 이 '[object Object]' 로 바꾸던 결함 방어.
+//  문자열은 그대로, 객체는 text/message/label/memo 필드를 꺼내고, 배열은 문자열로 이어 붙인다.
+function safeMemoText(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((entry) => safeMemoText(entry && typeof entry === 'object' ? (entry.text ?? entry.message ?? entry.label ?? entry.memo ?? '') : entry))
+      .filter(Boolean).join(' ');
+  }
+  if (typeof value === 'object') return safeMemoText(value.text ?? value.message ?? value.label ?? value.memo ?? '');
+  return '';
+}
+
+// [v22.19] OOS 게이트 응답 필드 — 저장·사전점검 응답에 공통으로 싣는다.
+function oosResponseFields(oosGate) {
+  if (!oosGate) {
+    return { intake_gate_verdict: null, oosGate: null, oos_gate_message: null, observationOnly: false, oos_guidance: null };
+  }
+  const guidance = oosGate.quarantine ? {
+    verdict: oosGate.verdict,
+    status: oosGate.verdict === 'FAIL' ? 'fail' : 'hold',
+    error: oosGate.verdict === 'FAIL' ? 'oos_failed' : 'oos_hold',
+    reasonCodes: oosGate.reasonCodes,
+    message: oosGate.message,
+    quarantined: true,
+    requiresForceRegister: oosGate.requiresForceRegister === true,
+    nextAction: oosGate.nextAction,
+  } : null;
+  return {
+    intake_gate_verdict: oosGate.verdict,
+    oosGate: summarizeOosGate(oosGate),
+    oos_gate_message: oosGate.message,
+    observationOnly: oosGate.quarantine === true,
+    oos_guidance: guidance,
+  };
+}
+
 function sanitizeSavedItem(body) {
   const name = String(body?.name || body?.strategy?.name || '저장된 매매법').replace(/\s+/g, ' ').trim().slice(0, 60);
   const category = String(body?.category || '기타').replace(/\s+/g, ' ').trim().slice(0, 30) || '기타';
-  const memo = String(body?.memo || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  const memo = safeMemoText(body?.memo).replace(/\s+/g, ' ').trim().slice(0, 300);
   const now = new Date().toISOString();
   const id = String(body?.id || (`st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 48);
   const strategy = body?.strategy && typeof body.strategy === 'object' ? body.strategy : {};
@@ -2292,6 +2333,7 @@ async function handleSaveStrategy(request, env) {
   const forceRegister = body?.forceRegister === true;
   const applyUpgrade = body?.applyUpgrade !== false;
   let intake = null;
+  let oosGate = null;
   if (!skipIntakeGate) {
     let existing = [];
     if (hasKv(env)) {
@@ -2305,6 +2347,8 @@ async function handleSaveStrategy(request, env) {
       existing = Array.isArray(storedRes.value) ? storedRes.value : [];
     }
     intake = autoUpgradeAndValidate(item, { existingStrategies: existing, market: item.strategy?.market });
+    // [v22.19] 저장 전 OOS 게이트 — 정적 검증 뒤 body.oosBacktest 검증(없음·타임아웃·실패·표본부족·기준미달 → HOLD·관찰 격리)
+    oosGate = evaluateOosGate(body?.oosBacktest, { forceRegister });
     if (intake.blocked && !forceRegister) {
       const isDup = intake.duplicates.length > 0;
       const dupNames = intake.duplicates.slice(0, 3).map((d) => d.name).join(', ');
@@ -2324,6 +2368,7 @@ async function handleSaveStrategy(request, env) {
         upgradeSuggestion: intake.upgradeSuggestion,
         qualityReport: intake.qualityReport,
         persisted: false,
+        ...oosResponseFields(oosGate),
       }, 409);
     }
     // 자동 복원(업그레이드) 반영 — 원본은 qualityReport.originalParams 에 보존
@@ -2332,6 +2377,12 @@ async function handleSaveStrategy(request, env) {
       item.autoUpgraded = true;
     }
     item.qualityReport = intake.qualityReport;
+    item.qualityReport.oosGate = summarizeOosGate(oosGate);
+    // [v22.19] OOS 게이트 탈락 → [HOLD·관찰] 접두 + 카테고리 HOLD·관찰 + observationOnly=true 강제 격리.
+    //  · forceRegister:true 로도 격리는 풀리지 않는다(강제 등록은 정적 차단만 우회).
+    //  · applyOosQuarantine 이 item.oosGate 를 기록하고, ADOPT 면 요약만 남긴다.
+    if (oosGate.quarantine) applyOosQuarantine(item, oosGate);
+    else item.oosGate = summarizeOosGate(oosGate);
     item.intakeGate = {
       action: intake.recommendedAction,
       blocked: intake.blocked,
@@ -2344,6 +2395,10 @@ async function handleSaveStrategy(request, env) {
       duplicateIds: intake.duplicates.map((d) => d.id).filter(Boolean),
       costModel: INTAKE_COST_MODEL.label,
       checkedAt: intake.qualityReport.checkedAt,
+      intakeGateVerdict: oosGate.verdict,
+      oosVerdict: oosGate.verdict,
+      observationOnly: oosGate.quarantine,
+      oosReasonCodes: oosGate.reasonCodes,
     };
   }
   if (!hasKv(env)) {
@@ -2353,9 +2408,10 @@ async function handleSaveStrategy(request, env) {
       persisted: false,
       item,
       intakeGate: intake ? item.intakeGate : null,
-      qualityReport: intake ? intake.qualityReport : null,
+      qualityReport: intake ? item.qualityReport : null,
       autoUpgraded: Boolean(intake && intake.repaired && applyUpgrade),
       upgradeSuggestion: intake ? intake.upgradeSuggestion : null,
+      ...oosResponseFields(oosGate),
       message: 'LEARNING_KV가 미바인딩 상태여서 서버 대신 브라우저 보관함에 저장됩니다.',
     });
   }
@@ -2425,9 +2481,10 @@ async function handleSaveStrategy(request, env) {
         duplicateCandidates,
         duplicatePolicy,
         intakeGate: intake ? item.intakeGate : null,
-        qualityReport: intake ? intake.qualityReport : null,
+        qualityReport: intake ? item.qualityReport : null,
         autoUpgraded: Boolean(intake && intake.repaired && applyUpgrade),
         upgradeSuggestion: intake ? intake.upgradeSuggestion : null,
+        ...oosResponseFields(oosGate),
         categories: buildCategoriesSummary(next),
         count: next.length,
         storage: buildSavedStorageMeta(nextBytes, next.length),
@@ -2497,6 +2554,18 @@ async function handlePreflightStrategy(request, env) {
   }
 
   const result = autoUpgradeAndValidate(candidate, { existingStrategies: existing, market: strategy.market });
+  // [v22.19] 사전 점검도 oosBacktest 가 오면 같은 OOS 게이트 판정을 계산해 돌려준다(KV 쓰기 0건).
+  const preflightOosGate = evaluateOosGate(body?.oosBacktest, { forceRegister: body?.forceRegister === true });
+  let quarantinePreview = null;
+  if (preflightOosGate.quarantine) {
+    const preview = applyOosQuarantine({
+      id: candidate.id || null,
+      name: String(candidate.name || result.name || strategy.name || '저장된 매매법'),
+      category: candidate.category || '기타',
+      strategy: { ...result.strategy },
+    }, preflightOosGate);
+    quarantinePreview = { name: preview.name, category: preview.category, observationOnly: true, verdict: preflightOosGate.verdict };
+  }
   return jsonResponse({
     ok: true,
     dryRun: true,
@@ -2505,6 +2574,8 @@ async function handlePreflightStrategy(request, env) {
     hasLearningKv,
     existingCount: existing.length,
     ...result,
+    ...oosResponseFields(preflightOosGate),
+    quarantinePreview,
   });
 }
 

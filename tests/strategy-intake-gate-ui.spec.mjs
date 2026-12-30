@@ -74,7 +74,7 @@ function healthyStrategy(overrides = {}) {
 }
 
 /** 브라우저의 workers.dev 요청을 실제 Worker 코드 + 인메모리 KV 로 처리한다. */
-async function routeWorkers(page, { env, extractStrategy, log }) {
+async function routeWorkers(page, { env, extractStrategy, log, oosBacktest }) {
   await page.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -84,6 +84,15 @@ async function routeWorkers(page, { env, extractStrategy, log }) {
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       if (url.hostname.startsWith('toss-strategy-scanner')) {
         if (url.pathname === '/api/scan') return route.fulfill({ status: 200, headers, body: JSON.stringify({ results: [] }) });
+        if (url.pathname === '/api/backtest') {
+          // [v22.19] 저장 전 OOS 백테스트(mode:'oos') — 기본은 기준 통과(ADOPT) 응답, 테스트별 덮어쓰기 가능
+          const body = request.postDataJSON ? (request.postDataJSON() || {}) : {};
+          if (log) log.push({ path: url.pathname, method: request.method(), body: { mode: body.mode } });
+          const payload = body.mode === 'oos'
+            ? (oosBacktest || { ok: true, mode: 'oos', trades: 32, entryDays: 24, winRate: 54.5, pf: 1.42, pf2x: 1.18, expectancyR: 0.21, mdd: -9.8, foldsPositive: 3, verdict: 'ADOPT' })
+            : { ok: true, status: 'ok' };
+          return route.fulfill({ status: oosBacktest && oosBacktest.__status ? oosBacktest.__status : 200, headers, body: JSON.stringify(payload) });
+        }
         return route.fulfill({ status: 200, headers, body: JSON.stringify({ ok: true, status: 'ok' }) });
       }
       if (url.pathname === '/api/extract-strategy' && extractStrategy) {
@@ -449,6 +458,130 @@ test('390px: 복원 가능한 죽은 신호 — 알림 모달 → [자동 복원
     const cardText = await page.locator('#libList .lib-item').first().textContent();
     assert.match(cardText, /규칙 복원됨/);
     await assertNoOverflow(page, 'repair-and-register mobile');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// [v22.19] 저장 전 OOS 게이트 UI — 실패 시 [HOLD·관찰] 격리 + 안내 문구
+// ─────────────────────────────────────────────────────────────────────────────
+test('390px: [v22.19] OOS 백테스트 실패(2배 비용 PF≤1.0) → [HOLD·관찰] 격리 저장 · 안내 문구 · 관찰 전용 플래그', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  const store = createKv({});
+  const env = { LEARNING_KV: store };
+  const log = [];
+  const oosFail = { ok: true, mode: 'oos', trades: 30, entryDays: 20, winRate: 52, pf: 1.30, pf2x: 0.92, expectancyR: 0.1, mdd: -12, foldsPositive: 2, verdict: 'FAIL' };
+  await routeWorkers(page, {
+    env,
+    log,
+    oosBacktest: oosFail,
+    extractStrategy: (body) => ({ version: 'test', strategy: { ...healthyStrategy({ name: 'OOS 실패 전략' }) }, video: { videoId: VIDEO_A, title: '테스트 영상', url: 'https://youtu.be/' + VIDEO_A, inputUrl: body.url }, analysis_status: { notes: [] } }),
+  });
+  try {
+    await openApp(page, `http://127.0.0.1:${server.address().port}/`);
+    await page.locator('#ytUrl').fill('https://youtu.be/' + VIDEO_A);
+    await analyze(page);
+    await waitFor(() => log.some((x) => x.path === '/api/backtest' && x.body && x.body.mode === 'oos'), '/api/backtest mode:oos 호출');
+    await waitFor(() => store.data.has('saved_strategies'), 'OOS 실패 후 격리 저장');
+    await waitFor(async () => (await savedFromLocal(page))[0]?.category === 'HOLD·관찰', '로컬 항목 HOLD·관찰 격리');
+
+    const stored = JSON.parse(store.data.get('saved_strategies'));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].name, '[HOLD·관찰] OOS 실패 전략');
+    assert.equal(stored[0].category, 'HOLD·관찰');
+    assert.equal(stored[0].observationOnly, true);
+    assert.equal(stored[0].executionPolicy.observationOnly, true);
+    assert.equal(stored[0].intakeGate.observationOnly, true);
+    assert.equal(stored[0].intakeGate.intakeGateVerdict, 'FAIL');
+    assert.ok(stored[0].oosGate.reasonCodes.includes('OOS_PF2X_NOT_ABOVE_1'));
+
+    const local = await savedFromLocal(page);
+    assert.equal(local[0].name, '[HOLD·관찰] OOS 실패 전략');
+    assert.equal(local[0].category, 'HOLD·관찰');
+    assert.equal(local[0].observationOnly, true);
+    const notice = await page.locator('#analyzeStatus').textContent();
+    assert.match(notice, /HOLD·관찰/);
+    assert.match(notice, /OOS 검증 실패/);
+    const cardText = await page.locator('#libList .lib-item').first().textContent();
+    assert.match(cardText, /HOLD·관찰/);
+    await assertNoOverflow(page, 'OOS fail quarantine mobile');
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+});
+
+test('390px: [v22.19] 자동 저장 카테고리·memo 수리 — TD 9(RSI 기본값 30/70)가 RSI/과매도로 가지 않고 객체 메모가 [object Object] 가 아니다', { timeout: 60000 }, async () => {
+  const server = await startServer();
+  const browser = await launchBrowser();
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(String(error)));
+  const store = createKv({});
+  const env = { LEARNING_KV: store };
+  const log = [];
+  await routeWorkers(page, { env, log });
+  try {
+    await openApp(page, `http://127.0.0.1:${server.address().port}/`);
+    await waitFor(() => log.some((x) => x.path === '/api/strategies' && x.method === 'GET'), '초기 보관함 동기화');
+
+    const cats = await page.evaluate(() => {
+      const c = window.YTStrategyCategory;
+      return {
+        td9: c.determineAutoCategory({
+          name: '톰 디마크 TD 9 주식 일봉 스윙 전략',
+          summary: '오늘 종가가 4봉 전 종가보다 낮은 상태가 9번 이어지면 TD 9로 인식하고 완성된 캔들 종가에 매수하여 10일선 위 마감 시 청산하는 톰 디마크 매매전략.',
+          maRule: 'PRICE_NEAR_MA20', rsiMin: 30, rsiMax: 70, timeframe: '일봉 스윙',
+          coreLogic: '주가가 연속적으로 하락해 변곡점에 도달했을 때 매수하고 10일선 회복 또는 10봉 경과 시 청산하는 전략입니다.',
+          entryConditions: ['오늘 종가가 4봉 전 종가보다 낮게 마감하는 카운트가 9번 연속으로 이어져 TD 9가 완성될 것'],
+          exitConditions: ['종가가 10일 이동평균선 위로 마감하면 해당 종가에 청산할 것'],
+        }, '차트 위에 9뜰때 다 매수했더니 43전 43승', [{ id: 'n1', title: '메모', text: '9번 연속 하락 카운트' }]),
+        livermore: c.determineAutoCategory({
+          name: '제시 리버모어 피라미딩 전략',
+          summary: '박스권 돌파 시 자산의 10%를 먼저 매수하고 수익이 날 때마다 20%, 30%, 40%를 추가 매수(불타기)하는 추세추종 매매법입니다.',
+          maRule: 'PRICE_NEAR_MA20', rsiMin: 30, rsiMax: 70, timeframe: '일봉 스윙',
+          coreLogic: '보조지표 없이 가격과 거래량만 활용하여, 박스권을 큰 거래량과 함께 돌파하는 순간 초기 진입 후 상승 추세에 따라 비중을 늘려가는 불타기(피라미딩) 전략입니다.',
+        }, '소액으로도 가능한 피라미딩 매매법', []),
+      };
+    });
+    assert.equal(cats.td9, '눌림목/스윙');
+    assert.equal(cats.livermore, '추세/이평선');
+
+    const auto = await page.evaluate((vid) => window.__ytStrategyBridge.autoSaveJobStrategyToLibrary({
+      videoId: vid,
+      title: '차트 위에 9뜰때 다 매수했더니 43전 43승',
+      notes: [{ id: 'n1', title: '영상 메모', text: '9연속 하락 카운트에서 매수', method: 'title' }],
+      data: { video: { videoId: vid, title: '차트 위에 9뜰때 다 매수했더니 43전 43승', url: 'https://youtu.be/' + vid }, analysis_status: { notes: [] }, strategy: {} },
+      strategy: {
+        name: '톰 디마크 TD 9 주식 일봉 스윙 전략', market: 'KR', maRule: 'PRICE_NEAR_MA20', rsiMin: 30, rsiMax: 70,
+        volumeRatio: 1, buyBandPct: 2, stopLossPct: 5, sellTargetPct: 8.5, takeProfitPct: 16, timeframe: '일봉 스윙',
+        summary: '오늘 종가가 4봉 전 종가보다 낮은 상태가 9번 이어지면 TD 9로 인식하고 10일선 위 마감 시 청산하는 매매전략.',
+        coreLogic: '주가가 연속적으로 하락해 변곡점에 도달했을 때 매수하고 10일선 회복 시 청산하는 전략입니다.',
+        entryConditions: ['오늘 종가가 4봉 전 종가보다 낮게 마감하는 카운트가 9번 연속으로 이어져 TD 9가 완성될 것'],
+        exitConditions: ['손절 -5%', '1차 목표 +8.5%에서 절반 익절'],
+        sourceUrl: 'https://youtu.be/' + vid,
+      },
+    }), VIDEO_A);
+    assert.equal(auto && auto.success, true);
+    await waitFor(() => store.data.has('saved_strategies'), '자동 저장 완료');
+    await waitFor(() => log.some((x) => x.path === '/api/strategies' && x.method === 'POST' && x.status === 200), '자동 저장 POST');
+    const stored = JSON.parse(store.data.get('saved_strategies'));
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0].category, '눌림목/스윙', 'TD 9 일봉 스윙은 RSI/과매도가 아니다');
+    assert.equal(stored[0].memo.includes('[object Object]'), false, 'memo 가 객체 때문에 [object Object] 가 되지 않는다');
+    assert.match(stored[0].memo, /9연속 하락 카운트에서 매수/);
+    assert.equal(stored[0].name.indexOf('[HOLD·관찰]'), -1, 'OOS ADOPT 통과 시 격리 접두가 붙지 않는다');
+    assert.equal(stored[0].observationOnly, undefined);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

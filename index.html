@@ -4812,6 +4812,7 @@
   <!-- v14.0 보안·알림, v16.0 백테스트·차트, v18.0 허깅페이스 AI & v19.0 자가치유 워치독 -->
   <script src="./js/result-jump.js"></script>
   <script src="./js/strategy-inputs.js"></script>
+  <script src="./js/strategy-category.js"></script>
   <script src="./js/strategy-duplicates.js"></script>
   <script src="./js/strategy-documents.js"></script>
   <script src="./js/security-alerts.js"></script>
@@ -6985,28 +6986,32 @@
       }
 
       function determineAutoCategory(strategy, videoTitle, notes) {
+        // [v22.19] 원문 키워드 기반 분류로 수정 — 자세한 규칙은 js/strategy-category.js
+        if (window.YTStrategyCategory && typeof window.YTStrategyCategory.determineAutoCategory === 'function') {
+          return window.YTStrategyCategory.determineAutoCategory(strategy, videoTitle, notes);
+        }
         var text = [
           strategy && strategy.name,
           strategy && strategy.summary,
           strategy && strategy.timeframe,
           strategy && strategy.maRule,
           videoTitle,
-          Array.isArray(notes) ? notes.join(' ') : ''
+          Array.isArray(notes) ? notes.map(function (n) { return (n && typeof n === 'object') ? String(n.text || '') : String(n); }).join(' ') : ''
         ].filter(Boolean).join(' ').toLowerCase();
-
         if (strategy && (strategy.isDayTrading || strategy.timeframe === 'day' || strategy.timeframe === 'scalping' || strategy.timeframe === '3m' || strategy.timeframe === '5m' || strategy.timeframe === '15m')) {
           return '⚡ 단타 매매법';
         }
         if (/단타|스캘핑|데이트레이딩|초단타|당일청산|시초가|분봉|3분|5분|15분/i.test(text)) {
           return '⚡ 단타 매매법';
         }
-        if (/rsi|과매도|과매수|다이버전스/i.test(text) || (strategy && (strategy.rsiMin > 0 || strategy.rsiMax < 100))) {
+        // [v22.19] rsiMin/rsiMax·maRule 같은 LLM 기본 파라미터로는 분류하지 않는다(명시적 키워드만).
+        if (/rsi|과매도|과매수|다이버전스/i.test(text)) {
           return 'RSI/과매도';
         }
         if (/눌림목|스윙|되돌림|pullback|지지/i.test(text)) {
           return '눌림목/스윙';
         }
-        if (/이평선|골든크로스|정배열|추세|이동평균|돌파|breakout/i.test(text) || (strategy && strategy.maRule && strategy.maRule !== 'NONE')) {
+        if (/이평선|골든크로스|정배열|추세|이동평균|돌파|박스|breakout/i.test(text)) {
           return '추세/이평선';
         }
         return '기타';
@@ -7074,6 +7079,8 @@
           analysis_status: item.analysis_status || null
         };
         if (item.id) payload.id = item.id;
+        // [v22.19] OOS 백테스트 결과가 있으면 사전 점검에도 같이 보낸다(서버 intake_gate_verdict 계산).
+        if (item.oosBacktest) payload.oosBacktest = item.oosBacktest;
         return safeFetch(target, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -7084,6 +7091,75 @@
             return d;
           });
         }).catch(function () { return null; });
+      }
+
+      /* ── [v22.19] 저장 전 OOS(표본외) 백테스트 — POST /api/backtest mode:'oos' (9.5초 타임아웃) ──
+       *  정적 통과 후 호출해 결과를 item.oosBacktest 에 붙인다.
+       *  타임아웃·오류·표본부족·기준미달이면 일반 카테고리로 저장하지 않고 [HOLD·관찰]로 격리한다. */
+      var OOS_BACKTEST_TIMEOUT_MS = 9500;
+      function runOosBacktest(strategy) {
+        var target = USE_DIRECT_WORKER ? (SCANNER_URL + '/api/backtest') : 'api/backtest';
+        var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+        var startedAt = Date.now();
+        var timer = setTimeout(function () { if (ctrl) { try { ctrl.abort(); } catch (e) {} } }, OOS_BACKTEST_TIMEOUT_MS);
+        return safeFetch(target, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'oos', strategy: strategy }),
+          signal: ctrl ? ctrl.signal : undefined
+        }).then(function (r) {
+          return r.json().catch(function () { return null; }).then(function (d) {
+            if (!r.ok || !d || typeof d !== 'object') return { ok: false, error: 'oos_http_' + r.status, timedOut: false };
+            return d;
+          });
+        }).catch(function (e) {
+          var aborted = Boolean(e && (e.name === 'AbortError' || /abort/i.test(String(e.message || ''))));
+          return { ok: false, error: aborted ? 'timeout' : 'network_error', timedOut: aborted, message: String((e && e.message) || e).slice(0, 120) };
+        }).then(function (res) {
+          clearTimeout(timer);
+          if (res && typeof res === 'object') {
+            res.clientElapsedMs = Date.now() - startedAt;
+            if (res.clientElapsedMs >= OOS_BACKTEST_TIMEOUT_MS && res.ok !== true) res.timedOut = true;
+          }
+          return res;
+        });
+      }
+
+      function classifyOosResult(oosBacktest) {
+        if (window.YTStrategyCategory && typeof window.YTStrategyCategory.classifyOosGate === 'function') {
+          return window.YTStrategyCategory.classifyOosGate(oosBacktest);
+        }
+        return { verdict: 'HOLD', intakeGateVerdict: 'HOLD', quarantine: true, reasonCodes: ['OOS_MISSING'], metrics: {}, thresholds: {}, message: '🟡 OOS 검증 결과를 확인하지 못해 [HOLD·관찰]로 격리 저장합니다.' };
+      }
+
+      function applyOosGateToLocalItem(item, gate) {
+        if (!item || !gate) return item;
+        if (window.YTStrategyCategory && typeof window.YTStrategyCategory.applyLocalQuarantine === 'function') {
+          window.YTStrategyCategory.applyLocalQuarantine(item, gate);
+        } else if (gate.quarantine) {
+          item.category = 'HOLD·관찰';
+          item.observationOnly = true;
+          if (String(item.name || '').indexOf('[HOLD·관찰]') !== 0) item.name = ('[HOLD·관찰] ' + String(item.name || '')).slice(0, 60);
+        }
+        if (gate.quarantine && state.categories.indexOf(item.category) < 0) state.categories.push(item.category);
+        return item;
+      }
+
+      function runOosBacktestAndAttach(item) {
+        return runOosBacktest(item.strategy || {}).then(function (oos) {
+          item.oosBacktest = oos;
+          var gate = classifyOosResult(oos);
+          item.intake_gate_verdict = gate.verdict;
+          if (gate.quarantine) applyOosGateToLocalItem(item, gate);
+          return gate;
+        });
+      }
+
+      function oosNoticeText(baseText, item, data) {
+        var verdict = (data && data.intake_gate_verdict) || item.intake_gate_verdict || null;
+        var msg = (data && data.oos_gate_message) || (item.oosGate && item.oosGate.message) || '';
+        if (!verdict || verdict === 'ADOPT') return baseText;
+        return baseText + ' · ' + (msg || ('OOS ' + verdict));
       }
 
       function applyIntakeUpgradeToStrategy(strategy, after) {
@@ -7102,6 +7178,17 @@
         if (src.qualityReport) item.qualityReport = src.qualityReport;
         if (src.intakeGate) item.intakeGate = src.intakeGate;
         if (src.autoUpgraded) item.autoUpgraded = true;
+        // [v22.19] 서버 OOS 게이트가 [HOLD·관찰] 격리·관찰 전용으로 바꾼 이름·카테고리·플래그를 로컬에도 반영
+        if (typeof src.name === 'string' && src.name) item.name = src.name;
+        if (typeof src.title === 'string' && src.title) item.title = src.title;
+        if (typeof src.category === 'string' && src.category) {
+          item.category = src.category;
+          if (state.categories.indexOf(src.category) < 0) state.categories.push(src.category);
+        }
+        if (src.observationOnly !== undefined) item.observationOnly = src.observationOnly;
+        if (src.executionPolicy && typeof src.executionPolicy === 'object') item.executionPolicy = src.executionPolicy;
+        if (src.oosGate && typeof src.oosGate === 'object') item.oosGate = src.oosGate;
+        if (data.intake_gate_verdict) item.intake_gate_verdict = data.intake_gate_verdict;
         if (data.id) item.id = data.id;
       }
 
@@ -7271,12 +7358,14 @@
                 }) : '';
                 var badgeSuffix = badges ? ' · ' + badges : '';
                 var srvDup = data && Array.isArray(data.duplicateCandidates) && data.duplicateCandidates.length ? ' · 서버 중복 후보 ' + data.duplicateCandidates.length + '건' : '';
+                var gateVerdict = data && data.intake_gate_verdict ? data.intake_gate_verdict : null;
+                var saveOkType = !gateVerdict || gateVerdict === 'ADOPT' ? 'ok' : (gateVerdict === 'FAIL' ? 'err' : 'warn');
                 if (localOk) {
-                  setNotice('saveStatus', 'ok', '✅ 서버 + 브라우저 저장됨: ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup);
+                  setNotice('saveStatus', saveOkType, oosNoticeText('✅ 서버 + 브라우저 저장됨: ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup, item, data));
                 } else {
-                  setNotice('saveStatus', 'ok', '✅ 서버 저장됨 (샌드박스 브라우저 저장은 차단됨): ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup);
+                  setNotice('saveStatus', saveOkType, oosNoticeText('✅ 서버 저장됨 (샌드박스 브라우저 저장은 차단됨): ‘' + item.name + '’ [' + item.category + ']' + badgeSuffix + srvDup, item, data));
                 }
-                return { ok: true, item: item, data: data };
+                return { ok: true, item: item, data: data, intake_gate_verdict: gateVerdict, oosGate: data ? data.oosGate : null };
               }
               if (localOk) {
                 setNotice('saveStatus', 'warn', '⚠️ 브라우저 임시 저장됨 (서버 응답 HTTP ' + r.status + ' · Worker v7 배포 권장)');
@@ -7334,6 +7423,10 @@
               }
               persistLibraryLocal();
               renderLibrary();
+              if (data && data.intake_gate_verdict && data.intake_gate_verdict !== 'ADOPT') {
+                // [v22.19] 서버 OOS 게이트 격리 결과를 사용자에게 알린다(조용히 일반 저장된 것처럼 보이지 않게).
+                setNotice('analyzeStatus', 'warn', oosNoticeText('📁 보관함 [' + item.category + ']에 격리 저장됨: ' + item.name, item, data));
+              }
             }
           });
         }).catch(function (e) {
@@ -7387,7 +7480,14 @@
           }
         }
 
-        var memo = (job.notes && job.notes.length) ? job.notes.join('\n') : (st.summary || '');
+        // [v22.19] 메모가 객체 배열({text, ...})일 때 join 이 '[object Object]' 를 만들던 결함 수정
+        var memoText = '';
+        if (window.YTStrategyCategory && typeof window.YTStrategyCategory.notesText === 'function') memoText = window.YTStrategyCategory.notesText(job.notes);
+        else if (window.YTStrategyInputs && typeof window.YTStrategyInputs.memoText === 'function') memoText = window.YTStrategyInputs.memoText(job.notes);
+        var summaryText = (window.YTStrategyCategory && typeof window.YTStrategyCategory.safeMemoText === 'function')
+          ? window.YTStrategyCategory.safeMemoText(st.summary)
+          : String(st.summary || '');
+        var memo = (memoText || summaryText || '').slice(0, 300);
         var item = {
           id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
           name: name,
@@ -7415,6 +7515,7 @@
         renderLibrary();
 
         // [v22.4] 등록 입구 게이트 — 중복·복원 불가 죽은 신호면 로컬 자동 저장을 되돌리고 알림 모달을 띄운다.
+        // [v22.19] 정적 통과 후 저장 전 OOS 백테스트 실행 — 미검증·기준미달이면 [HOLD·관찰]로 격리 저장 + 안내 문구.
         runIntakePreflight(item).then(function (pre) {
           if (pre && pre.blocked) {
             state.savedStrategies = state.savedStrategies.filter(function (x) { return !(x && x.id === item.id); });
@@ -7423,14 +7524,20 @@
             persistLibraryLocal();
             renderLibrary();
             openIntakeGateModal(pre, item, { source: 'autoSave', job: job });
-            return;
+            return null;
           }
-          // 자동 복원 제안(REPAIR_AND_REGISTER)은 원본 그대로 저장 요청을 보내고,
-          // 서버 게이트(/api/strategies)가 복원·검증·원본 보존(qualityReport.originalParams)까지 기록한다.
-          if (typeof showAppToast === 'function') {
-            showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + name);
-          }
-          postAutoSavedItem(item, job, false);
+          return runOosBacktestAndAttach(item).then(function (gate) {
+            // 자동 복원 제안(REPAIR_AND_REGISTER)은 원본 그대로 저장 요청을 보내고,
+            // 서버 게이트(/api/strategies)가 복원·검증·원본 보존(qualityReport.originalParams)까지 기록한다.
+            if (typeof showAppToast === 'function') {
+              if (gate && gate.quarantine) {
+                showAppToast(gate.verdict === 'FAIL' ? 'error' : 'success', '🟡 보관함 [HOLD·관찰] 격리 저장(실주문 차단): ' + item.name);
+              } else {
+                showAppToast('success', '📁 보관함 [' + item.category + ']에 자동 저장되었습니다: ' + item.name + ' · OOS 통과(ADOPT)');
+              }
+            }
+            postAutoSavedItem(item, job, false);
+          });
         });
 
         return { success: true, item: item };
@@ -7477,7 +7584,18 @@
               : '재검증: 자동 복원으로 해결되지 않는 죽은 신호가 남아 있습니다(예: 진입 규칙 없음). 원문 규칙을 보완하거나 [그래도 등록]을 선택해 주세요.');
             return;
           }
-          // 재검증 통과 → 원본을 보내 서버 게이트가 복원 적용·원본 보존·검증 배지를 기록한다.
+          // 재검증 통과 → OOS 백테스트를 붙여 원본을 보낸다(서버 게이트가 복원 적용·원본 보존·검증 배지·OOS 판정 기록).
+          intakeRunOosThenRegister(pending, checkItem);
+        });
+      }
+
+      function intakeRunOosThenRegister(pending, checkItem) {
+        setIntakeGateNote('wait', 'OOS(표본외) 백테스트로 성과를 검증하고 있습니다…');
+        runOosBacktestAndAttach(checkItem).then(function (gate) {
+          pending.item.oosBacktest = checkItem.oosBacktest;
+          if (gate && gate.quarantine) pending.item.intake_gate_verdict = gate.verdict;
+          var btn = $('intakeRepairBtn');
+          if (btn) btn.disabled = false;
           registerPendingIntakeItem(pending);
         });
       }
@@ -7496,8 +7614,9 @@
         setIntakeGateNote('wait', '기존 중복 항목 ‘' + (target.name || target.id) + '’을(를) 삭제하는 중…');
         Promise.resolve(deleteLibraryItem(target.id)).then(function () {
           if (btn) btn.disabled = false;
-          return runIntakePreflight(pending.checkItem || pending.item).then(function (pre) {
-            if (!pre) { registerPendingIntakeItem(pending); return; }
+          var checkItem = pending.checkItem || pending.item;
+          return runIntakePreflight(checkItem).then(function (pre) {
+            if (!pre) { intakeRunOosThenRegister(pending, checkItem); return; }
             pending.result = pre;
             if (pre.blocked) {
               renderIntakeGateModal(pre, pending.item);
@@ -7506,7 +7625,7 @@
                 : '기존 중복 1건을 삭제했습니다. 다른 죽은 신호가 남아 있습니다.');
               return;
             }
-            registerPendingIntakeItem(pending);
+            intakeRunOosThenRegister(pending, checkItem);
           });
         });
       }
@@ -7579,18 +7698,29 @@
           state.savingStrategy = false;
           if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
           if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
-          if (!pre) {
-            // 사전 점검 응답이 없는 구형 Worker·모의 응답 호환: 기존 저장 흐름으로 진행(서버 게이트가 2차로 막는다).
-            commitStrategyToLibrary(item, {});
-            return;
-          }
           // 중복 또는 죽은 신호(자동 복원 가능 포함)가 감지되면 커스텀 알림 모달을 띄운다.
-          if (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER') {
+          if (pre && (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER')) {
             openIntakeGateModal(pre, item, { source: 'savePanel' });
-            return;
+            return null;
           }
-          // 정상 통과: 원본 그대로 저장(서버 게이트가 qualityReport·검증 배지를 첨부한다).
-          commitStrategyToLibrary(item, { preflight: pre });
+          // 2단계: 정적 통과 → 저장 전 OOS(표본외) 백테스트(mode:'oos' · 9.5초 타임아웃) 후 oosBacktest 를 붙여 저장.
+          //  (사전 점검 응답이 없는 구형 Worker 호환이어도 OOS 게이트는 건너뛰지 않는다.)
+          state.savingStrategy = true;
+          if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = true;
+          if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = true;
+          setNotice('saveStatus', 'wait', '정적 점검 통과 — 저장 전 OOS(표본외) 백테스트로 성과를 검증하고 있습니다…');
+          return runOosBacktestAndAttach(item).then(function (gate) {
+            state.savingStrategy = false;
+            if ($('confirmSaveBtn')) $('confirmSaveBtn').disabled = false;
+            if ($('saveAnywayBtn')) $('saveAnywayBtn').disabled = false;
+            if (gate && gate.quarantine) {
+              // 타임아웃·오류·표본부족·기준미달이면 조용히 일반 카테고리로 저장하지 않고 [HOLD·관찰]로 격리 저장 + 안내 문구.
+              setNotice('saveStatus', gate.verdict === 'FAIL' ? 'err' : 'warn', '⚠️ ' + gate.message + ' [HOLD·관찰]로 격리 저장합니다…');
+              if (typeof showAppToast === 'function') showAppToast(gate.verdict === 'FAIL' ? 'error' : 'success', '⚠️ 보관함 [HOLD·관찰] 격리 저장(실주문 차단): ' + item.name);
+            }
+            // 원본 그대로 저장(서버 게이트가 qualityReport·검증 배지·최종 판정을 첨부한다).
+            commitStrategyToLibrary(item, { preflight: pre || null });
+          });
         });
       }
 
@@ -12927,19 +13057,18 @@
         var item = makerBuildSaveItem(c);
         makerNotice('makerSaveStatus', 'wait', '등록 전 점검(입구 게이트 preflight · 중복·죽은 신호·자동 복원)을 확인하고 있습니다…');
         runIntakePreflight(item).then(function (pre) {
-          if (!pre) {
-            commitStrategyToLibrary(item, {}).then(function (res) {
-              afterMakerSave(c, item, res);
-            });
-            return;
-          }
-          if (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER') {
+          if (pre && (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER')) {
             makerNotice('makerSaveStatus', 'warn', '등록 전 점검 결과를 아래 알림에서 확인해 주세요.');
             openIntakeGateModal(pre, item, { source: 'savePanel' });
-            return;
+            return null;
           }
-          commitStrategyToLibrary(item, { preflight: pre }).then(function (res) {
-            afterMakerSave(c, item, res, pre);
+          // [v22.19] 정적 통과 후 OOS 백테스트 결과를 붙여 저장(미검증·기준미달은 [HOLD·관찰] 격리).
+          makerNotice('makerSaveStatus', 'wait', '정적 점검 통과 — 저장 전 OOS(표본외) 백테스트로 성과를 검증하고 있습니다…');
+          return runOosBacktestAndAttach(item).then(function (gate) {
+            if (gate && gate.quarantine) makerNotice('makerSaveStatus', gate.verdict === 'FAIL' ? 'err' : 'warn', '⚠️ ' + gate.message);
+            return commitStrategyToLibrary(item, { preflight: pre || null }).then(function (res) {
+              afterMakerSave(c, item, res, pre || null);
+            });
           });
         }).catch(function () {
           makerNotice('makerSaveStatus', 'err', '저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.');
