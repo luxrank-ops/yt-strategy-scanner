@@ -9,7 +9,7 @@ import {
   MACRO_EVENTS,
   MACRO_OUTCOMES,
 } from './src/macro-eod.js';
-import { runStrategyBacktest, fetchDynamicTopStocks } from './src/backtest.js';
+import { runStrategyBacktest, runOosBacktest, fetchDynamicTopStocks } from './src/backtest.js';
 import { runWinRateOptimizer } from './src/optimizer.js';
 import { scanFvgSmcUniverse, runFvgComparisonBacktest } from './src/fvg-smc.js';
 
@@ -1505,12 +1505,22 @@ async function handleBacktest(request) {
   try { body = await request.json(); } catch { return jsonResponse({ error: 'invalid_json', message: '요청 본문이 JSON이 아닙니다.' }, 400); }
   const st = normalizeStrategy(body?.strategy || body || {});
   const query = String(body?.query || '').trim();
+  // [v22.19] mode:'oos' — 5년 일봉 70/30 분할 OOS(표본외) 검증. 저장 전 게이트가 쓰는 oosBacktest 를 만든다.
+  const mode = String(body?.mode || '').trim().toLowerCase();
 
   let targets = [];
   try {
     targets = await resolveBacktestTargets(query, st.market);
   } catch (e) {
+    if (mode === 'oos') {
+      return jsonResponse({ ok: false, mode: 'oos', error: 'stock_not_found', timedOut: false, message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
+    }
     return jsonResponse({ error: 'stock_not_found', message: String(e?.message || `‘${query}’ 종목을 찾지 못했습니다.`) }, 404);
+  }
+
+  if (mode === 'oos') {
+    const oosReport = await runOosBacktest({ targets, strategy: st, fetchYahooChart, parseChart });
+    return jsonResponse({ service: 'toss-strategy-scanner', version: VERSION, ...oosReport });
   }
 
   const report = await runStrategyBacktest({

@@ -623,6 +623,197 @@ export function autoUpgradeAndValidate(candidate, options = {}) {
   };
 }
 
+// ── [v22.19] 저장 전 OOS(표본외) 백테스트 게이트 ──────────────────────────────
+//  · 정적 검증(autoUpgradeAndValidate)을 통과해도, 실측 시세 기반 OOS 백테스트 결과
+//    (body.oosBacktest — toss-strategy-scanner /api/backtest mode:'oos')가 없거나 기준 미달이면
+//    [HOLD·관찰] 접두 + 카테고리 'HOLD·관찰' + observationOnly=true 로 강제 격리 저장한다.
+//  · 격리된 항목은 strategy-policy.detectStrategyObservation 이 관찰 전용으로 판정하므로
+//    evaluateStrategyOrderPolicy 가 자동매매·실주문을 409 observation_only_blocked 로 차단한다.
+//  · 판정(intake_gate_verdict): ADOPT(통과) | HOLD(미검증·표본부족·기준미달) | FAIL(명백한 실패)
+//      ADOPT : OOS 거래 ≥ 8 · 진입일 ≥ 10 · OOS PF ≥ 1.15 · 2배 비용 PF > 1.0
+//      FAIL  : 표본 충분하지만 OOS PF < 1.0 또는 2배 비용 PF ≤ 1.0 (명백한 실패)
+//      HOLD  : 그 외(결과 없음·타임아웃·실패·표본 부족·PF 1.15 미만)
+//  · forceRegister:true 로도 격리(실주문 차단)는 풀리지 않는다(강제 등록은 정적 차단만 우회).
+export const OOS_GATE_THRESHOLDS = Object.freeze({
+  minOosTrades: 8,
+  minEntryDays: 10,
+  minOosPf: 1.15,
+  minPf2x: 1.0, // 2배 비용 스트레스 PF 는 이 값을 "초과"해야 통과
+  isRatio: 0.7,
+});
+
+export const OOS_QUARANTINE_BADGE = '[HOLD·관찰]';
+export const OOS_QUARANTINE_CATEGORY = 'HOLD·관찰';
+
+export const OOS_GATE_REASON_REGISTRY = Object.freeze({
+  OOS_MISSING: { label: 'OOS 백테스트 결과 없음' },
+  OOS_TIMEOUT: { label: 'OOS 백테스트 타임아웃' },
+  OOS_FAILED: { label: 'OOS 백테스트 실행 실패' },
+  OOS_SAMPLE_TOO_SMALL: { label: 'OOS 표본 부족' },
+  OOS_PF_BELOW_1: { label: 'OOS PF 1.0 미만(명백한 실패)' },
+  OOS_PF2X_NOT_ABOVE_1: { label: '2배 비용 PF 1.0 이하(명백한 실패)' },
+  OOS_PF_BELOW_MIN: { label: 'OOS PF 1.15 미만' },
+});
+
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function oosNum(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * 저장 전 OOS 백테스트 결과를 검증해 판정한다(순수 함수·결정론).
+ * @param oosBacktest 클라이언트가 붙인 /api/backtest mode:'oos' 응답(또는 요약 객체)
+ * @returns { present, verdict:'ADOPT'|'HOLD'|'FAIL', intakeGateVerdict, quarantine, reasons, reasonCodes,
+ *            metrics, thresholds, message, requiresForceRegister, nextAction, checkedAt }
+ */
+export function evaluateOosGate(oosBacktest, opts = {}) {
+  const t = OOS_GATE_THRESHOLDS;
+  const forceRegister = opts.forceRegister === true;
+  const raw = isPlainObject(oosBacktest) ? oosBacktest : null;
+  const reasons = [];
+  const push = (code, detail) => reasons.push({ code, label: OOS_GATE_REASON_REGISTRY[code].label, detail: detail || '' });
+  const metrics = {
+    trades: null, entryDays: null, winRate: null, pf: null, pf2x: null,
+    expectancyR: null, mdd: null, foldsPositive: null,
+  };
+
+  let timedOut = false;
+  let failed = false;
+  if (raw) {
+    timedOut = raw.timedOut === true || raw.timeout === true || raw.status === 'timeout' || raw.error === 'timeout';
+    failed = raw.ok === false || (typeof raw.error === 'string' && raw.error.trim() !== '') || raw.failed === true;
+    const mSrc = isPlainObject(raw.metrics) ? raw.metrics : {};
+    metrics.trades = oosNum(raw.trades ?? mSrc.totalTrades);
+    metrics.entryDays = oosNum(raw.entryDays ?? mSrc.entryDays);
+    metrics.winRate = oosNum(raw.winRate ?? raw.winRatePct ?? mSrc.winRatePct);
+    metrics.pf = oosNum(raw.pf ?? raw.profitFactor ?? mSrc.profitFactor);
+    metrics.pf2x = oosNum(raw.pf2x ?? mSrc.pf2x);
+    metrics.expectancyR = oosNum(raw.expectancyR ?? mSrc.expectancyR);
+    metrics.mdd = oosNum(raw.mdd ?? raw.maxDrawdownPct ?? mSrc.maxDrawdownPct);
+    metrics.foldsPositive = oosNum(raw.foldsPositive ?? mSrc.foldsPositive);
+  }
+
+  if (!raw) {
+    push('OOS_MISSING');
+  } else if (timedOut) {
+    push('OOS_TIMEOUT', 'OOS 백테스트가 시간 내에 끝나지 않았습니다.');
+  } else if (failed) {
+    push('OOS_FAILED', String(raw.error || raw.message || 'OOS 백테스트 응답 오류').slice(0, 120));
+  } else if (metrics.trades === null || metrics.pf === null || metrics.pf2x === null) {
+    // 구형 Worker 응답(1년 단일 백테스트 metrics 만 있음)처럼 OOS 지표가 빠진 경우 = 미검증
+    push('OOS_FAILED', 'OOS 지표(trades·pf·pf2x)가 없는 응답입니다.');
+  } else {
+    const trades = metrics.trades;
+    const entryDays = metrics.entryDays === null ? 0 : metrics.entryDays;
+    if (trades < t.minOosTrades || entryDays < t.minEntryDays) {
+      push('OOS_SAMPLE_TOO_SMALL', `OOS 거래 ${trades}건(최소 ${t.minOosTrades}건) · 진입일 ${entryDays}일(최소 ${t.minEntryDays}일)`);
+    } else {
+      if (metrics.pf < 1.0) push('OOS_PF_BELOW_1', `OOS PF ${metrics.pf} < 1.0`);
+      if (metrics.pf2x <= t.minPf2x) push('OOS_PF2X_NOT_ABOVE_1', `2배 비용 PF ${metrics.pf2x} ≤ ${t.minPf2x}`);
+      if (!reasons.length && metrics.pf < t.minOosPf) push('OOS_PF_BELOW_MIN', `OOS PF ${metrics.pf} < 기준 ${t.minOosPf}`);
+    }
+  }
+
+  const clearlyFailed = reasons.some((r) => r.code === 'OOS_PF_BELOW_1' || r.code === 'OOS_PF2X_NOT_ABOVE_1');
+  const verdict = clearlyFailed ? 'FAIL' : (reasons.length ? 'HOLD' : 'ADOPT');
+  const quarantine = verdict !== 'ADOPT';
+  const reasonCodes = reasons.map((r) => r.code);
+  const reasonText = reasons.map((r) => (r.detail ? `${r.label}(${r.detail})` : r.label)).join(' · ');
+  const metricsText = metrics.trades !== null
+    ? `거래 ${metrics.trades}건 · 진입일 ${metrics.entryDays ?? 0}일 · 승률 ${metrics.winRate ?? '-'}% · PF ${metrics.pf ?? '-'} · 2배 비용 PF ${metrics.pf2x ?? '-'} · 기대값 ${metrics.expectancyR ?? '-'}R · MDD ${metrics.mdd ?? '-'}% · 양(+) 폴드 ${metrics.foldsPositive ?? '-'}/4`
+    : '';
+
+  let message;
+  if (verdict === 'ADOPT') {
+    message = `✅ OOS 검증 통과(ADOPT) — ${metricsText}`;
+  } else if (verdict === 'FAIL') {
+    message = `🔴 OOS 검증 실패(FAIL) — ${reasonText}. ${metricsText ? metricsText + '. ' : ''}[HOLD·관찰]로 격리 저장되어 자동매매·실주문이 차단됩니다.${forceRegister ? '' : ' 원인 규칙을 보완하거나 forceRegister:true로 강제 등록할 수 있으나, 강제 등록해도 [HOLD·관찰] 격리(실주문 차단)는 유지됩니다.'}`;
+  } else {
+    message = `🟡 OOS 검증 보류(HOLD·관찰) — ${reasonText}. [HOLD·관찰]로 격리 저장되어 자동매매·실주문이 차단됩니다. 기준(OOS 거래≥${t.minOosTrades}·진입일≥${t.minEntryDays}·PF≥${t.minOosPf}·2배 비용 PF>${t.minPf2x})을 넘으면 ADOPT로 승격됩니다.`;
+  }
+
+  return {
+    version: 1,
+    present: Boolean(raw),
+    verdict,
+    intakeGateVerdict: verdict,
+    quarantine,
+    reasons,
+    reasonCodes,
+    metrics,
+    thresholds: OOS_GATE_THRESHOLDS,
+    message,
+    claimedVerdict: raw && raw.verdict ? String(raw.verdict).slice(0, 16) : null,
+    forceRegister,
+    requiresForceRegister: verdict === 'FAIL' && !forceRegister,
+    nextAction: verdict === 'ADOPT'
+      ? 'none'
+      : (verdict === 'FAIL' ? (forceRegister ? 'observe_only_quarantined' : 'fix_rules_or_force_register') : 'retry_oos_or_observe'),
+    checkedAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * OOS 게이트 탈락 항목을 [HOLD·관찰] 관찰 전용으로 격리한다(제자리 변경 후 반환).
+ *  · name 앞에 '[HOLD·관찰] ' 접두(이미 있으면 중복하지 않음)
+ *  · category = 'HOLD·관찰'
+ *  · observationOnly=true (item·strategy) + executionPolicy.observationOnly=true
+ *  → strategy-policy.detectStrategyObservation / trade-engine.evaluateStrategyOrderPolicy 가 실주문을 차단.
+ */
+export function applyOosQuarantine(item, gate) {
+  if (!isPlainObject(item) || !gate || gate.quarantine !== true) return item;
+  const prefix = OOS_QUARANTINE_BADGE;
+  const currentName = String(item.name || item.strategy?.name || '저장된 매매법').replace(/\s+/g, ' ').trim();
+  if (!currentName.startsWith(prefix)) item.name = `${prefix} ${currentName}`.slice(0, 60);
+  item.category = OOS_QUARANTINE_CATEGORY;
+  item.observationOnly = true;
+  const policyReasons = [`oos_gate_${String(gate.verdict).toLowerCase()}`, ...(Array.isArray(gate.reasonCodes) ? gate.reasonCodes : [])];
+  const executionPolicy = {
+    observationOnly: true,
+    blockReason: 'observation_only_blocked',
+    reasons: policyReasons,
+    verdict: gate.verdict,
+    message: gate.message,
+    needsRevalidation: true,
+  };
+  item.executionPolicy = executionPolicy;
+  if (!isPlainObject(item.strategy)) item.strategy = {};
+  item.strategy.observationOnly = true;
+  item.strategy.executionPolicy = { ...executionPolicy };
+  item.oosGate = {
+    verdict: gate.verdict,
+    quarantine: true,
+    reasons: gate.reasons,
+    reasonCodes: gate.reasonCodes,
+    metrics: gate.metrics,
+    thresholds: gate.thresholds,
+    message: gate.message,
+    checkedAt: gate.checkedAt,
+  };
+  return item;
+}
+
+/** OOS 게이트 결과의 저장용 요약(ADOPT 포함 — 보관함·품질 보고서에 기록). */
+export function summarizeOosGate(gate) {
+  if (!gate) return null;
+  return {
+    verdict: gate.verdict,
+    quarantine: gate.quarantine === true,
+    reasonCodes: gate.reasonCodes,
+    reasons: gate.reasons,
+    metrics: gate.metrics,
+    thresholds: gate.thresholds,
+    message: gate.message,
+    requiresForceRegister: gate.requiresForceRegister === true,
+    checkedAt: gate.checkedAt,
+  };
+}
+
 export const INTAKE_GATE_INTERNALS = {
   NUMERIC_PARAM_FIELDS,
   LOWER_BOUNDS,
@@ -632,4 +823,5 @@ export const INTAKE_GATE_INTERNALS = {
   hasExplicitNoStop,
   isDynamicExit,
   videoIdOf,
+  oosNum,
 };

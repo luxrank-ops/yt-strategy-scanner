@@ -8,7 +8,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "check": "node --input-type=module --check < index.js",
-    "test": "node --test ../../tests/engine-guard.test.mjs"
+    "test": "node --test ../../tests/engine-guard.test.mjs ../../tests/backtest-oos.test.mjs"
   },
   "dependencies": {
     "@ixjb94/indicators-js": "^1.0.1",

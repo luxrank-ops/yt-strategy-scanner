@@ -334,6 +334,7 @@ export function simulateSingleStock(stockMeta, bars, st, opts = {}) {
         exitPrice: Math.round(finalExitPrice * 100) / 100,
         holdDays: exitIdx - entryIdx,
         netRetPct,
+        riskPct: Math.round(stopPct * 100) / 100, // [v22.19] 1R 분모 = 초기 손절 거리(%) — OOS 기대값(R) 계산용
         exitReason,
         isDowntrendEntry,
       });
@@ -576,5 +577,313 @@ export async function runStrategyBacktest({ targets, strategy, fetchYahooChart, 
     confidence,
     equityCurve: evaluated.equityCurve,
     recentTrades: evaluated.recentTrades,
+  };
+}
+
+// ============================================================================
+// [v22.19] OOS(표본외) 검증 모드 — GET/POST /api/backtest mode:'oos'
+// ----------------------------------------------------------------------------
+// · 5년 일봉을 공통 달력으로 70/30 분할 → 앞 70%는 워밍업·IS, 뒤 30%에서만 성과를 측정한다.
+// · 비용: KR 왕복 0.41% / 2배 스트레스 0.82% (US 는 0.23% / 0.46%).
+// · 저장 전 OOS 게이트(yt-strategy-extractor intake-gate.evaluateOosGate)와 같은 기준:
+//     ADOPT : OOS 거래 ≥ 8 · 진입일 ≥ 10 · OOS PF ≥ 1.15 · 2배 비용 PF > 1.0
+//     FAIL  : 표본 충분하지만 OOS PF < 1.0 또는 2배 비용 PF ≤ 1.0
+//     HOLD  : 그 외(데이터 부족·타임아웃·표본 부족·PF 1.15 미만)
+// · Worker CPU/subrequest 안전 가드: 종목 최대 8개 · 병렬 1회 조회 · 조회당/전체 타임아웃 ·
+//   봉 최대 1300개 · 종목당 지표 1회 사전계산 재사용.
+// ============================================================================
+export const OOS_GATE_RULES = Object.freeze({
+  isRatio: 0.7,
+  minOosTrades: 8,
+  minEntryDays: 10,
+  minOosPf: 1.15,
+  minPf2x: 1.0,
+  folds: 4,
+  maxTargets: 8,
+  warmupBars: 60,
+  minBars: 200,
+  maxBars: 1300,
+  fetchTimeoutMs: 5500,
+  deadlineMs: 7000,
+});
+
+const roundTo = (v, d) => {
+  const f = 10 ** d;
+  return Math.round((Number(v) || 0) * f) / f;
+};
+
+/** OOS 지표로 판정(ADOPT/HOLD/FAIL) — extractor intake-gate.evaluateOosGate 와 같은 기준·코드. */
+export function classifyOosVerdict(m = {}) {
+  const reasonCodes = [];
+  if (m.timedOut === true) {
+    reasonCodes.push('OOS_TIMEOUT');
+  } else if (m.failed === true) {
+    reasonCodes.push('OOS_FAILED');
+  } else {
+    const trades = Number(m.trades) || 0;
+    const entryDays = Number(m.entryDays) || 0;
+    const pf = Number(m.pf);
+    const pf2x = Number(m.pf2x);
+    if (trades < OOS_GATE_RULES.minOosTrades || entryDays < OOS_GATE_RULES.minEntryDays) {
+      reasonCodes.push('OOS_SAMPLE_TOO_SMALL');
+    } else if (!Number.isFinite(pf) || !Number.isFinite(pf2x)) {
+      reasonCodes.push('OOS_FAILED');
+    } else {
+      if (pf < 1.0) reasonCodes.push('OOS_PF_BELOW_1');
+      if (pf2x <= OOS_GATE_RULES.minPf2x) reasonCodes.push('OOS_PF2X_NOT_ABOVE_1');
+      if (!reasonCodes.length && pf < OOS_GATE_RULES.minOosPf) reasonCodes.push('OOS_PF_BELOW_MIN');
+    }
+  }
+  const verdict = (reasonCodes.includes('OOS_PF_BELOW_1') || reasonCodes.includes('OOS_PF2X_NOT_ABOVE_1'))
+    ? 'FAIL'
+    : (reasonCodes.length ? 'HOLD' : 'ADOPT');
+  return { verdict, reasonCodes };
+}
+
+/**
+ * OOS 거래 목록 → 게이트 지표.
+ *  · netRetPct 는 이미 baseCostPct(0.25%) 왕복 비용이 반영돼 있으므로
+ *    costPct(0.41%) 기준으로 재조정하고, 2배 비용(0.82%) 스트레스 PF(pf2x)를 함께 계산한다.
+ *  · expectancyR = 평균(조정 순수익% / 초기 손절거리 riskPct%)
+ *  · mdd = 등가중 순차 복리 자산곡선의 최대 낙폭(%)
+ *  · foldsPositive = OOS 달력 4창 중 거래가 있고 순수익 합이 양(+)인 창의 수
+ */
+export function computeOosMetrics(trades, opts = {}) {
+  const costPct = Number.isFinite(Number(opts.costPct)) ? Number(opts.costPct) : 0.41;
+  const baseCostPct = Number.isFinite(Number(opts.baseCostPct)) ? Number(opts.baseCostPct) : FEE_SLIPPAGE_PCT;
+  const folds = Math.max(2, Math.min(6, Math.round(Number(opts.folds) || OOS_GATE_RULES.folds)));
+  const extra = costPct - baseCostPct;
+  const list = (Array.isArray(trades) ? trades : [])
+    .filter((t) => t && Number.isFinite(Number(t.netRetPct)))
+    .map((t) => ({ ...t, netRetPct: Number(t.netRetPct) - extra }));
+
+  const pfOf = (rets) => {
+    let gp = 0;
+    let gl = 0;
+    for (const r of rets) {
+      if (r > 0) gp += r; else gl += -r;
+    }
+    if (gl > 0) return roundTo(gp / gl, 2);
+    return gp > 0 ? 9.99 : 0;
+  };
+
+  const n = list.length;
+  const nets = list.map((t) => t.netRetPct);
+  const nets2x = list.map((t) => t.netRetPct - costPct);
+  const wins = nets.filter((r) => r > 0).length;
+  const winRate = n ? roundTo((wins / n) * 100, 1) : 0;
+  const pf = pfOf(nets);
+  const pf2x = pfOf(nets2x);
+
+  let rSum = 0;
+  let rCnt = 0;
+  list.forEach((t) => {
+    const risk = Number(t.riskPct);
+    if (risk > 0) { rSum += t.netRetPct / risk; rCnt += 1; }
+  });
+  const fallbackR = n ? nets.reduce((a, b) => a + b, 0) / n / 5 : 0; // riskPct 없는 구형 거래는 5% 손절 가정
+  const expectancyR = roundTo(rCnt ? rSum / rCnt : fallbackR, 3);
+  const avgReturnPct = n ? roundTo(nets.reduce((a, b) => a + b, 0) / n, 2) : 0;
+
+  const seq = list.slice().sort((a, b) => String(a.exitDate || '').localeCompare(String(b.exitDate || '')) || String(a.entryDate || '').localeCompare(String(b.entryDate || '')));
+  let eq = 1;
+  let peak = 1;
+  let mdd = 0;
+  for (const t of seq) {
+    eq *= (1 + t.netRetPct / 100);
+    if (eq > peak) peak = eq;
+    if (peak > 0) {
+      const dd = ((eq - peak) / peak) * 100;
+      if (dd < mdd) mdd = dd;
+    }
+  }
+  const mddPct = roundTo(mdd, 2);
+  const entryDays = new Set(list.map((t) => String(t.entryDate || '')).filter(Boolean)).size;
+
+  const dates = Array.isArray(opts.oosDates) && opts.oosDates.length
+    ? opts.oosDates.slice().sort()
+    : Array.from(new Set(list.map((t) => String(t.entryDate || '')).filter(Boolean))).sort();
+  const foldList = [];
+  if (dates.length) {
+    const per = Math.max(1, Math.floor(dates.length / folds));
+    for (let k = 0; k < folds; k += 1) {
+      const startDate = dates[k * per];
+      const endDate = k === folds - 1 ? dates[dates.length - 1] : dates[(k + 1) * per - 1];
+      if (!startDate || !endDate || endDate < startDate) continue;
+      const inFold = list.filter((t) => {
+        const d = String(t.entryDate || '');
+        return d >= startDate && d <= endDate;
+      });
+      const sum = inFold.reduce((a, t) => a + t.netRetPct, 0);
+      const expR = inFold.length
+        ? inFold.reduce((a, t) => a + (Number(t.riskPct) > 0 ? t.netRetPct / Number(t.riskPct) : t.netRetPct / 5), 0) / inFold.length
+        : 0;
+      foldList.push({
+        fold: k + 1,
+        startDate,
+        endDate,
+        trades: inFold.length,
+        pf: pfOf(inFold.map((t) => t.netRetPct)),
+        expectancyR: roundTo(expR, 3),
+        totalReturnPct: roundTo(sum, 2),
+        positive: inFold.length > 0 && sum > 0,
+      });
+    }
+  }
+  const foldsPositive = foldList.filter((f) => f.positive).length;
+
+  return {
+    trades: n,
+    wins,
+    losses: n - wins,
+    winRate,
+    pf,
+    pf2x,
+    expectancyR,
+    avgReturnPct,
+    mdd: mddPct,
+    entryDays,
+    folds: foldList,
+    foldsPositive,
+    foldsTotal: foldList.length,
+    costPct,
+    cost2xPct: roundTo(costPct * 2, 2),
+  };
+}
+
+function raceTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message || 'timeout')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** OOS 백테스트 실행 — 5년 일봉 70/30 분할 후 OOS 구간 성과를 계산한다. */
+export async function runOosBacktest({ targets, strategy, fetchYahooChart, parseChart, opts = {} }) {
+  const cfg = { ...OOS_GATE_RULES, ...(opts || {}) };
+  const startedAt = Date.now();
+  const list = (Array.isArray(targets) ? targets : []).filter(Boolean).slice(0, cfg.maxTargets);
+  const market = String(strategy?.market || '').toUpperCase();
+  const costPct = market === 'US' ? 0.23 : 0.41;
+  const errors = [];
+  let timedOut = false;
+  let failed = false;
+
+  const settled = await Promise.all(list.map(async (item) => {
+    try {
+      const raw = await raceTimeout(fetchYahooChart(item.symbol, '5y'), cfg.fetchTimeoutMs, 'oos_timeout');
+      const parsed = parseChart(raw);
+      let bars = Array.isArray(parsed?.bars) ? parsed.bars : [];
+      bars = bars.filter((b) => b && b.date && Number(b.close) > 0 && Number.isFinite(Number(b.open)) && Number(b.open) > 0);
+      if (bars.length > cfg.maxBars) bars = bars.slice(-cfg.maxBars);
+      if (bars.length < cfg.minBars) return { item, error: `insufficient_bars(${bars.length})` };
+      return { item, bars };
+    } catch (e) {
+      const msg = String(e?.message || e).slice(0, 80);
+      if (/timeout|timed out|abort/i.test(msg) || e?.name === 'AbortError' || e?.name === 'TimeoutError') timedOut = true;
+      return { item, error: msg };
+    }
+  }));
+  if (Date.now() - startedAt > cfg.deadlineMs) timedOut = true;
+  settled.filter((s) => s && s.error).forEach((s) => errors.push({ code: s.item?.code || s.item?.symbol || '', error: s.error }));
+
+  const usable = settled.filter((s) => s && Array.isArray(s.bars));
+  const dateSet = new Set();
+  usable.forEach((s) => s.bars.forEach((b) => { if (b.date) dateSet.add(String(b.date)); }));
+  const allDates = Array.from(dateSet).sort();
+  const totalDates = allDates.length;
+  const warmupIdx = Math.min(cfg.warmupBars, Math.max(0, Math.floor(totalDates * 0.15)));
+  const evalDates = allDates.slice(warmupIdx);
+  const splitPos = Math.floor(evalDates.length * cfg.isRatio);
+  const splitDate = evalDates[Math.min(Math.max(splitPos, 0), Math.max(0, evalDates.length - 1))] || null;
+  const oosDates = splitDate ? evalDates.slice(splitPos) : [];
+  const isDates = splitDate ? evalDates.slice(0, splitPos) : [];
+  const split = {
+    isRatio: cfg.isRatio,
+    warmupBars: warmupIdx,
+    totalDates,
+    splitDate,
+    isStartDate: evalDates[0] || null,
+    isEndDate: evalDates[Math.max(0, splitPos - 1)] || null,
+    oosStartDate: oosDates[0] || null,
+    oosEndDate: oosDates[oosDates.length - 1] || null,
+    isBars: splitPos,
+    oosBars: oosDates.length,
+  };
+  const dataInsufficient = !splitDate || usable.length === 0 || oosDates.length < 20 || splitPos < 60;
+  if (dataInsufficient) failed = true;
+
+  const isTradesAll = [];
+  const oosTradesAll = [];
+  const testedStocks = [];
+  if (!dataInsufficient) {
+    for (const s of usable) {
+      try {
+        const bars = s.bars;
+        const series = precomputeIndicatorSeries(bars);
+        const firstOosIdx = bars.findIndex((b) => String(b.date) >= splitDate);
+        if (firstOosIdx < Math.max(cfg.warmupBars, 2)) {
+          errors.push({ code: s.item.code || s.item.symbol, error: 'oos_window_too_short' });
+          continue;
+        }
+        const isTrades = simulateSingleStock(s.item, bars, strategy, { series, startIdx: cfg.warmupBars, endIdx: firstOosIdx });
+        const oosTrades = simulateSingleStock(s.item, bars, strategy, { series, startIdx: firstOosIdx });
+        isTradesAll.push(...isTrades);
+        oosTradesAll.push(...oosTrades);
+        testedStocks.push({
+          code: s.item.code, name: s.item.name, barCount: bars.length,
+          oosStartIdx: firstOosIdx, isTrades: isTrades.length, oosTrades: oosTrades.length,
+        });
+      } catch (e) {
+        errors.push({ code: s.item.code || s.item.symbol, error: String(e?.message || e).slice(0, 80) });
+      }
+    }
+  }
+
+  const stats = computeOosMetrics(oosTradesAll, { costPct, baseCostPct: FEE_SLIPPAGE_PCT, folds: cfg.folds, oosDates });
+  const isStats = computeOosMetrics(isTradesAll, { costPct, baseCostPct: FEE_SLIPPAGE_PCT, folds: cfg.folds, oosDates: isDates });
+  const verdictInfo = classifyOosVerdict({ ...stats, timedOut, failed });
+
+  return {
+    ok: true,
+    mode: 'oos',
+    engine: 'bennycode/trading-signals@8.4.1 + simple-statistics@8.0.1 + MikeMcl/decimal.js@10.6.0',
+    strategyName: strategy?.name || '사용자 조건 매매법',
+    period: split.oosStartDate
+      ? `5년 일봉 70/30 분할 — OOS ${split.oosStartDate}~${split.oosEndDate} (${split.oosBars}거래일 · 비용 왕복 ${costPct}% / 2배 ${roundTo(costPct * 2, 2)}%)`
+      : 'OOS 구간을 계산할 수 없습니다(데이터 부족).',
+    split,
+    costModel: {
+      costPct, cost2xPct: roundTo(costPct * 2, 2), baseCostPct: FEE_SLIPPAGE_PCT,
+      market: market === 'US' ? 'US' : 'KR',
+      label: `왕복 ${costPct}% · 2배 스트레스 ${roundTo(costPct * 2, 2)}% (수수료+세금+슬리피지)`,
+    },
+    thresholds: {
+      minOosTrades: cfg.minOosTrades, minEntryDays: cfg.minEntryDays,
+      minOosPf: cfg.minOosPf, minPf2x: cfg.minPf2x, isRatio: cfg.isRatio,
+    },
+    trades: stats.trades,
+    winRate: stats.winRate,
+    pf: stats.pf,
+    pf2x: stats.pf2x,
+    expectancyR: stats.expectancyR,
+    mdd: stats.mdd,
+    foldsPositive: stats.foldsPositive,
+    entryDays: stats.entryDays,
+    folds: stats.folds,
+    avgReturnPct: stats.avgReturnPct,
+    isMetrics: {
+      trades: isStats.trades, winRate: isStats.winRate, pf: isStats.pf,
+      pf2x: isStats.pf2x, expectancyR: isStats.expectancyR, mdd: isStats.mdd,
+    },
+    verdict: verdictInfo.verdict,
+    reasonCodes: verdictInfo.reasonCodes,
+    timedOut,
+    testedStocksCount: testedStocks.length,
+    testedStocks,
+    errors,
+    elapsedMs: Date.now() - startedAt,
+    note: '표본외(OOS) 검증 — 5년 일봉을 공통 달력 70/30으로 나눠 뒤 30% 구간에서만 성과를 측정했습니다. OOS PF ≥ 1.15 · 2배 비용 PF > 1.0 · 거래 ≥ 8 · 진입일 ≥ 10 을 모두 넘어야 ADOPT 입니다.',
   };
 }

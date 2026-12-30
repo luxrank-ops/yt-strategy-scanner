@@ -736,9 +736,17 @@ test('runPaperCandleTick: KV 쓰기는 paper_candle:* 만 · BUY→SELL→거래
   assert.equal(idx[0].liveOrder, false);
 
   // 상태 핸들러: 게이트 진행도 1/30건 · 격리 표시
+  // [v22.19] 핸들러가 today 원장을 Date.now() 기준으로 찾으므로, 시나리오 날짜(signalsNow, 2026-12-29)에
+  //          시계를 고정한다 — 실행 날짜가 지나면 tests/today 가 0으로 실패하던 시간 의존 테스트 방어.
   let captured = null;
   const jsonResponse = (obj, status = 200) => { captured = { obj, status }; return { obj, status }; };
-  await E.handlePaperCandleStatus(new Request('https://worker.test/api/paper-candle/status'), env, jsonResponse);
+  const realDateNow = Date.now;
+  Date.now = () => signalsNow;
+  try {
+    await E.handlePaperCandleStatus(new Request('https://worker.test/api/paper-candle/status'), env, jsonResponse);
+  } finally {
+    Date.now = realDateNow;
+  }
   assert.equal(captured.status, 200);
   const st = captured.obj;
   assert.equal(st.ok, true);

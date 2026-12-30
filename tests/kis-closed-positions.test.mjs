@@ -195,5 +195,5 @@ test('프런트 정적 가드: 0주 종료 1줄 카드 · 터치 44px [삭제] �
   assert.equal(/window\.confirm\s*\(/.test(html), false);
   // 캐시 버전 범프
   const sw = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.match(sw, /CACHE_NAME = 'yt-strategy-scanner-v22\.18'/);
+  assert.match(sw, /CACHE_NAME = 'yt-strategy-scanner-v22\.19'/);
 });
