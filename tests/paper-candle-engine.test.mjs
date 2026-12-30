@@ -1158,3 +1158,226 @@ test('scheduled() 라우팅: 1분 크론만 페이퍼 틱 실행 — PAPER_CANDL
     globalThis.fetch = origFetch;
   }
 });
+
+// ────────────────────────────────────────────────────────────────────────────
+// 11) [v1.1.0 · M1+M2] 설계 work/daytrading-100k/arena/paper-candle-redesign-2026-12-31.md
+//     M2: F2 일봉 range=3mo · M1: SMA20_5 전일 완성 5분봉 웜업(VWAP5 당일 한정) · 코호트 기록
+// ────────────────────────────────────────────────────────────────────────────
+const kstMs = (y, mo, d, hh = 0, mm = 0, ss = 0) => Date.UTC(y, mo - 1, d, hh, mm, ss) - 9 * 3600 * 1000;
+
+/** 전일 완성 5분봉 웜업 20개(종가 10000) — 당일 09:00~09:14 15봉(완성 5분봉 3개: 10000·10100·10200) */
+function m1TodayBars() {
+  const today = [];
+  for (let k = 0; k < 15; k++) {
+    const c = 10000 + Math.floor(k / 5) * 100;
+    today.push(mk(540 + k, c, c + 10, c - 10, c, 100));
+  }
+  return today;
+}
+function m1Warmup(dayOffset = 1) {
+  const warm = [];
+  const base = at(540) - dayOffset * 24 * 3600 * 1000;
+  for (let j = 0; j < 20; j++) warm.push({ t: base + j * 5 * 60000, c: 10000 });
+  return warm;
+}
+
+test('[M2] fetchDailySma20Gap: Yahoo range=3mo 로 완료 일봉 20개 확보 — 연말 휴장 뒤에도 F2=null 차단 방지', async () => {
+  const nowMs = kstMs(2027, 1, 4, 9, 30); // 2027-01-04(월) 09:30 KST — 연말 휴장 뒤 첫 거래일
+  const store = kv({});
+  const urls = [];
+  // 완료 일봉 60개(3mo) — 마지막 완료봉은 2026-12-30, 2027-01-04 당일 봉(미완성)은 제외돼야 한다
+  const ts = [], closes = [];
+  for (let k = 59; k >= 0; k--) {
+    ts.push(Math.floor((kstMs(2026, 12, 30) - k * 24 * 3600 * 1000) / 1000));
+    closes.push(10000 + (59 - k)); // 10000 … 10059 → 마지막 20개(10040..10059) 평균 10049.5
+  }
+  ts.push(Math.floor(nowMs / 1000)); closes.push(1); // 당일 미완성 봉 — 제외
+  const fetchImpl = async (url) => {
+    urls.push(String(url));
+    return new Response(JSON.stringify({ chart: { result: [{ timestamp: ts, indicators: { quote: [{ close: closes }] } }] } }), { status: 200 });
+  };
+  const gap = await E.fetchDailySma20Gap('123456', { price: 10100, exchange: 'KQ' }, { LEARNING_KV: store }, { nowMs, deps: { fetchImpl } });
+  assert.equal(urls.length, 1);
+  assert.ok(urls[0].includes('range=3mo'), `range=3mo 여야 한다: ${urls[0]}`);
+  assert.ok(!urls[0].includes('range=1mo'));
+  assert.ok(urls[0].includes('interval=1d'));
+  // (10100 / 10049.5 − 1) × 100 = 0.5025 → 0.5
+  assert.ok(Math.abs(gap - 0.5) < 0.011, `gap=${gap}`);
+  const cached = store.readJson('paper_candle:daily_sma20:2027-01-04:123456');
+  assert.equal(cached.sma20, 10049.5, '당일 미완성 봉 제외 · 마지막 20개 평균');
+  // 완료 일봉 19개뿐이면 여전히 null(F2 fail-closed) — 기간 20 조건 불변
+  const shortCloses = closes.slice(-20);
+  const shortTs = ts.slice(-20);
+  const fetchShort = async () => new Response(JSON.stringify({ chart: { result: [{ timestamp: shortTs, indicators: { quote: [{ close: shortCloses }] } }] } }), { status: 200 });
+  const store2 = kv({});
+  const gap2 = await E.fetchDailySma20Gap('123456', { price: 10100, exchange: 'KQ' }, { LEARNING_KV: store2 }, { nowMs, deps: { fetchImpl: fetchShort } });
+  assert.equal(gap2, null, '완료 19봉(당일 봉 제외)이면 F2=null');
+});
+
+test('[M1] computeMtf: SMA20_5 에만 전일 완성 5분봉 웜업 — VWAP5 는 당일 봉만 · 당일·미래 봉 배제', () => {
+  const today = [];
+  for (let k = 0; k < 15; k++) { // 09:00~09:14 → 완성 5분봉 3개(종가 101·102·103)
+    const bucket = Math.floor(k / 5);
+    const c = 101 + bucket;
+    today.push(mk(540 + k, c, c, c, c, 10));
+  }
+  const noWarm = E.computeMtf(today);
+  assert.equal(noWarm.completeBuckets, 3);
+  assert.equal(noWarm.sma20_5, null);
+  assert.equal(noWarm.warmupUsed, 0);
+  assert.equal(noWarm.ok, false, '웜업이 없으면 기존처럼 완성 20봉 미만 → fail-closed');
+
+  const warm = [];
+  const prevBase = at(540) - 24 * 3600 * 1000; // 전일 09:00 KST
+  for (let j = 0; j < 20; j++) warm.push({ t: prevBase + j * 5 * 60000, c: 100 });
+
+  const mtf = E.computeMtf(today, { warmup5m: warm });
+  assert.equal(mtf.completeBuckets, 3);
+  assert.equal(mtf.warmupAvailable, 20);
+  assert.equal(mtf.c5, 103);
+  assert.equal(mtf.warmupUsed, 17, '마지막 20표본 = 전일 17봉 + 당일 3봉(기간 20 불변)');
+  assert.ok(Math.abs(mtf.sma20_5 - (17 * 100 + 101 + 102 + 103) / 20) < 1e-9, `sma20_5=${mtf.sma20_5}`);
+  assert.equal(mtf.vwap5, 102, 'VWAP5 는 당일 봉만(전일 웜업이 섞이면 100.2 가 된다)');
+  assert.equal(mtf.ok, true);
+
+  // look-ahead 0: 당일·미래 날짜 봉은 웜업으로 인정하지 않는다 → 16+3=19 < 20 → null/fail-closed
+  const leaky = warm.slice(0, 16).concat([
+    { t: at(540), c: 1 }, { t: at(540) + 5 * 60000, c: 1 }, { t: at(540) + 10 * 60000, c: 1 }, { t: at(540) - 3 * 3600 * 1000, c: 1 },
+  ]);
+  const m2 = E.computeMtf(today, { warmup5m: leaky });
+  assert.equal(m2.warmupAvailable, 16, '당일 봉 3개는 배제');
+  assert.equal(m2.sma20_5, null);
+  assert.equal(m2.ok, false);
+
+  // 당일 완성 5분봉이 없으면(형성 중 봉만) 웜업 20개가 있어도 c5 없음 → 신호 없음(기존과 동일)
+  const m3 = E.computeMtf(today.slice(0, 4), { warmup5m: warm });
+  assert.equal(m3.completeBuckets, 0);
+  assert.equal(m3.c5, null);
+  assert.equal(m3.ok, false);
+});
+
+test('[M1] fetchPrevTradingDay5mBars: 연말 휴장·주말 건너뛰고 직전 거래일 5분봉 확보 — 하루 캐시', async () => {
+  const nowMs = kstMs(2027, 1, 4, 9, 16); // 2027-01-04(월) 09:16 KST — 12-31·01-01 휴장 + 주말 낀 개장일
+  const store = kv({ kis_token_live: { token: 'tok', expiresAt: Date.now() + 3600_000 } });
+  const env = { LEARNING_KV: store, KIS_LIVE_APP_KEY: 'k', KIS_LIVE_APP_SECRET: 's', KIS_LIVE_ACCOUNT_NO: '12345678-01' };
+  const seenDates = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async function (url) {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    const u = new URL(String(url));
+    const d = u.searchParams.get('FID_INPUT_DATE_1');
+    seenDates.push(d);
+    if (d === '20261230') {
+      const out2 = [];
+      for (let k = 0; k < 30; k++) { // 2026-12-30 09:00~09:29 (30봉 → 완성 5분봉 6개)
+        const mm = 540 + k;
+        const hhmm = `${String(Math.floor(mm / 60)).padStart(2, '0')}${String(mm % 60).padStart(2, '0')}00`;
+        out2.push({ stck_bsop_date: '20261230', stck_cntg_hour: hhmm, stck_oprc: String(10000 + k), stck_hgpr: String(10010 + k), stck_lwpr: String(9990 + k), stck_prpr: String(10000 + k), cntg_vol: '10' });
+      }
+      return new Response(JSON.stringify({ rt_cd: '0', output2: out2 }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ rt_cd: '0', output2: [] }), { status: 200 }); // 휴장일 → 빈 응답
+  };
+  try {
+    const r = await E.fetchPrevTradingDay5mBars('123456', env, { nowMs });
+    assert.ok(r, '휴장 직후에도 직전 거래일 웜업을 확보해야 한다');
+    assert.equal(r.dateKey, '2026-12-30');
+    assert.equal(r.bars.length, 6);
+    assert.ok(r.bars.every((b) => E.kstDateKey(b.t) === '2026-12-30'), '전일 봉만 — 당일 봉 혼입 0');
+    assert.ok(!seenDates.includes('20270103') && !seenDates.includes('20270102'), '주말은 조회하지 않는다');
+    assert.ok(seenDates.includes('20270101') && seenDates.includes('20261231'), '휴장일(빈 응답)은 건너뛰고 더 이전 거래일을 찾는다');
+    assert.ok(!seenDates.includes('20270104'), '당일 날짜는 조회하지 않는다');
+    assert.equal(store.readJson('paper_candle:bars5m_prev:2027-01-04:123456').bars5m.length, 6);
+    for (const k of store.writes) assert.ok(k.startsWith('paper_candle:'), `KV key leak: ${k}`);
+    // 두 번째 호출은 하루 캐시에서(추가 KIS 호출 0)
+    const before = seenDates.length;
+    const r2 = await E.fetchPrevTradingDay5mBars('123456', env, { nowMs: nowMs + 60_000 });
+    assert.equal(r2.cached, true);
+    assert.equal(r2.dateKey, '2026-12-30');
+    assert.equal(seenDates.length, before);
+  } finally { globalThis.fetch = orig; }
+});
+
+test('[M1] processSymbolTick: 전일 5분봉 웜업으로 09:15 에도 F8 조기 통과 — 웜업 없으면 기존처럼 차단', () => {
+  const today = m1TodayBars();
+  const nowMs = at(540 + 14) + 60_000 + 10_000; // 09:15:10 KST — 09:14 봉 확정
+  const warm = m1Warmup(1);
+
+  const l0 = E.createDayLedger('2026-12-29');
+  const r0 = E.processSymbolTick(tickArgs(l0, today, { nowMs, dailyMa20GapPct: 25 }));
+  assert.equal(r0.action, 'HOLD');
+  assert.ok(r0.failed.includes('F8'), '웜업 없이는 완성 5분봉 3개 → F8 차단(기존 09:05~10:39 0건 구조)');
+  assert.equal(r0.filterChecks.F8, false);
+
+  const l1 = E.createDayLedger('2026-12-29');
+  const r1 = E.processSymbolTick({ ...tickArgs(l1, today, { nowMs, dailyMa20GapPct: 25 }), warmup5m: warm });
+  assert.equal(r1.filterChecks.F8, true, '전일 웜업으로 SMA20_5 확보 → F8 통과');
+  assert.ok(!r1.failed.includes('F8'));
+  assert.equal(r1.mtfWarmupUsed, 17);
+  assert.equal(r1.mtfWarmupVersion, 1);
+  assert.equal(l1.mtfWarmupVersion, 1, '원장에 규칙 버전 기록');
+  assert.equal(l1.engineVersion, '1.1.0');
+});
+
+test('[M1] runPaperCandleTick: 웜업 주입·거래/원장/메타 mtfWarmupVersion 기록 · 상태 게이트 코호트 분리', async () => {
+  const store = kv({});
+  const env = { LEARNING_KV: store };
+  const today = m1TodayBars();
+  const nowMs = at(540 + 14) + 70_000; // 09:15:10 KST
+  const deps = {
+    fetchQuote: async () => ({ ...TEST_QUOTE, price: 10200 }),
+    fetchMinuteBars: async () => ({ source: 'kis', bars: today }),
+    fetchSpreadPct: async () => 0.05,
+    fetchDailySma20Gap: async () => 6.0,
+    fetchPrev5mBars: async () => ({ dateKey: '2026-12-28', bars: m1Warmup(1), source: 'kis' }),
+  };
+  const out = await E.runPaperCandleTick(env, { codes: ['123456'], nowMs, deps, trigger: 'test' });
+  assert.equal(out.ok, true);
+  assert.equal(out.results[0].mtfWarmupBars, 20);
+  assert.equal(out.results[0].mtfWarmupUsed, 17);
+  assert.equal(out.results[0].mtfWarmupVersion, 1);
+  assert.ok(!(out.results[0].failed || []).includes('F8'), 'F8 조기 통과');
+  const ledger = store.readJson('paper_candle:ledger:2026-12-29');
+  assert.equal(ledger.mtfWarmupVersion, 1);
+  assert.equal(ledger.engineVersion, '1.1.0');
+  const meta = store.readJson('paper_candle:meta');
+  assert.equal(meta.mtfWarmupVersion, 1);
+  assert.equal(meta.mtfWarmupSinceMs, nowMs);
+  for (const k of store.writes) assert.ok(k.startsWith('paper_candle:'), `KV key leak: ${k}`);
+
+  // BUY→SELL 거래 기록에도 규칙 버전이 남는다
+  const l = E.createDayLedger('2026-12-29');
+  const { bars } = p1Scenario();
+  const buy = E.processSymbolTick(tickArgs(l, bars));
+  assert.equal(buy.action, 'BUY');
+  assert.equal(buy.position.mtfWarmupVersion, 1);
+  const sell = E.processSymbolTick(tickArgs(l, [...bars, mk(540 + 123, 10180, 10190, 10040, 10050, 150)], { nowMs: at(664) + 10_000, quote: { ...TEST_QUOTE, price: 10050 } }));
+  assert.equal(sell.action, 'SELL');
+  assert.equal(sell.trade.mtfWarmupVersion, 1, '거래 기록에 규칙 버전(fmt)');
+  assert.equal(sell.trade.engineVersion, '1.1.0');
+
+  // 거래 인덱스에 v1.0.0(웜업 이전·필드 없음) 거래 2건 + 신규 코호트 1건이 섞인 상황
+  const legacyA = { ...sell.trade, id: 'legacy-1' };
+  delete legacyA.mtfWarmupVersion;
+  const legacyB = { ...legacyA, id: 'legacy-2', exitAtMs: 5 };
+  store.data.set('paper_candle:trades_index', JSON.stringify([legacyA, legacyB, sell.trade]));
+  store.data.set('paper_candle:meta', JSON.stringify({ startedAtMs: at(540) - 3 * 24 * 3600 * 1000, mtfWarmupVersion: 1, mtfWarmupSinceMs: nowMs, tickCount: 3 }));
+  let captured = null;
+  const jsonResponse = (obj, status = 200) => { captured = { obj, status }; return { obj, status }; };
+  const realNow = Date.now;
+  Date.now = () => nowMs;
+  try {
+    await E.handlePaperCandleStatus(new Request('https://worker.test/api/paper-candle/status'), env, jsonResponse);
+  } finally { Date.now = realNow; }
+  const st = captured.obj;
+  assert.equal(st.ok, true);
+  assert.equal(st.version, '1.1.0');
+  assert.equal(st.stats.trades, 3, '전체 가상 원장 통계(stats)는 그대로');
+  assert.equal(st.gate.trades, 1, '게이트는 mtfWarmupVersion=1 코호트만 집계 — 기존 2건과 합산 금지');
+  assert.equal(st.ruleset.mtfWarmupVersion, 1);
+  assert.equal(st.ruleset.cohortTrades, 1);
+  assert.equal(st.ruleset.legacyTradesExcluded, 2);
+  assert.equal(st.gate.observationDays, 1, '관찰일수도 새 코호트 시작(mtfWarmupSinceMs)부터');
+  assert.ok(st.gate.progressLabel.startsWith('1/30건'));
+  assert.equal(st.meta.mtfWarmupVersion, 1);
+});

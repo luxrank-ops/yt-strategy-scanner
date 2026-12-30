@@ -11,6 +11,12 @@
 //    · 가상 체결: 신호봉 종가 기준 + 슬리피지 0.10%/측 + 수수료 0.015%×2 + 매도 세금 0.18%
 //    · 5분봉 필터: 1분봉 5개 합성(09:00 앵커) — 완성된 5분봉만 사용(형성 중 5분봉 제외)
 //    · 검증 게이트: 30건 또는 4주(먼저 도달) · 진입일 ≥ 10일 · PF ≥ 1.15 · DD ≥ -3,000원 · 비용 2배 스트레스 PF > 1.0
+//
+//   [v1.1.0 · M1+M2 리팩터링 2026-12-31 — 설계 work/daytrading-100k/arena/paper-candle-redesign-2026-12-31.md]
+//    · M2: F2 일봉 SMA20 괴리율 — Yahoo range=1mo → range=3mo (연말 휴장 뒤 완료 20봉 부족 방지)
+//    · M1: SMA20_5 에만 직전 거래일 완성 5분봉 웜업 추가(VWAP5 는 당일 봉만 · 기간 20·조건 불변)
+//    · M1 은 신호 모집단 변경이므로 원장·거래·메타에 mtfWarmupVersion=1 을 기록하고
+//      게이트는 mtfWarmupVersion=1 거래만 집계한다(v1.0.0 기록 2건과 합산 금지).
 // ============================================================================
 
 import { resolveKisCredentials } from './trade-engine.js';
@@ -24,7 +30,10 @@ const KR_CLOSE_MINUTE = 15 * 60 + 30;   // 15:30
 
 export const PAPER_CANDLE_CONFIG = Object.freeze({
   SCHEMA: 1,
-  VERSION: '1.0.0',
+  VERSION: '1.1.0',
+  // [M1] SMA20_5 전일 완성 5분봉 웜업 규칙 버전 — 0/v1.0.0 기록은 새 게이트에서 제외(합산 금지)
+  MTF_WARMUP_VERSION: 1,
+  PREV_5M_LOOKBACK_DAYS: 7,         // M1: 직전 거래일 탐색 최대 역산 일수(주말·연휴 건너뜀)
   KV_PREFIX: 'paper_candle:',
   KEY_LEDGER_INDEX: 'paper_candle:ledger_index',
   KEY_TRADES_INDEX: 'paper_candle:trades_index',
@@ -33,6 +42,7 @@ export const PAPER_CANDLE_CONFIG = Object.freeze({
   LEDGER_PREFIX: 'paper_candle:ledger:',
   BARS_PREFIX: 'paper_candle:bars:',
   DAILY_PREFIX: 'paper_candle:daily_sma20:',
+  BARS5M_PREV_PREFIX: 'paper_candle:bars5m_prev:',
 
   // 체결 가정 (G3 보수적)
   SLIPPAGE_PCT: 0.10,       // 측당 0.10%
@@ -154,11 +164,6 @@ export function kstDateKeyToMs(dateKey) {
   return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 0, 0, 0) - KST_OFFSET_MS;
 }
 
-function epochMsToKstCompact(ms) {
-  const d = new Date(Number(ms) + KST_OFFSET_MS);
-  return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}`;
-}
-
 function roundWon(n) { return Math.round(n); }
 function round2(n) { return Math.round(n * 100) / 100; }
 function round1(n) { return Math.round(n * 10) / 10; }
@@ -240,16 +245,40 @@ export function resample5m(bars) {
 }
 
 /**
+ * [M1] 전일 완성 5분봉 웜업 정규화 — 당일·미래 날짜 봉은 버린다(look-ahead 0).
+ *  warmup5m: [{ t, c }] · todayKey: 당일 첫 완성 5분봉의 KST 날짜키('YYYY-MM-DD')
+ */
+function normalizeWarmup5m(warmup5m, todayKey) {
+  if (!Array.isArray(warmup5m) || !warmup5m.length) return [];
+  const seen = new Map();
+  for (const b of warmup5m) {
+    const t = Number(b?.t), c = Number(b?.c);
+    if (!isNum(t) || !isNum(c) || c <= 0) continue;
+    if (todayKey && kstDateKey(t) >= todayKey) continue;   // 당일·미래 봉 혼입 차단
+    if (seen.has(t)) continue;
+    seen.set(t, { t, c });
+  }
+  return Array.from(seen.values()).sort((a, b) => a.t - b.t);
+}
+
+/**
  * 5분봉 MTF 필터 — 완성된 5분봉만 사용(형성 중 5분봉은 편향 방지를 위해 제외).
  *  C5 = 마지막 완성 5분봉 종가, SMA20_5 = 완성 5분봉 종가 20개 평균, VWAP5 = 완성 5분봉 당일 누적 VWAP.
+ *  [M1] opts.warmup5m(직전 거래일 완성 5분봉)이 있으면 SMA20_5 표본에만 앞에 붙인다 —
+ *       기간 20·C5>SMA20_5 조건은 불변, VWAP5 는 당일 봉만 사용한다.
  */
-export function computeMtf(bars) {
+export function computeMtf(bars, opts = {}) {
   const buckets = resample5m(bars);
   const complete = buckets.filter((b) => b.complete);
-  let c5 = null, sma20_5 = null, vwap5 = null;
-  if (complete.length >= 20) {
+  const todayKey = complete.length ? kstDateKey(complete[0].t) : null;
+  const warmup = normalizeWarmup5m(opts.warmup5m, todayKey);
+  let c5 = null, sma20_5 = null, vwap5 = null, warmupUsed = 0;
+  // 웜업이 없는 경우(빈 배열) complete.length >= 1 && >= 20 은 기존 complete.length >= 20 과 동일하다.
+  const smaPool = warmup.length ? [...warmup, ...complete] : complete;
+  if (complete.length >= 1 && smaPool.length >= 20) {
     c5 = complete[complete.length - 1].c;
-    sma20_5 = avg(complete.slice(-20).map((b) => b.c));
+    sma20_5 = avg(smaPool.slice(-20).map((b) => b.c));
+    if (warmup.length) warmupUsed = Math.max(0, 20 - Math.min(20, complete.length));
   }
   if (complete.length >= 1) {
     let pv = 0, vv = 0;
@@ -260,7 +289,7 @@ export function computeMtf(bars) {
     vwap5 = vv > 0 ? pv / vv : null;
   }
   const ok = isNum(c5) && isNum(sma20_5) && isNum(vwap5) && c5 > sma20_5 && c5 > vwap5;
-  return { c5, sma20_5, vwap5, ok, completeBuckets: complete.length, buckets };
+  return { c5, sma20_5, vwap5, ok, completeBuckets: complete.length, warmupUsed, warmupAvailable: warmup.length, buckets };
 }
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -507,6 +536,7 @@ export function paperSellFillPrice(triggerPrice) {
  *  netPnlKrw = grossPnlKrw − costKrw = (exitPrice − entryPrice)×qty − 수수료 − 세금
  */
 export function closeVirtualPosition(position, exit, nowMs) {
+  /* [M1] 거래 기록에 규칙 버전(mtfWarmupVersion)을 남긴다 — v1.0.0(웜업 없음) 기록과 구분 */
   const qty = Number(position.qty);
   const entryPrice = Number(position.entryPrice);
   const signalClose = Number(position.signalClose);
@@ -564,6 +594,8 @@ export function closeVirtualPosition(position, exit, nowMs) {
     maePct,
     maxPrice: position.maxPrice ?? null,
     minPrice: position.minPrice ?? null,
+    mtfWarmupVersion: isNum(position.mtfWarmupVersion) ? position.mtfWarmupVersion : null,
+    engineVersion: C.VERSION,
     status: 'closed',
     liveOrder: false,
   };
@@ -576,6 +608,8 @@ export function createDayLedger(dateKey) {
   return {
     date: dateKey,
     schema: C.SCHEMA,
+    engineVersion: C.VERSION,
+    mtfWarmupVersion: C.MTF_WARMUP_VERSION,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     realizedPnlKrw: 0,
@@ -607,7 +641,7 @@ function recordSignal(ledger, rec) {
  * 종목 1개에 대해 확정봉·호가로 1회 평가한다. (순수 — KV/네트워크 접근 없음, ledger 를 제자리 갱신)
  * @returns {object} result
  */
-export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spreadPct = null, dailyMa20GapPct = null, viTriggered = null }) {
+export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spreadPct = null, dailyMa20GapPct = null, viTriggered = null, warmup5m = null }) {
   const s = symbolState(ledger, code);
   const confirmed = selectConfirmedBars(bars, nowMs);
   if (!confirmed.length) {
@@ -617,9 +651,9 @@ export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spre
   const b = confirmed[i];
   const barMinute = kstMinuteOfDay(b.t);
   const series = buildSeries(confirmed);
-  const mtf = computeMtf(confirmed);
+  const mtf = computeMtf(confirmed, { warmup5m });
   const quotePrice = positiveNum(quote ? quote.price : null);
-  const base = { code, name: name || quote?.name || null, barT: b.t, barKst: kstDateTime(b.t), barMinute, confirmedBars: confirmed.length, quotePrice, signalClose: b.c };
+  const base = { code, name: name || quote?.name || null, barT: b.t, barKst: kstDateTime(b.t), barMinute, confirmedBars: confirmed.length, quotePrice, signalClose: b.c, mtfWarmupVersion: C.MTF_WARMUP_VERSION, mtfWarmupUsed: mtf.warmupUsed };
 
   // ── 보유 중: 청산 평가 ──
   const pos = ledger.positions[code];
@@ -717,6 +751,8 @@ export function processSymbolTick({ code, name, ledger, bars, quote, nowMs, spre
     // [Arena 감사 B3] 진입 신호봉의 고·저가가 아닌 체결가에서 시작한다
     maxPrice: entryPrice,
     minPrice: entryPrice,
+    mtfWarmupVersion: C.MTF_WARMUP_VERSION,
+    engineVersion: C.VERSION,
     status: 'open',
     liveOrder: false,
   };
@@ -844,16 +880,17 @@ async function getKisDataAuth(env, deps = {}) {
  * sinceT 가 주어지면 그 시각 이하까지 도달하는 즉시 페이징을 멈춘다(증분 수집).
  * 반환: { source:'kis', bars }
  */
-export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT = null, deps = {} } = {}) {
+export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT = null, deps = {}, dateKey = null, maxPages = 16, tailLimit = null } = {}) {
   const auth = await getKisDataAuth(env, deps);
   if (!auth) throw new Error('kis_credentials_missing');
-  const dateCompact = epochMsToKstCompact(nowMs).slice(0, 8);
-  const todayKey = kstDateKey(nowMs);
-  const maxPages = 16; // 390봉 ÷ 30봉 = 13페이지 — sinceT(마지막 캐시 확정봉)까지 도달하면 조기 종료
+  // dateKey('YYYY-MM-DD') 가 주어지면 그 날짜(전일 소급 조회 — M1 웜업)를 수집한다. 기본은 오늘.
+  const targetKey = dateKey || kstDateKey(nowMs);
+  const dateCompact = targetKey.replace(/-/g, '');
+  const maxPagesEff = Number.isFinite(Number(maxPages)) && Number(maxPages) > 0 ? Math.min(16, Math.floor(Number(maxPages))) : 16;
   const collected = new Map();
   let cursorMinute = KR_CLOSE_MINUTE; // 15:30 부터 역산
 
-  for (let page = 0; page < maxPages; page++) {
+  for (let page = 0; page < maxPagesEff; page++) {
     const hh = pad2(Math.floor(cursorMinute / 60));
     const mm = pad2(cursorMinute % 60);
     const url = new URL('/uapi/domestic-stock/v1/quotations/inquire-time-itemchartprice', auth.base);
@@ -887,7 +924,7 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
       const timeStr = String(row?.stck_cntg_hour || '');
       if (!dateStr || !timeStr) continue;
       const t = parseKstCompactDateTime(dateStr + timeStr.padEnd(6, '0'));
-      if (Number.isFinite(t) && kstDateKey(t) !== todayKey) continue; // 전일 봉 혼입 차단
+      if (Number.isFinite(t) && kstDateKey(t) !== targetKey) continue; // 다른 날짜 봉 혼입 차단(당일 조회=전일 봉 제외)
       const o = Number(row?.stck_oprc), h = Number(row?.stck_hgpr), l = Number(row?.stck_lwpr), c = Number(row?.stck_prpr), v = Number(row?.cntg_vol);
       if (![t, o, h, l, c, v].every(Number.isFinite)) continue;
       if (!collected.has(t)) { collected.set(t, { t, o, h, l, c, v: Math.max(0, v) }); added++; }
@@ -895,6 +932,7 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
     }
     if (!Number.isFinite(oldestT)) break;
     if (sinceT != null && oldestT <= sinceT) break;        // 캐시된 최초 봉까지 도달
+    if (tailLimit != null && collected.size >= Number(tailLimit)) break; // 최근 N봉만 필요(전일 웜업)
     if (added === 0) break;                                 // 진행 없음(무한 루프 방지)
     const oldestMin = kstMinuteOfDay(oldestT);
     if (oldestMin <= KR_OPEN_MINUTE) break;                 // 09:00 도달
@@ -903,6 +941,46 @@ export async function fetchKisMinuteBars(code, env, { nowMs = Date.now(), sinceT
   const bars = Array.from(collected.values()).sort((a, b) => a.t - b.t);
   if (!bars.length) throw new Error('kis_minute_empty');
   return { source: 'kis', bars };
+}
+
+/**
+ * [M1] 직전 거래일 완성 5분봉 웜업 — SMA20_5 표본 전용(VWAP5 에는 쓰지 않는다).
+ *  KIS 1분봉(FHKST03010200)을 오늘보다 이전 날짜로 소급 조회한다(D-1 … D-7, 주말 건너뜀 · 휴장일은 빈 응답 → 더 이전 날짜).
+ *  마지막 약 130분(완성 5분봉 20개 이상)만 받아 5분봉으로 합성하고, 결과는
+ *  `paper_candle:bars5m_prev:{오늘}:{code}` 에 하루 캐시(TTL 24h). 실패·크레드 부재 시 null(웜업 없이 기존 동작).
+ *  반환: { dateKey:'YYYY-MM-DD'(직전 거래일), bars:[{t,c}], source:'kis', cached } | null
+ */
+export async function fetchPrevTradingDay5mBars(code, env, { nowMs = Date.now(), deps = {} } = {}) {
+  const todayKey = kstDateKey(nowMs);
+  const cacheKey = `${C.BARS5M_PREV_PREFIX}${todayKey}:${code}`;
+  const cached = await kvGetJson(env, cacheKey, null);
+  if (cached && typeof cached === 'object') {
+    if (Array.isArray(cached.bars5m)) return { dateKey: cached.dateKey || null, bars: cached.bars5m, source: cached.source || 'kis', cached: true };
+    if (cached.unavailable === true) return null;   // 짧은 TTL(5분) 내 재시도 폭주 방지
+  }
+  for (let back = 1; back <= C.PREV_5M_LOOKBACK_DAYS; back++) {
+    const candMs = nowMs - back * 24 * HOUR_MS;
+    const dow = kstDayOfWeek(candMs);
+    if (dow === 0 || dow === 6) continue;             // 주말은 조회하지 않는다
+    const candKey = kstDateKey(candMs);
+    try {
+      const res = await fetchKisMinuteBars(code, env, { nowMs, deps, dateKey: candKey, maxPages: 5, tailLimit: 130 });
+      const bars5m = resample5m(res.bars).filter((b) => b.complete).map((b) => ({ t: b.t, c: b.c }));
+      if (bars5m.length) {
+        await kvPutJson(env, cacheKey, { dateKey: candKey, code, source: 'kis', bars5m, fetchedAt: nowMs }, { expirationTtl: 60 * 60 * 24 });
+        return { dateKey: candKey, bars: bars5m, source: 'kis', cached: false };
+      }
+      // 1분봉 일부만 있어 완성 5분봉 0개 → 더 이전 거래일로 넘어간다
+    } catch (e) {
+      const msg = String(e?.message || e);
+      if (msg.startsWith('kis_credentials_missing')) return null;   // 크레드 없으면 시도 중단(네트워크 호출 0)
+      if (msg.startsWith('kis_minute_empty')) continue;             // 휴장일(빈 응답) → 더 이전 거래일
+      await kvPutJson(env, cacheKey, { unavailable: true, reason: msg.slice(0, 120), fetchedAt: nowMs }, { expirationTtl: 300 });
+      return null;                                                  // HTTP·인증 등 오류 — 이번 틱은 웜업 없음
+    }
+  }
+  await kvPutJson(env, cacheKey, { unavailable: true, reason: 'no_prev_session', fetchedAt: nowMs }, { expirationTtl: 300 });
+  return null;
 }
 
 /** 1분봉 수집: KIS 당일 분봉(공식) 우선 → 실패 시 네이버 분봉 폴백 */
@@ -960,7 +1038,8 @@ export async function fetchKisSpreadPct(code, env, { deps = {} } = {}) {
 }
 
 /**
- * F2: 일봉 SMA20 괴리율 % = (현재가 / 일봉 SMA20 − 1) × 100. Yahoo 일봉(1mo) 사용, 완료일 20개(당일 제외).
+ * F2: 일봉 SMA20 괴리율 % = (현재가 / 일봉 SMA20 − 1) × 100. Yahoo 일봉(3mo) 사용, 완료일 20개(당일 제외).
+ * [M2] range=1mo → range=3mo: 연말 휴장 낀 2027-01-04 에 완료 일봉이 20개에 못 미쳐 F2=null 전 종목 차단되는 것을 막는다.
  * 값은 KV 에 일자별 캐시(`paper_candle:daily_sma20:{date}:{code}`). 실패 시 null(F2 fail-closed).
  */
 export async function fetchDailySma20Gap(code, quote, env, { nowMs = Date.now(), deps = {} } = {}) {
@@ -975,7 +1054,7 @@ export async function fetchDailySma20Gap(code, quote, env, { nowMs = Date.now(),
     let sma20 = null;
     for (const suffix of suffixes) {
       try {
-        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(String(code) + suffix)}?range=1mo&interval=1d`;
+        const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(String(code) + suffix)}?range=3mo&interval=1d`;
         const res = await fetchWithImpl(fetchImpl, url, { headers: BROWSER_HEADERS }, 6000);
         if (!res.ok) continue;
         const d = await res.json().catch(() => null);
@@ -1013,6 +1092,7 @@ export function defaultTickDeps() {
     fetchMinuteBars: (code, env, opts) => fetchMinuteBars(code, env, opts),
     fetchSpreadPct: (code, env, opts) => fetchKisSpreadPct(code, env, opts),
     fetchDailySma20Gap: (code, quote, env, opts) => fetchDailySma20Gap(code, quote, env, opts),
+    fetchPrev5mBars: (code, env, opts) => fetchPrevTradingDay5mBars(code, env, opts),
   };
 }
 
@@ -1106,15 +1186,22 @@ export async function runPaperCandleTick(env, opts = {}) {
     try { spreadPct = await deps.fetchSpreadPct(code, env, { quote, deps }); } catch { spreadPct = null; }
     let dailyGap = null;
     try { dailyGap = await deps.fetchDailySma20Gap(code, quote, env, { nowMs, deps }); } catch { dailyGap = null; }
+    // [M1] 직전 거래일 완성 5분봉 웜업(SMA20_5 전용 · 실패 시 null → 기존 동작 그대로)
+    let warmup5m = null;
+    try {
+      const prev = await deps.fetchPrev5mBars(code, env, { nowMs, deps });
+      if (prev && Array.isArray(prev.bars) && prev.bars.length) warmup5m = prev.bars;
+    } catch { warmup5m = null; }
 
     const res = processSymbolTick({
       code, name: quote?.name || null, ledger, bars, quote, nowMs,
       spreadPct, dailyMa20GapPct: dailyGap,
       viTriggered: quote?.tradeStopType ? quote.tradeStopType !== 'TRADING' : null,
+      warmup5m,
     });
     if (res.action === 'SELL' && res.trade) closedTrades.push(res.trade);
     const { position, trade, ...light } = res;
-    results.push({ ...light, source, barsFetched: bars.length, spreadPct, dailyMa20GapPct: dailyGap, errors: errs });
+    results.push({ ...light, source, barsFetched: bars.length, spreadPct, dailyMa20GapPct: dailyGap, mtfWarmupBars: warmup5m ? warmup5m.length : 0, errors: errs });
   }
 
   ledger.updatedAt = new Date().toISOString();
@@ -1139,6 +1226,10 @@ export async function runPaperCandleTick(env, opts = {}) {
   }
 
   const meta = (await kvGetJson(env, C.KEY_META, null)) || { startedAtMs: nowMs };
+  // [M1] 새 규칙(mtfWarmupVersion=1) 관찰 시작 시각 — 게이트 관찰일수는 이 시각부터 센다.
+  if (!isNum(meta.mtfWarmupSinceMs)) { meta.mtfWarmupSinceMs = nowMs; meta.mtfWarmupSinceKst = kstDateTime(nowMs); }
+  meta.mtfWarmupVersion = C.MTF_WARMUP_VERSION;
+  meta.engineVersion = C.VERSION;
   meta.tickCount = (Number(meta.tickCount) || 0) + 1;
   meta.lastTickAtMs = nowMs;
   meta.lastTickAtKst = kstDateTime(nowMs);
@@ -1327,7 +1418,11 @@ export async function handlePaperCandleStatus(request, env, jsonResponse) {
   const ledgerDates = Array.isArray(ledgerDatesRaw) ? ledgerDatesRaw : [];
   const trades = Array.isArray(tradesRaw) ? tradesRaw : [];
   const stats = computeStats(trades);
-  const gate = computeGateProgress({ trades, ledgerDates, meta, nowMs });
+  // [M1] 게이트는 mtfWarmupVersion=1 코호트만 집계 — v1.0.0(웜업 없음) 기록 2건과 합산 금지.
+  const cohortTrades = trades.filter((t) => Number(t?.mtfWarmupVersion) === C.MTF_WARMUP_VERSION);
+  const legacyTradesExcluded = trades.length - cohortTrades.length;
+  const gateMeta = meta && isNum(Number(meta.mtfWarmupSinceMs)) ? { ...meta, startedAtMs: meta.mtfWarmupSinceMs } : meta;
+  const gate = computeGateProgress({ trades: cohortTrades, ledgerDates, meta: gateMeta, nowMs });
 
   const openPositions = todayLedger ? Object.values(todayLedger.positions || {}).map((p) => ({
     id: p.id, code: p.code, name: p.name, pattern: p.pattern, qty: p.qty, signalClose: p.signalClose,
@@ -1340,6 +1435,14 @@ export async function handlePaperCandleStatus(request, env, jsonResponse) {
     mode: 'paper_only',
     engine: 'paper-candle',
     version: C.VERSION,
+    ruleset: {
+      engineVersion: C.VERSION,
+      mtfWarmupVersion: C.MTF_WARMUP_VERSION,
+      gateCohort: `mtfWarmupVersion=${C.MTF_WARMUP_VERSION}`,
+      cohortTrades: cohortTrades.length,
+      legacyTradesExcluded,
+      note: 'M1(전일 5분봉 웜업) 이전 v1.0.0 기록은 새 규칙 게이트에서 제외 — 합산 금지',
+    },
     nowKst: kstDateTime(nowMs),
     date: dateKey,
     isolation: { kvPrefix: C.KV_PREFIX, liveOrderCalls: 0, realAccountTouched: false, realTradeEngineUnchanged: true },
@@ -1357,6 +1460,8 @@ export async function handlePaperCandleStatus(request, env, jsonResponse) {
       maxEntriesPerSymbol: C.MAX_ENTRIES_PER_SYMBOL,
       dailyLossLimitKrw: C.DAILY_LOSS_LIMIT_KRW,
       positionSizeKrw: [C.MIN_POSITION_KRW, C.MAX_POSITION_KRW],
+      mtfWarmupVersion: C.MTF_WARMUP_VERSION,
+      prev5mLookbackDays: C.PREV_5M_LOOKBACK_DAYS,
     },
     today: {
       date: dateKey,
@@ -1375,7 +1480,7 @@ export async function handlePaperCandleStatus(request, env, jsonResponse) {
     gate,
     ledgerDays: ledgerDates.length,
     lastTick: lastTick ? { atKst: lastTick.atKst, trigger: lastTick.trigger, codes: lastTick.codes, results: lastTick.results, closedTrades: lastTick.closedTrades, durationMs: lastTick.durationMs } : null,
-    meta: meta ? { startedAtKst: meta.startedAtKst || null, tickCount: meta.tickCount || 0, lastTickAtKst: meta.lastTickAtKst || null } : null,
+    meta: meta ? { startedAtKst: meta.startedAtKst || null, tickCount: meta.tickCount || 0, lastTickAtKst: meta.lastTickAtKst || null, mtfWarmupVersion: isNum(meta.mtfWarmupVersion) ? meta.mtfWarmupVersion : null, mtfWarmupSinceKst: meta.mtfWarmupSinceKst || null } : null,
     updatedAt: new Date(nowMs).toISOString(),
   });
 }
