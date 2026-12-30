@@ -1116,7 +1116,7 @@ test('격리 정적 검증: candle-engine.js 에 실주문 경로 0줄 · 1분 �
   // CORS X-Yt-Auth 헤더 보존
   assert.ok(index.includes("'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Yt-Auth'"));
   // wrangler.toml: 기존 크론 3개 절대 보존 + 1분 크론 추가 · PAPER_CANDLE_CODES 정본
-  assert.ok(wrangler.includes('crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5", "*/1 0-6 * * 1-5"]'), '기존 크론 3개 + 1분 크론이어야 한다');
+  assert.ok(wrangler.includes('crons = ["*/5 * * * 1-5", "0 7 * * 1-5", "30 21 * * 1-5", "*/1 0-6 * * 1-5", "40 6 * * 1-5"]'), '기존 크론 3개 + 1분 크론 + [v22.20] 15:40 KST Arena 크론이어야 한다');
   assert.ok(wrangler.includes('PAPER_CANDLE_CODES = "006800,010140,047040"'), 'PAPER_CANDLE_CODES = TOP 3 정본');
 });
 

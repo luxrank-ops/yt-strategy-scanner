@@ -79,6 +79,8 @@ import {
 } from './security.js';
 // [v22.15] 페이퍼 캔들 엔진(가상 원장 전용 · 실주문 0줄 · paper_candle:* KV 격리)
 import { handlePaperCandleStatus, handlePaperCandleTick, runPaperCandleTick } from './candle-engine.js';
+// [v22.20] 페이퍼 캔들 Arena 장후 진단·가설 생성기(제안 전용 · 실주문 0줄 · paper_candle:arena:* KV 격리)
+import { runPaperCandleArenaDaily } from './paper-candle-arena.js';
 import {
   handleTradeStatus,
   handleKillSwitch,
@@ -3723,6 +3725,11 @@ export default {
   /** Cloudflare Workers Cron 진입점: 1분 페이퍼 캔들 틱 + 5분 감시 + 매일 16:00 KST FVG 리포트 + 선택 06:30 KST 미국장 리포트 */
   async scheduled(event, env, ctx) {
     const cronExpr = String(event?.cron || '');
+    // [v22.20] 페이퍼 캔들 Arena 장후 1회 배치(15:40 KST) — 제안 전용(실주문·자동반영 0 · paper_candle:arena:* KV 격리)
+    if (cronExpr === '40 6 * * 1-5') {
+      ctx.waitUntil(runPaperCandleArenaDaily(env, { trigger: 'cron' }).catch(() => {}));
+      return;
+    }
     // [v22.16] 페이퍼 캔들 1분 틱 — 가상 원장 전용(runPaperCandleTick 은 실주문 경로 0줄 · paper_candle:* KV 격리)
     if (cronExpr === '*/1 0-6 * * 1-5') {
       ctx.waitUntil(runPaperCandleTick(env, { trigger: 'cron' }).catch(() => {}));
