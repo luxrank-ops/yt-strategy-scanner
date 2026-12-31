@@ -651,7 +651,8 @@ export function simulateCanonSymbol(ind, p, opts = {}) {
     const entryDate = ind.dates[entryIdx], exitDate = ind.dates[exitIdx];
     trades.push({
       symbol, strategyId: p.id || null,
-      signalIdx: i, entryIdx, exitIdx, entryDate, exitDate,
+      signalIdx: i, entryIdx, exitIdx,
+      signalDate: ind.dates[i], entryDate, exitDate,
       entryPrice: +entryPrice.toFixed(4), exitPrice: +exitPrice.toFixed(4),
       tp1Price: null, tp1Date: null,
       stopPct: +riskUnitPct.toFixed(2), stopPrice: stopPrice !== null ? +stopPrice.toFixed(4) : null,
