@@ -7,6 +7,7 @@
 //  - 1차 목표(sellTargetPct)에서 50% 분할익절, 잔여 50%는 최종 목표(takeProfitPct)·손절·트레일·최대보유·기간종료로 청산.
 import { buildIndicatorSeries } from './indicators.mjs';
 import { roundTripCostPct } from './config.mjs';
+import { mulberry32 } from './montecarlo.mjs';
 import { evalSignalFamily } from './signals-v2.mjs';
 import { isCanonType, evalCanonSignal, simulateCanonSymbol } from './signals-canon.mjs';
 
@@ -159,7 +160,7 @@ export function simulateSymbol(ind, p, opts = {}) {
     trades.push({
       symbol, strategyId: p.id || null,
       signalIdx: i, entryIdx, exitIdx,
-      entryDate, exitDate,
+      signalDate: ind.dates[i], entryDate, exitDate,
       entryPrice: +entryPrice.toFixed(4), exitPrice: +exitPrice.toFixed(4),
       tp1Price: tp1Done ? +tp1Price.toFixed(4) : null, tp1Date: tp1Done ? ind.dates[tp1Idx] : null,
       stopPct: +sl.toFixed(2), tp1Pct: +t1.toFixed(2), tp2Pct: +t2.toFixed(2),
@@ -175,6 +176,64 @@ export function simulateSymbol(ind, p, opts = {}) {
   return trades;
 }
 
+// ───────────────────────── 신호일 군집 부트스트랩 CI (2026-12-31 TD9 고도화 이식) ─────────────────────────
+// 같은 날 발생한 신호는 서로 상관돼 있다(패닉일 군집). 거래를 iid로 재표본하면 불확실성을
+// 과소평가하므로, 거래가 아니라 **신호일(signalDate) 전체**를 재표본하는 군집 부트스트랩으로
+// 기대값(거래당 순손익률 평균)의 95% 구간을 낸다. 첨부 `TD9 백테스트 세부 코드` backtest.py `metrics` 이식.
+//  - 군집 키: signalDate(없으면 entryDate 폴백 — 구 거래 객체·인트라데이 호환)
+//  - 신호일이 10일 이하이면 CI 미산출(null), signalDays 는 항상 기록
+//  - 기존 필드는 그대로 두고 clusterBootCiLow / clusterBootCiHigh / signalDays / clusterBootPLe0 만 추가(무파괴)
+export const CLUSTER_BOOT_DEFAULTS = Object.freeze({ runs: 1000, seed: 20261231, minSignalDays: 11 });
+
+function _sortedQuantile(sorted, q) {
+  if (!sorted.length) return null;
+  const pos = (sorted.length - 1) * q;
+  const lo = Math.floor(pos), hi = Math.ceil(pos);
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/**
+ * 신호일 군집 부트스트랩: signalDate 군집을 통째로 복원추출(1,000회)해 평균 retPct 의 95% CI 계산.
+ * @param {Array} trades 거래 목록(retPct, signalDate|entryDate)
+ * @param {object} opts {runs=1000, seed=20261231, minSignalDays=11}
+ */
+export function signalDateClusterBootstrap(trades, opts = {}) {
+  const cfg = { ...CLUSTER_BOOT_DEFAULTS, ...opts };
+  const list = (Array.isArray(trades) ? trades : []).filter((t) => t && Number.isFinite(Number(t.retPct)));
+  const groups = new Map();
+  for (const t of list) {
+    const rawKey = t.signalDate || t.entryDate || t.signalIdx || '';
+    const key = String(rawKey).slice(0, 10);
+    if (!key) continue;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(Number(t.retPct));
+  }
+  const clusters = [...groups.values()];
+  const signalDays = clusters.length;
+  const out = {
+    clusterBootCiLow: null, clusterBootCiHigh: null, signalDays,
+    clusterBootPLe0: null, clusterBootValid: false,
+    clusterBootRuns: cfg.runs, clusterBootSeed: cfg.seed,
+  };
+  if (!list.length || signalDays < cfg.minSignalDays) return out;
+  const rand = mulberry32(cfg.seed >>> 0);
+  const means = new Array(cfg.runs);
+  for (let r = 0; r < cfg.runs; r++) {
+    let sum = 0, cnt = 0;
+    for (let c = 0; c < signalDays; c++) {
+      const cl = clusters[Math.floor(rand() * signalDays)];
+      for (let k = 0; k < cl.length; k++) { sum += cl[k]; cnt++; }
+    }
+    means[r] = cnt > 0 ? sum / cnt : 0;
+  }
+  means.sort((a, b) => a - b);
+  out.clusterBootCiLow = +_sortedQuantile(means, 0.025).toFixed(3);
+  out.clusterBootCiHigh = +_sortedQuantile(means, 0.975).toFixed(3);
+  out.clusterBootPLe0 = +(means.filter((m) => m <= 0).length / cfg.runs).toFixed(4);
+  out.clusterBootValid = true;
+  return out;
+}
+
 /** 통계 지표(거래 목록 기준). equity: 청산 순서대로 등가중(positionWeight) 복리 근사. */
 export function computeMetrics(trades, opts = {}) {
   const list = Array.isArray(trades) ? trades.slice() : [];
@@ -188,6 +247,7 @@ export function computeMetrics(trades, opts = {}) {
       expectancyPct: 0, expectancyR: 0, totalReturnPct: 0, mddPct: 0, sharpe: 0, sortino: 0, calmar: 0,
       cagrPct: 0, avgHoldDays: 0, profitConcentrationPct: 0, maxSymbolSharePct: 0, exitReasons: {},
       years, equityCurve: [{ date: startDate, equity: 1 }],
+      clusterBootCiLow: null, clusterBootCiHigh: null, signalDays: 0, clusterBootPLe0: null,
     };
   }
   const byExit = list.slice().sort((a, b) => String(a.exitDate).localeCompare(String(b.exitDate)) || a.exitIdx - b.exitIdx);
@@ -223,6 +283,13 @@ export function computeMetrics(trades, opts = {}) {
   const maxSymbolShare = Math.max(...Object.values(symbolCounts)) / n;
   const exitReasons = {};
   for (const t of list) exitReasons[t.exitReason] = (exitReasons[t.exitReason] || 0) + 1;
+  // 신호일 군집 부트스트랩 CI (opts.clusterBoot === false 로 끌 수 있음 · 기존 필드 무파괴)
+  const clusterBoot = opts.clusterBoot === false
+    ? { clusterBootCiLow: null, clusterBootCiHigh: null, clusterBootPLe0: null, signalDays: new Set(list.map((t) => String(t.signalDate || t.entryDate || t.signalIdx || '').slice(0, 10))).size }
+    : signalDateClusterBootstrap(list, {
+      ...(Number.isFinite(opts.clusterBootRuns) ? { runs: opts.clusterBootRuns } : {}),
+      ...(Number.isFinite(opts.clusterBootSeed) ? { seed: opts.clusterBootSeed } : {}),
+    });
 
   return {
     trades: n,
@@ -247,6 +314,10 @@ export function computeMetrics(trades, opts = {}) {
     exposureWeight: w,
     years: years ? +years.toFixed(2) : null,
     equityCurve: curve,
+    clusterBootCiLow: clusterBoot.clusterBootCiLow,
+    clusterBootCiHigh: clusterBoot.clusterBootCiHigh,
+    signalDays: clusterBoot.signalDays,
+    clusterBootPLe0: clusterBoot.clusterBootPLe0,
   };
 }
 

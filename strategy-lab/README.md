@@ -4,7 +4,7 @@
 등록 매매법(라이브 보관함 스냅샷)을 정적으로 감사하고, 공개 일봉으로 In-Sample/Out-of-Sample 검증 + 몬테카를로 + 국면 스위치 + 등급제 + 페이퍼 트레이딩 루프를 돌려 **Draft PR용 리포트/원장**을 만든다.
 
 - **안전선**: 실주문 0 · `main` 머지/배포 0 · KV 쓰기 0 · Draft PR 전용.
-- **운영 규칙 정본**: [`RULES.md`](./RULES.md) · **장착 OSS**: [`OPEN_SOURCE.md`](./OPEN_SOURCE.md)
+- **운영 규칙 정본**: [`RULES.md`](./RULES.md) · **장착 OSS**: [`OPEN_SOURCE.md`](./OPEN_SOURCE.md) · **고도화 5원칙·체크리스트(2026-12-31)**: [`../docs/td9-hardening-5-rules.md`](../docs/td9-hardening-5-rules.md)
 
 ## 1. 빠른 실행
 
