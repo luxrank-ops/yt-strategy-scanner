@@ -60,6 +60,57 @@
   function setBtStatus(type, msg) { setBoxNotice('btStatus', type, msg); }
   function setOptStatus(type, msg) { setBoxNotice('btOptStatus', type, msg); }
 
+  /* [v22.21] 업그레이드 버튼 결과 피드백 — 위치로 자동 스크롤 + 하이라이트(반짝임) */
+  function flashResultEl(el, ms) {
+    if (!el || !el.classList) return;
+    try {
+      el.classList.remove('rj-flash');
+      void el.offsetWidth;
+      el.classList.add('rj-flash');
+      setTimeout(function () { try { el.classList.remove('rj-flash'); } catch (e) {} }, ms || 2200);
+    } catch (e) {}
+  }
+
+  function scrollAndFlash(el, block) {
+    if (!el) return;
+    try { el.scrollIntoView({ behavior: 'smooth', block: block || 'center' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} }
+    flashResultEl(el);
+  }
+
+  /* ⚡ 적용·재검증 완료 → 승률 KPI 그리드가 모달 상단에 오도록 스크롤해 KPI·#btOptStatus 가 함께 보이게 하고 둘 다 반짝임으로 표시 */
+  function scrollInsideModalTo(el, offset) {
+    if (!el) return;
+    var scope = null;
+    try { scope = el.closest && el.closest('.install-modal, .pf-re-sheet, .alert-nav-sheet'); } catch (e) {}
+    if (scope && typeof scope.scrollTo === 'function') {
+      try {
+        var sr = scope.getBoundingClientRect();
+        var r = el.getBoundingClientRect();
+        var top = scope.scrollTop + (r.top - sr.top) - (offset == null ? 12 : offset);
+        var max = Math.max(0, scope.scrollHeight - scope.clientHeight);
+        top = Math.max(0, Math.min(max, top));
+        scope.scrollTo({ top: top, behavior: 'smooth' });
+        return;
+      } catch (e) {}
+    }
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e2) { try { el.scrollIntoView(); } catch (e3) {} }
+  }
+
+  function scrollAndFlashBacktestResult() {
+    var win = $('btKpiWin');
+    var status = $('btOptStatus');
+    if (win) {
+      var itemBox = (win.closest && win.closest('.sa-ind-item')) || win;
+      var grid = (win.closest && win.closest('.sa-ind-grid')) || itemBox;
+      flashResultEl(win);
+      flashResultEl(itemBox);
+      scrollInsideModalTo(grid, 12);
+    } else if (status) {
+      scrollAndFlash(status);
+    }
+    if (status) flashResultEl(status);
+  }
+
   function renderBacktestChart(curve) {
     var canvas = $('btEquityCanvas');
     if (!canvas || !window.Chart) return;
@@ -351,45 +402,180 @@
       });
       card.appendChild(chUl);
 
-      /* 원클릭 적용 & 보관함 저장 버튼 */
+      /* 원클릭 적용 & 보관함 저장 버튼 [v22.21 — 로딩 표시·버튼 바로 아래 인라인 상태·거짓 성공 제거·실패 사유 표시] */
       var acts = document.createElement('div');
       acts.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+
+      var applyLabel = '⚡ 이 업그레이드 조건 즉시 적용 & 재검증';
+      var saveLabel = '💾 업그레이드 매매법 보관함 별도 저장';
+
+      var fb = document.createElement('div');
+      fb.className = 'field-hint bt-opt-feedback';
+      fb.setAttribute('role', 'status');
+      fb.setAttribute('aria-live', 'polite');
+      fb.style.cssText = 'flex-basis:100%;margin:4px 0 0;font-weight:700;line-height:1.45;overflow-wrap:anywhere;';
+
+      function setOptFeedback(type, msg) {
+        if (!msg) { fb.textContent = ''; fb.style.color = ''; return; }
+        fb.textContent = msg;
+        fb.style.color = type === 'ok' ? 'var(--fg-green)' : (type === 'err' ? 'var(--fg-red)' : (type === 'warn' ? 'var(--fg-amber)' : 'var(--fg-indigosoft)'));
+      }
+
+      var cardBusy = false;
+      var pendingUpgradeItemId = null;
+
+      function updateSavedViaModal(ev) {
+        var detail = ev && ev.detail;
+        if (!detail || detail.id !== pendingUpgradeItemId) return;
+        window.removeEventListener('yt:upgrade-opt-saved', updateSavedViaModal);
+        var r = detail.res || {};
+        if (r.ok === true) {
+          var verdict = r.intake_gate_verdict || null;
+          var quarantined = Boolean(verdict && verdict !== 'ADOPT');
+          var okLine = '✅ 보관함 [' + ((r.item && r.item.category) || '기타') + '] 저장 완료 (원본 보존)'
+            + (quarantined ? ' · ' + ((r.oosGate && r.oosGate.message) || ('OOS ' + verdict)) : ' · OOS 통과(ADOPT)')
+            + ' — ' + ((r.item && r.item.name) || cand.upgradedStrategy.name);
+          saveBtn.disabled = true;
+          saveBtn.textContent = '✅ 보관함 저장 완료';
+          setOptFeedback(quarantined ? 'warn' : 'ok', okLine);
+          setOptStatus(quarantined ? 'warn' : 'ok', '💾 ' + okLine);
+          scrollAndFlash($('btOptStatus'));
+        } else if (r.blocked === true) {
+          setOptFeedback('err', '⛔ 보관함에 저장되지 않았습니다 — 사유: ' + (r.reason || '등록 전 점검 차단'));
+          setOptStatus('err', '⛔ 보관함 저장 보류 — ' + (r.reason || '등록 전 점검 차단'));
+        } else {
+          setOptFeedback('err', '⛔ 보관함 저장 실패 — ' + (r.reason || '서버 응답을 확인하지 못했습니다'));
+          setOptStatus('err', '⛔ 보관함 저장 실패 — ' + (r.reason || '서버 응답을 확인하지 못했습니다'));
+        }
+      }
 
       var applyBtn = document.createElement('button');
       applyBtn.type = 'button';
       applyBtn.className = 'btn btn-primary btn-sm';
-      applyBtn.textContent = '⚡ 이 업그레이드 조건 즉시 적용 & 재검증';
+      applyBtn.textContent = applyLabel;
       applyBtn.addEventListener('click', function () {
+        if (cardBusy) return;
+        cardBusy = true;
+        applyBtn.disabled = true;
+        saveBtn.disabled = true;
+        applyBtn.textContent = '⏳ 적용·재검증 중…';
         activeQuantFilters = cand.upgradedStrategy.quantFilters || null;
-        if (window.__ytStrategyBridge && typeof window.__ytStrategyBridge.applyUpgradedStrategy === 'function') {
-          window.__ytStrategyBridge.applyUpgradedStrategy(cand.upgradedStrategy);
-        }
-        setOptStatus('ok', '⚡ #' + cand.rank + ' [' + cand.title + '] 조건을 스캐너와 백테스터에 즉시 적용했습니다! 상향된 성과로 재검증합니다.');
-        runBacktest();
+        try {
+          if (window.__ytStrategyBridge && typeof window.__ytStrategyBridge.applyUpgradedStrategy === 'function') {
+            window.__ytStrategyBridge.applyUpgradedStrategy(cand.upgradedStrategy);
+          }
+        } catch (e) {}
+        setOptStatus('wait', '⚡ #' + cand.rank + ' [' + cand.title + '] 조건을 스캐너와 백테스터에 즉시 적용했습니다! 상향된 성과로 재검증합니다.');
+        setOptFeedback('wait', '⏳ #' + cand.rank + ' 조건 적용 완료 · 1년 백테스트 재검증 중… (보통 1~4초)');
+        /* runBacktest 가 결과 Promise 를 돌려주므로 완료를 기다려 버튼 바로 아래에 결과를 표시한다. */
+        Promise.resolve(runBacktest()).then(function (res) {
+          cardBusy = false;
+          applyBtn.disabled = false;
+          saveBtn.disabled = false;
+          applyBtn.textContent = applyLabel;
+          if (!res || res.stale) { setOptFeedback('', ''); return; }
+          if (res.ok) {
+            var m = (res.data && res.data.metrics) || {};
+            var summary = '✅ #' + cand.rank + ' 적용·재검증 완료! 승률 ' + (m.winRatePct != null ? m.winRatePct + '%' : '-')
+              + ' (' + (m.wins != null ? m.wins : 0) + '승 ' + (m.losses != null ? m.losses : 0) + '패)'
+              + ' · PF ' + (m.profitFactor != null ? m.profitFactor + 'x' : '-')
+              + ' · 거래 ' + (m.totalTrades != null ? m.totalTrades + '회' : '-')
+              + ' · MDD ' + (m.maxDrawdownPct != null ? m.maxDrawdownPct + '%' : '-');
+            setOptFeedback('ok', summary);
+            setOptStatus('ok', summary);
+            scrollAndFlashBacktestResult();
+          } else {
+            var failMsg = res.error || '재검증 백테스트 실패';
+            setOptFeedback('err', '⛔ 조건은 적용됐지만 재검증 백테스트가 실패했습니다 — ' + failMsg);
+            setOptStatus('err', '⛔ 재검증 백테스트 실패 — ' + failMsg);
+            scrollAndFlash($('btOptStatus'));
+          }
+        }).catch(function (err) {
+          cardBusy = false;
+          applyBtn.disabled = false;
+          saveBtn.disabled = false;
+          applyBtn.textContent = applyLabel;
+          var em = (err && err.message) ? err.message : '재검증 처리 중 오류';
+          setOptFeedback('err', '⛔ 재검증 처리 중 오류 — ' + em);
+          setOptStatus('err', '⛔ 재검증 처리 중 오류 — ' + em);
+        });
       });
 
       var saveBtn = document.createElement('button');
       saveBtn.type = 'button';
       saveBtn.className = 'btn btn-ghost btn-sm';
-      saveBtn.textContent = '💾 업그레이드 매매법 보관함 별도 저장';
+      saveBtn.textContent = saveLabel;
       saveBtn.addEventListener('click', function () {
+        if (cardBusy) return;
+        cardBusy = true;
+        applyBtn.disabled = true;
         saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ 등록 전 점검·OOS 검증 중…';
+        setOptStatus('wait', '💾 업그레이드 매매법 등록 전 점검(중복·죽은 신호)과 저장 전 OOS 검증을 진행하고 있습니다…');
+        setOptFeedback('wait', '⏳ 등록 전 점검(중복·죽은 신호) → 저장 전 OOS 검증 → 보관함 저장 순서로 진행합니다…');
         var memo = 'Walk-Forward 검증: 승률 ' + baseM.winRatePct + '%→' + cand.metrics.winRatePct + '% (OOS ' + cand.walkForward.outOfSample.winRatePct + '%), PF ' + cand.metrics.profitFactor + 'x · ' + cand.archetypeTag;
-        if (window.__ytStrategyBridge && typeof window.__ytStrategyBridge.saveUpgradedToLibrary === 'function') {
-          window.__ytStrategyBridge.saveUpgradedToLibrary(cand.upgradedStrategy, memo).then(function (res) {
-            setOptStatus('ok', res && res.localOnly
-              ? '💾 브라우저 보관함에 새 전략으로 저장했습니다 (원본 보존): ' + cand.upgradedStrategy.name
-              : '💾 클라우드 + 브라우저 보관함에 새 전략으로 저장 완료 (원본 보존): ' + cand.upgradedStrategy.name);
-            saveBtn.textContent = '✅ 보관함 저장 완료';
-          }).finally(function () {
-            saveBtn.disabled = false;
-          });
+        var bridge = window.__ytStrategyBridge;
+        if (!bridge || typeof bridge.saveUpgradedToLibrary !== 'function') {
+          cardBusy = false;
+          applyBtn.disabled = false;
+          saveBtn.disabled = false;
+          saveBtn.textContent = saveLabel;
+          setOptFeedback('err', '⛔ 저장 모듈을 찾지 못해 보관함에 저장하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.');
+          setOptStatus('err', '⛔ 보관함 저장 실패 — 저장 모듈을 찾지 못했습니다');
+          return;
         }
+        Promise.resolve()
+          .then(function () { return bridge.saveUpgradedToLibrary(cand.upgradedStrategy, memo); })
+          .then(function (res) {
+            res = res || {};
+            cardBusy = false;
+            applyBtn.disabled = false;
+            /* res.ok === true 일 때만 저장 완료로 표시한다(차단·실패를 성공으로 바꾸지 않는다). */
+            if (res.ok === true) {
+              var verdict = res.intake_gate_verdict || null;
+              var quarantined = Boolean(verdict && verdict !== 'ADOPT');
+              var catName = (res.item && res.item.category) || '업그레이드 검증';
+              var okLine = '✅ 보관함 [' + catName + '] 저장 완료 (원본 보존)'
+                + (quarantined ? ' · ' + ((res.oosGate && res.oosGate.message) || ('OOS ' + verdict)) : ' · OOS 통과(ADOPT)')
+                + ' — ' + ((res.item && res.item.name) || cand.upgradedStrategy.name);
+              saveBtn.disabled = true;
+              saveBtn.textContent = '✅ 보관함 저장 완료';
+              setOptFeedback(quarantined ? 'warn' : 'ok', okLine);
+              setOptStatus(quarantined ? 'warn' : 'ok', '💾 ' + okLine);
+              scrollAndFlash($('btOptStatus'));
+              return;
+            }
+            saveBtn.disabled = false;
+            saveBtn.textContent = saveLabel;
+            if (res.blocked === true) {
+              var reason = res.reason || '등록 전 점검에서 차단되었습니다';
+              setOptFeedback('err', '⛔ 보관함에 저장되지 않았습니다 — 사유: ' + reason + ' → 열린 [🚧 등록 전 점검] 창에서 [자동 복원 후 재검증·등록]을 누르면 새 매매법으로 등록됩니다.');
+              setOptStatus('err', '⛔ 보관함 저장 보류 — 등록 전 점검 차단: ' + reason);
+              if (res.item && res.item.id) {
+                pendingUpgradeItemId = res.item.id;
+                window.addEventListener('yt:upgrade-opt-saved', updateSavedViaModal);
+              }
+            } else {
+              var failReason = res.reason || '저장 결과를 확인하지 못했습니다';
+              setOptFeedback('err', '⛔ 보관함 저장 실패 — ' + failReason);
+              setOptStatus('err', '⛔ 보관함 저장 실패 — ' + failReason);
+            }
+          })
+          .catch(function (err) {
+            cardBusy = false;
+            applyBtn.disabled = false;
+            saveBtn.disabled = false;
+            saveBtn.textContent = saveLabel;
+            var em = (err && err.message) ? err.message : '알 수 없는 오류';
+            setOptFeedback('err', '⛔ 보관함 저장 중 오류 — ' + em);
+            setOptStatus('err', '⛔ 보관함 저장 중 오류 — ' + em);
+          });
       });
 
       acts.appendChild(applyBtn);
       acts.appendChild(saveBtn);
       card.appendChild(acts);
+      card.appendChild(fb);
       cardsEl.appendChild(card);
     });
   }
@@ -438,23 +624,25 @@
     var rjBtTok = rjStart('bt');
     setBtStatus('wait', (query ? ('‘' + query + '’') : '대표 주도주 8종목') + ' 최근 1년(250거래일) 실일봉 백테스트 시뮬레이션 중…');
 
-    window.fetch(SCANNER_API + '/api/backtest', {
+    return window.fetch(SCANNER_API + '/api/backtest', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query: query, strategy: st })
     })
       .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.message || d.error); return d; }); })
       .then(function (d) {
-        if (!rjIsCurrent('bt', rjBtTok)) return; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
+        if (!rjIsCurrent('bt', rjBtTok)) return { ok: false, stale: true }; /* [v22.8] 늦은 응답은 최신 결과를 덮지 않는다 */
         setBtStatus('ok', '📈 1년 과거 수익률 백테스트 완료! 총 ' + (d.metrics ? d.metrics.totalTrades : 0) + '회 시뮬레이션 (승률 ' + (d.metrics ? d.metrics.winRatePct : 0) + '%)');
         renderBacktestResult(d);
         rjFinish('bt', rjBtTok);
+        return { ok: true, data: d };
       })
       .catch(function (err) {
-        if (!rjIsCurrent('bt', rjBtTok)) return;
-        var btMsg = err.message || '백테스트 실행 실패';
+        if (!rjIsCurrent('bt', rjBtTok)) return { ok: false, stale: true };
+        var btMsg = (err && err.message) ? err.message : '백테스트 실행 실패';
         setBtStatus('err', btMsg);
         rjFail('bt', rjBtTok, btMsg);
+        return { ok: false, error: btMsg };
       })
       .finally(function () {
         if (btn) btn.disabled = false;
