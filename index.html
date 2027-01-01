@@ -7551,7 +7551,17 @@
           autoSaveItemNow(pending.item, pending.job || null, false);
           return;
         }
-        commitStrategyToLibrary(pending.item, {});
+        notifyUpgradeOptSaved(pending, commitStrategyToLibrary(pending.item, {}));
+      }
+
+      /* [v22.21] 업그레이드 버튼 → [등록 전 점검] 모달에서 저장을 마치면 그 카드의 버튼·상태줄을 성공으로 갱신한다 */
+      function notifyUpgradeOptSaved(pending, resPromise) {
+        if (!pending || pending.source !== 'upgradeOpt') return;
+        Promise.resolve(resPromise).then(function (res) {
+          try {
+            window.dispatchEvent(new CustomEvent('yt:upgrade-opt-saved', { detail: { id: pending.item && pending.item.id, res: res || null } }));
+          } catch (e) {}
+        });
       }
 
       function buildIntakeCheckItem(pending) {
@@ -7637,7 +7647,7 @@
         closeIntakeGateModal();
         pending.item.forceRegister = true;
         if (pending.source === 'autoSave') { autoSaveItemNow(pending.item, pending.job || null, true); return; }
-        commitStrategyToLibrary(pending.item, { forceRegister: true });
+        notifyUpgradeOptSaved(pending, commitStrategyToLibrary(pending.item, { forceRegister: true }));
       }
 
       function intakeCancelPending() {
@@ -7654,6 +7664,34 @@
         if ($('savePanel')) $('savePanel').classList.add('hidden');
         clearSaveDuplicates();
         setNotice('saveStatus', 'warn', '이 매매법 등록을 취소했습니다. 보관함에 저장하지 않았습니다.');
+      }
+
+      /* [v22.21] preflight 차단 응답(중복·죽은 신호·자동 복원)을 사용자용 한 줄 사유로 요약 */
+      function describePreflightBlock(pre) {
+        if (!pre || typeof pre !== 'object') return '등록 전 점검 응답을 받지 못했습니다';
+        var parts = [];
+        var dups = Array.isArray(pre.duplicates) ? pre.duplicates : [];
+        if (dups.length) {
+          parts.push('중복 매매법 ' + dups.length + '건(' + String(dups[0].name || dups[0].id || '')
+            + (dups.length > 1 ? ' 외' : '') + (dups[0].reason ? ' · ' + String(dups[0].reason).slice(0, 60) : '') + ')');
+        }
+        var issues = (Array.isArray(pre.remainingIssues) && pre.remainingIssues.length)
+          ? pre.remainingIssues
+          : (Array.isArray(pre.issues) ? pre.issues : []);
+        var dead = issues.filter(function (i) { return i && (i.deadSignal || i.severity === 'critical' || i.severity === 'high'); });
+        if (dead.length) {
+          parts.push('죽은 신호 ' + dead.slice(0, 2).map(function (i) {
+            return String(i.code || 'ISSUE') + (i.message ? '(' + String(i.message).slice(0, 48) + ')' : '');
+          }).join(' / '));
+        } else if (pre.isDeadSignal) {
+          parts.push('죽은 신호 감지');
+        }
+        if (pre.repaired) {
+          var repairCount = (pre.upgradeSuggestion && Array.isArray(pre.upgradeSuggestion.repairs)) ? pre.upgradeSuggestion.repairs.length : 0;
+          parts.push('규칙 자동 복원 필요' + (repairCount ? '(제안 ' + repairCount + '건)' : ''));
+        }
+        if (!parts.length) parts.push(String(pre.reason || pre.recommendedAction || '등록 보류'));
+        return parts.join(' · ');
       }
 
       function saveCurrentStrategyToLibrary(forceSeparate) {
@@ -7763,13 +7801,32 @@
             updatedAt: new Date().toISOString()
           };
           // [v22.4] 업그레이드 저장도 입구 게이트(preflight)를 먼저 거친다.
+          // [v22.21] 정적 통과 후에는 일반 저장(saveCurrentStrategyToLibrary)과 동일하게 저장 전 OOS 백테스트를 돌려
+          //          item.oosBacktest 를 첨부한다. 미연결이면 서버가 OOS_MISSING 으로 [HOLD·관찰] 격리하게 된다.
           return runIntakePreflight(item).then(function (pre) {
             if (pre && (pre.blocked || pre.isDeadSignal || pre.repaired || pre.recommendedAction === 'REPAIR_AND_REGISTER')) {
-              openIntakeGateModal(pre, item, { source: 'savePanel' });
-              return { ok: false, blocked: true, item: item };
+              openIntakeGateModal(pre, item, { source: 'upgradeOpt' });
+              return { ok: false, blocked: true, reason: describePreflightBlock(pre), item: item, preflight: pre };
             }
-            return commitStrategyToLibrary(item, {}).then(function (res) {
-              return { ok: Boolean(res && res.ok), blocked: Boolean(res && res.blocked), item: item };
+            return runOosBacktestAndAttach(item).then(function (gate) {
+              return commitStrategyToLibrary(item, { preflight: pre || null, oosGate: gate || null }).then(function (res) {
+                if (res && res.ok) {
+                  return {
+                    ok: true,
+                    item: item,
+                    data: res.data || null,
+                    intake_gate_verdict: res.intake_gate_verdict || null,
+                    oosGate: res.oosGate || null,
+                    oosBacktest: item.oosBacktest || null
+                  };
+                }
+                var reason = '';
+                if (res && res.blocked) reason = describePreflightBlock(res.data) || '서버 입구 게이트가 등록을 보류했습니다';
+                else if (res && res.network) reason = '서버 연결 실패(네트워크 오류)';
+                else if (res && res.status) reason = '서버 저장 실패(HTTP ' + res.status + ')' + ((res.data && (res.data.message || res.data.error)) ? ' — ' + (res.data.message || res.data.error) : '');
+                else reason = '저장 결과를 확인하지 못했습니다';
+                return { ok: false, blocked: Boolean(res && res.blocked), reason: reason, status: res ? res.status : null, item: item };
+              });
             });
           });
         }
@@ -13776,7 +13833,7 @@
     }
 
     /* 주요 상태 알림 박스 변화 감지 → 완료/오류 시 상용 앱 토스트 자동 발송 */
-    var watchIds = ['analyzeStatus', 'scanStatus', 'saStatus', 'pfStatus', 'eodStatus', 'thStatus', 'tradeCenterStatus', 'saveStatus', 'libStatus'];
+    var watchIds = ['analyzeStatus', 'scanStatus', 'saStatus', 'pfStatus', 'eodStatus', 'thStatus', 'tradeCenterStatus', 'saveStatus', 'libStatus', 'btOptStatus'];
     if (typeof MutationObserver === 'function') {
       var obs = new MutationObserver(function (mutations) {
         mutations.forEach(function (m) {
